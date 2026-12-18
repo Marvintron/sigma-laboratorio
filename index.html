@@ -207,7 +207,7 @@
     <!-- Responsive Sidebar -->
     <aside id="sidebar" class="w-64 bg-slate-900 text-slate-300 flex flex-col fixed inset-y-0 left-0 z-30 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out">
       <div class="p-5 border-b border-slate-800 flex items-center gap-3">
-        <img src="icon.svg" alt="" class="w-10 h-10 rounded-xl shadow-lg">
+        <img src="icon.svg" data-logo alt="" class="w-10 h-10 rounded-xl shadow-lg">
         <div class="leading-tight min-w-0">
           <h1 id="sidebar-lab-name" class="text-white font-bold text-sm truncate">Sigma Laboratorio</h1>
           <p class="text-[11px] text-teal-400 font-medium">El Castillo, Xalapa</p>
@@ -834,6 +834,11 @@
 
         <!-- ==================== TAB 8: CONFIGURACIÓN Y DATOS ==================== -->
         <section id="tab-settings" class="tab-panel hidden space-y-6">
+          <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-900 text-lg">Logo</h3>
+            <p class="text-xs text-slate-500 mb-3">Sale en la app, en los PDF de resultados (arriba y como marca de agua) y en el reporte mensual. Toque uno para usarlo.</p>
+            <div id="logo-picker" class="grid grid-cols-4 gap-2 max-w-md"></div>
+          </div>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Lab Settings -->
             <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
@@ -1071,8 +1076,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.14.0"></script>
-  <script src="cloud.js?v=3.14.0"></script>
+  <script src="core.js?v=3.15.0"></script>
+  <script src="cloud.js?v=3.15.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -2412,7 +2417,7 @@
       });
       document.getElementById('print-area').innerHTML = `
         <div class="border-b-2 border-brand-700 pb-4 mb-6 flex justify-between items-start">
-          <div class="flex gap-3 items-start"><img src="icon.svg" alt="" style="width:52px;height:52px"><div>
+          <div class="flex gap-3 items-start"><img src="${Features.logoURL()}" alt="" style="width:52px;height:52px"><div>
             <h1 class="text-2xl font-extrabold text-brand-800">${esc(state.settings.labName)}</h1>
             <p class="text-sm font-semibold">${esc(state.settings.qcName)} · Céd. Prof.: ${esc(state.settings.cedula)}</p>
             <p class="text-xs text-slate-500">${esc(state.settings.address)} · Tel/WA: ${esc(state.settings.phone)}</p>
@@ -2748,7 +2753,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.14.0"></script>
+  <script src="features.js?v=3.15.0"></script>
 </body>
 
 </html>

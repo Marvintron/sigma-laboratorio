@@ -15,7 +15,7 @@
   const BTN = 'text-xs font-semibold px-3 py-2 rounded-lg transition';
   // NOM / report settings added in v3.9. Read through these defaults instead of writing them into state:
   // writing them on load would re-stamp settings on every device and could overwrite a newer edit when syncing.
-  F.NOM_DEFAULTS = { promos: [], mapCity: 'Xalapa, Veracruz', avisoFuncionamiento: '', methodNote: 'según los métodos de este laboratorio',
+  F.NOM_DEFAULTS = { logo: 'original', promos: [], mapCity: 'Xalapa, Veracruz', avisoFuncionamiento: '', methodNote: 'según los métodos de este laboratorio',
     legalFooter: 'Los resultados deben ser interpretados por su médico tratante.', printNomNotes: true, pediatricWarning: true, deltaPct: 30, signature: '' };
   F.S = () => Object.assign({}, F.NOM_DEFAULTS, state.settings);
   const fmtDT = F.fmtDT = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${localDateStr(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -327,7 +327,7 @@
 
   // ==================== 5. PDF PARA WHATSAPP ====================
   let jsPDFPromise = null;
-  function loadJsPDF() {
+  function loadJsPDFCore() {
     if (window.jspdf) return Promise.resolve(window.jspdf.jsPDF);
     if (!jsPDFPromise) jsPDFPromise = new Promise((res, rej) => {
       const s = document.createElement('script');
@@ -337,6 +337,50 @@
     });
     return jsPDFPromise;
   }
+
+  // ==================== LOGOS ====================
+  // Four logos on a 135 grid. mark = only the symbol in teal, for the PDF watermark.
+  const SIG = (d, color, w) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const PETAL = 'M10 -50H-8L3 -38L-8 -26H10';
+  F.LOGOS = {
+    original: { name: 'Original', svg: m => (m ? '' : '<rect width="135" height="135" rx="30" fill="#0f766e"/>') + SIG('M96 33.75H41.7l31.1 33.75-31.1 33.75H96', m ? '#0f766e' : '#ffffff', 12.1) },
+    colibri: { name: 'Colibrí', svg: m => (m ? '' : '<rect width="135" height="135" rx="30" fill="#0f766e"/>') +
+      `<path d="M54 60C42 66 33 82 26 104L41 94C53 88 63 76 65 63Z" fill="${m ? '#0f766e' : '#ffffff'}"/><path d="M57 62L86 24L72 66Z" fill="${m ? '#2a9d8f' : '#7fd1c4'}"/>` +
+      `<circle cx="64" cy="55" r="10" fill="${m ? '#0f766e' : '#ffffff'}"/>${m ? '' : '<circle cx="66" cy="53" r="2" fill="#0f766e"/>'}` +
+      `<line x1="73" y1="57" x2="104" y2="66" stroke="${m ? '#0f766e' : '#ffffff'}" stroke-width="3" stroke-linecap="round"/><path d="M112 72c0 0-8 10-8 15a8 8 0 0 0 16 0c0-5-8-15-8-15z" fill="#ef4444"/>` },
+    flor: { name: 'Flor', svg: m => (m ? '' : '<rect x="0.5" y="0.5" width="134" height="134" rx="30" fill="#fdf6ec" stroke="#e7d7c1"/>') +
+      `<g transform="translate(67.5,67.5)">${[0, 60, 120, 180, 240, 300].map((a, i) => `<g transform="rotate(${a})">${SIG(PETAL, i % 2 ? '#e76f51' : '#0f766e', 5)}</g>`).join('')}<circle r="9" fill="#dc2626"/></g>` },
+    pulso: { name: 'Pulso', svg: m => (m ? '' : '<rect width="135" height="135" rx="30" fill="#0b3b38"/>') + SIG('M96 28H40l28 40-28 40h56', m ? '#0f766e' : '#ffffff', 12) + SIG('M68 68H80L86 50L94 86L100 68H124', m ? '#e05252' : '#f87171', 5) }
+  };
+  const logoId = () => (F.LOGOS[F.S().logo] ? F.S().logo : 'original');
+  F.logoSVG = (id, mark) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 135 135" width="512" height="512">${(F.LOGOS[id] || F.LOGOS.original).svg(!!mark)}</svg>`;
+  F.logoURL = (id, mark) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(F.logoSVG(id || logoId(), mark));
+  // jsPDF can't draw SVG: turn the chosen logo into a 512 px PNG on this device (works offline).
+  const logoPNG = {};
+  function prepLogo() {
+    const id = logoId(); if (id === 'original') return Promise.resolve();
+    return Promise.all([false, true].map(mark => {
+      const key = id + (mark ? ':m' : ''); if (logoPNG[key]) return null;
+      return new Promise(res => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(img, 0, 0, 512, 512); logoPNG[key] = c.toDataURL('image/png'); res(); }; img.onerror = () => res(); img.src = F.logoURL(id, mark); });
+    }));
+  }
+  function loadJsPDF() { return Promise.all([loadJsPDFCore(), prepLogo().catch(() => {})]).then(([J]) => J); }
+  F.applyLogo = function () {
+    const url = F.logoURL();
+    document.querySelectorAll('img[data-logo]').forEach(im => { if (im.getAttribute('src') !== url) im.src = url; });
+    const fav = document.querySelector('link[rel="icon"]'); if (fav && fav.getAttribute('href') !== url) fav.href = url;
+  };
+  F.renderLogoPicker = function () {
+    const el = $('logo-picker'); if (!el) return;
+    const cur = logoId();
+    el.innerHTML = Object.entries(F.LOGOS).map(([id, L]) => `<button type="button" onclick="Features.setLogo('${id}')" class="flex flex-col items-center gap-1.5 p-2 rounded-2xl border-2 ${id === cur ? 'border-brand-700 bg-teal-50' : 'border-transparent hover:bg-slate-50'}">
+      <img src="${F.logoURL(id)}" alt="" class="w-16 h-16 rounded-2xl"><span class="text-xs font-semibold ${id === cur ? 'text-brand-700' : 'text-slate-600'}">${id === cur ? '✓ ' : ''}${esc(L.name)}</span></button>`).join('');
+  };
+  F.setLogo = function (id) {
+    if (!F.LOGOS[id]) return;
+    state.settings.logo = id; saveState(); renderAll();
+    showToast(`Logo "${F.LOGOS[id].name}" listo. Los PDF nuevos ya lo usan.`);
+  };
   F.preloadPDF = () => { if (navigator.onLine) loadJsPDF().catch(() => {}); };
   // jsPDF's built-in fonts cover Spanish accents but not symbols like ↑ ≥ µ-less arrows.
   const pdfText = s => String(s ?? '').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/[↑]/g, '').replace(/[↓]/g, '').replace(/⚠/g, '').replace(/[^\x20-\x7E\u00A0-\u00FF–—µ³]/g, '').trim();
@@ -345,6 +389,8 @@
   // The Sigma logo (same geometry as icon.svg, a 512 grid) drawn as vectors: sharp in print, no image to load offline.
   // mark = true draws only the Σ, for the watermark.
   function drawLogo(doc, x, y, size, mark) {
+    const png = logoPNG[logoId() + (mark ? ':m' : '')];
+    if (logoId() !== 'original' && png) { try { doc.addImage(png, 'PNG', x, y, size, size, 'logo' + (mark ? 'm' : '') + logoId(), 'FAST'); return; } catch (e) { /* fall back to the vector Σ */ } }
     const k = size / 512, X = v => x + v * k, Y = v => y + v * k;
     if (!mark) { doc.setFillColor(15, 118, 110); doc.roundedRect(x, y, size, size, 112 * k, 112 * k, 'F'); }
     doc.setDrawColor(...(mark ? [15, 118, 110] : [255, 255, 255])); doc.setLineWidth(46 * k);
@@ -423,6 +469,7 @@
     return doc.output('blob');
   }
 
+  F.buildPDF = buildPDF;
   F.sharePDF = async function (orderId) {
     const o = state.orders.find(x => x.id === orderId); if (!o) return;
     saveResults(orderId, o.status === 'Completado');
@@ -2092,7 +2139,7 @@
   F.renderAll = function () {
     renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras(); renderMonthly(); renderFollowUps();
     F.renderQC(); F.fillNomSettings(); F.renderDuplicates(); F.renderTrends(); F.renderBackupBanner(); renderSnapshots();
-    F.renderPromoSettings(); F.renderZones(); F.fillColonias(); F.familyHint(); F.renderExpenses(); F.renderToday(); F.renderPriceCheck();
+    F.renderPromoSettings(); F.renderZones(); F.fillColonias(); F.familyHint(); F.renderExpenses(); F.renderToday(); F.renderPriceCheck(); F.renderLogoPicker(); F.applyLogo();
   };
   F.clinicalBadge = function (o) {
     const L = F.clinicalLines(o); if (o.diagnosis) L.push(['Motivo', o.diagnosis]);
