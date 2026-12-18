@@ -378,6 +378,16 @@
     }).sort((a, b) => (b.lastDate || '').localeCompare(a.lastDate || ''));
   }
 
+  // ---------- Start fresh (leave demo) ----------
+  // Empties orders, payments and the stock ledger. Keeps the catalog (prices, ranges, costs), the supply list
+  // (names, minimums, unit costs, expiry) with stock 0, and settings. stamp() turns the removals into tombstones,
+  // so other devices drop the same records when they sync.
+  function startFresh(state) {
+    state.orders = []; state.payments = []; state.movements = [];
+    delete state.selectedOrderId;
+    return recomputeStock(state);
+  }
+
   // ---------- Insights (v3.5) ----------
   // Cost of running one study once: reagent cost typed in the catalog + the tube/container it uses.
   function studyCost(test, inventory) {
@@ -499,7 +509,7 @@
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
     sexKey, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, balanceOf, cashClose, groupPatients,
-    studyCost, monthlyReport, followUps, FOLLOW_UP_RULES
+    studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.IkalCore = api;

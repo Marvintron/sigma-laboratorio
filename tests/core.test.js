@@ -314,6 +314,38 @@
     eq(due.map(d => d.rule.id), ['anual']);
   });
 
+  // ---------- v3.6: start fresh ----------
+  test('start fresh clears orders, payments and stock movements; keeps catalog, supplies and settings', () => {
+    const pc = device('dev-pc', 'PC', seed());
+    pc.state.orders.push(order('SIG-2026-DEMO-001')); pc.state.payments.push({ id: 'p1', orderId: 'SIG-2026-DEMO-001', amount: 100, date: '2026-12-01' }); pc.save();
+    C.startFresh(pc.state); pc.save();
+    eq([pc.state.orders.length, pc.state.payments.length, pc.state.movements.length], [0, 0, 0]);
+    eq(pc.state.inventory.map(i => [i.id, i.stock, i.min]), [['tube', 0, 5]]);
+    eq(pc.state.catalog.map(c => c.id), ['bh']); eq(pc.state.settings.labName, 'Ikal');
+  });
+  test('start fresh reaches the other device; its old demo data does not come back', () => {
+    const pc = device('dev-pc', 'PC', seed()); pc.state.orders.push(order('SIG-2026-DEMO-001')); pc.save();
+    const ph = device('dev-ph', 'CEL', pc.state, pc.now);
+    C.startFresh(pc.state); pc.save();
+    const a = C.merge(pc.state, ph.state).state, b = C.merge(ph.state, pc.state).state;
+    eq([a.orders.length, a.movements.length, a.inventory[0].stock], [0, 0, 0]); eq(canon(a), canon(b));
+  });
+  test('start fresh twice is harmless; an order made afterwards is kept', () => {
+    const pc = device('dev-pc', 'PC', seed());
+    C.startFresh(pc.state); pc.save(); C.startFresh(pc.state); pc.save();
+    pc.state.orders.push(order('SIG-2026-PC-001')); pc.save();
+    eq(pc.state.orders.map(o => o.id), ['SIG-2026-PC-001']);
+  });
+
+  test('a phone installed later with its own demo data cannot bring the demo back', () => {
+    const demo = () => Object.assign(seed(), { orders: [order('SIG-2026-DEMO-001')] });
+    const pc = device('dev-pc', 'PC', demo()); pc.save(); C.startFresh(pc.state); pc.save();
+    pc.state.orders.push(order('SIG-2026-PC-001')); pc.save();
+    const newPhone = device('dev-ph', 'CEL', demo(), 5000); // fresh install: demo records, never edited
+    const a = C.merge(pc.state, newPhone.state).state, b = C.merge(newPhone.state, pc.state).state;
+    eq(a.orders.map(o => o.id), ['SIG-2026-PC-001']); eq(a.movements.length, 0); eq(canon(a), canon(b));
+  });
+
   const failed = results.filter(r => !r.ok);
   if (typeof module !== 'undefined' && module.exports) {
     results.forEach(r => console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.name}${r.ok ? '' : ' — ' + r.err}`));

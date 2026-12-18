@@ -894,7 +894,7 @@
                   <i class="fa-solid fa-rocket text-rose-600"></i> Salir del Modo Demo / Empezar de Cero
                 </h3>
                 <p class="text-xs text-rose-800 leading-relaxed">
-                  Al presionar este botón se borrarán únicamente las <strong>órdenes de prueba</strong> para que comiences con folios nuevos de este equipo. Tu catálogo de estudios, precios personalizados e inventario se mantienen intactos.
+                  Borra <strong>todas las órdenes, pagos y movimientos de inventario</strong> y deja las existencias en 0, para empezar con datos reales. Se conservan el catálogo (precios, rangos y costos), la lista de insumos y la configuración. Antes de borrar se descarga una copia de seguridad.
                 </p>
                 <button type="button" onclick="confirmClearDemo()" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer">
                   <i class="fa-solid fa-trash-can"></i> Limpiar Datos de Prueba (Salir del Modo Demo)
@@ -932,8 +932,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.5.0"></script>
-  <script src="cloud.js?v=3.5.0"></script>
+  <script src="core.js?v=3.6.0"></script>
+  <script src="cloud.js?v=3.6.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -2325,14 +2325,18 @@
     }
 
     function confirmClearDemo() {
+      const n = state.orders.length, m = (state.movements || []).length, p = (state.payments || []).length;
       openConfirmModal(
-        'Salir del Modo Demo',
-        'Se eliminarán todas las órdenes de ejemplo para empezar desde cero con folios nuevos de este equipo (SIG-…). Tu Catálogo de Estudios y Precios se mantendrá intacto.',
+        'Empezar de cero',
+        `Se borrarán ${n} orden(es), ${p} pago(s) y ${m} movimiento(s) de inventario, y las existencias quedarán en 0. ` +
+        'Se conservan el catálogo (precios, rangos, costos), la lista de insumos (mínimos, costos, caducidad) y la configuración. ' +
+        'Antes de borrar se descargará una copia de seguridad. Si tienes la app en otro equipo, también se vaciará al sincronizar.',
         () => {
-          state.orders = [];
+          exportJSON();
+          C.startFresh(state);
           state.selectedOrderId = null;
           saveState();
-          showToast('Modo Demo desactivado. ¡Lista para tu primer paciente real!');
+          showToast('Listo: sin datos de prueba. Registra tus existencias reales en Inventario (Entrada).');
           renderAll();
         }
       );
@@ -2525,7 +2529,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.5.0"></script>
+  <script src="features.js?v=3.6.0"></script>
 </body>
 
 </html>
