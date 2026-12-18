@@ -53,6 +53,7 @@
       <li>Todo se guarda solo, al momento, <strong>dentro de cada equipo</strong>. Funciona sin internet.</li>
       <li>Al cerrar el día guarde un <strong>respaldo en Google Drive</strong>. Es la única protección si el equipo se pierde o se borra el navegador.</li>
       <li>Para que la PC y el celular tengan lo mismo, <strong>combine</strong> el respaldo de uno en el otro. Combinar nunca borra.</li>
+      <li>Cada mañana pase el <strong>control de calidad</strong> y regístrelo antes de reportar pacientes. Lo pide la NOM-007.</li>
     </ul>
   </div>
 
@@ -61,6 +62,7 @@
       <li><a href="#inicio">Instalación y primeros pasos</a></li>
       <li><a href="#orden">Registrar una orden</a></li>
       <li><a href="#resultados">Capturar y entregar resultados</a></li>
+      <li><a href="#calidad">Control de calidad</a></li>
       <li><a href="#pacientes">Pacientes e historial</a></li>
       <li><a href="#caja">Caja y cobranza</a></li>
       <li><a href="#recordatorios">Recordatorios</a></li>
@@ -84,7 +86,7 @@
       <tr><td>iPhone (Safari)</td><td>Botón Compartir y <em>Agregar a pantalla de inicio</em>. Ábrala siempre desde ese ícono: así Safari no borra los datos.</td></tr>
     </table>
     <h3>Código del equipo</h3>
-    <p>En <span class="menu">Configuración y Datos</span>, en <strong>Código de este equipo</strong>, escriba <code>PC</code> en la computadora y <code>CEL</code> en el celular, y presione <span class="btn">Guardar código</span>. El código va en los folios (<a href="#folios">sección 12</a>).</p>
+    <p>En <span class="menu">Configuración y Datos</span>, en <strong>Código de este equipo</strong>, escriba <code>PC</code> en la computadora y <code>CEL</code> en el celular, y presione <span class="btn">Guardar código</span>. El código va en los folios (<a href="#folios">sección 13</a>).</p>
     <h3>Datos del laboratorio</h3>
     <p>En <span class="menu">Configuración y Datos</span> revise nombre del laboratorio, Responsable Sanitario, <strong>número de cédula profesional</strong>, dirección y teléfono, y presione <span class="btn">Guardar Configuración</span>. Salen en todos los reportes.</p>
     <h3>Probar con pacientes de demostración</h3>
@@ -114,8 +116,19 @@
     <ol>
       <li><span class="menu">Órdenes y Resultados</span> y elija la orden. Arriba se ven ayuno, medicamentos y embarazo.</li>
       <li>Escriba cada resultado (decimales con punto o coma). La app marca <strong>↑ Alto</strong>, <strong>↓ Bajo</strong> o <strong>⚠ Fuera de ref.</strong> con el rango del sexo del paciente.</li>
-      <li><span class="btn">Guardar</span> mientras avanza; <span class="btn">Completar</span> al terminar.</li>
+      <li><span class="btn">Guardar</span> mientras avanza; <span class="btn">Completar y validar</span> al terminar. La app anota quién validó y a qué hora, y lo imprime en el reporte.</li>
     </ol>
+    <h3>Avisos al capturar</h3>
+    <ul>
+      <li><strong>CRÍTICO</strong> (en rojo): el valor pone en riesgo al paciente (por ejemplo glucosa menor de 50 o mayor de 400, potasio menor de 2.8 o mayor de 6.2). Avise de inmediato al médico o al paciente, escriba a quién avisó y presione <span class="btn">Registrar aviso</span>. El aviso queda guardado con fecha y hora.</li>
+      <li><strong>Anterior: 81 (2026-12-13) · cambio +456%</strong>: si el paciente ya vino antes, se ve su resultado previo. Si cambió más del porcentaje que fijó en Configuración (30% de inicio), dice <strong>revise</strong>: confirme que la muestra y la captura son correctas antes de entregar.</li>
+    </ul>
+    <h3>Etiquetas y lista de trabajo</h3>
+    <ul>
+      <li><span class="btn">Etiquetas</span> imprime una etiqueta por tubo (amarillo, lila…) con código de barras, folio, nombre, sexo, edad y estudios. Use etiquetas de 50 × 25 mm.</li>
+      <li>Con un lector de código de barras: haga clic en <strong>Buscar por paciente o folio</strong> y lea la etiqueta. Se abre la orden.</li>
+      <li><span class="btn">Lista de trabajo</span> (arriba de la lista de órdenes) imprime las órdenes pendientes agrupadas por área, con casilla para palomear.</li>
+    </ul>
     <table>
       <tr><th>Botón</th><th>Qué hace</th></tr>
       <tr><td><span class="btn">PDF por WhatsApp</span></td><td>Crea el reporte en PDF. En el celular abre el menú de compartir: elija WhatsApp y el chat. En la computadora descarga el PDF y abre el chat: arrastre el PDF a la conversación.</td></tr>
@@ -126,8 +139,25 @@
     <div class="warn">El PDF necesita internet <strong>la primera vez</strong> en cada equipo. Después funciona sin señal.</div>
   </section>
 
+  <section id="calidad">
+    <h2>4. Control de calidad</h2>
+    <p>Sirve para saber si su equipo y sus reactivos miden bien <strong>antes</strong> de reportar pacientes. Necesita un material de control comprado a su proveedor (suero con valores conocidos).</p>
+    <ol>
+      <li>En <span class="menu">Control de calidad</span> abra <strong>+ Agregar control</strong>: analito, nivel, lote, media, DE (desviación estándar) y unidad. Media y DE vienen en el inserto del control; o páselo 20 días y use el promedio y la DE de esos valores.</li>
+      <li>Cada día pase el control como si fuera un paciente, elija la fecha, escriba el valor y presione <span class="btn">Registrar corrida</span>.</li>
+      <li>Revise el color:</li>
+    </ol>
+    <table>
+      <tr><th>Color</th><th>Qué significa</th><th>Qué hacer</th></tr>
+      <tr><td>Verde: En control</td><td>El valor está dentro de lo esperado.</td><td>Reporte pacientes.</td></tr>
+      <tr><td>Amarillo: Advertencia (1-2s)</td><td>Un valor pasó 2 DE.</td><td>Revise el equipo y repita el control si duda.</td></tr>
+      <tr><td>Rojo: RECHAZO</td><td>Se rompió una regla de Westgard (1-3s, 2-2s, R-4s, 4-1s o 10x).</td><td>No reporte ese analito. Revise reactivo, calibración y equipo, corrija y repita el control.</td></tr>
+    </table>
+    <p>La gráfica (Levey-Jennings) muestra las últimas 30 corridas contra la media y ±1, 2 y 3 DE. Puntos que se van de un lado muestran que algo cambia poco a poco. Un rechazo pone un número rojo en el menú. Borre una corrida mal escrita con la ×.</p>
+  </section>
+
   <section id="pacientes">
-    <h2>4. Pacientes e historial</h2>
+    <h2>5. Pacientes e historial</h2>
     <p><span class="menu">Pacientes</span> lista a todos, agrupados por WhatsApp. Al elegir uno se ve:</p>
     <ul>
       <li>Edad, sexo, tipo de sangre, último peso e IMC, medicamentos.</li>
@@ -139,7 +169,7 @@
   </section>
 
   <section id="caja">
-    <h2>5. Caja y cobranza</h2>
+    <h2>6. Caja y cobranza</h2>
     <ul>
       <li><strong>Corte de caja</strong>: elija el día y verá el total y cuánto fue en efectivo, transferencia y tarjeta.</li>
       <li><span class="btn">CSV</span> lo descarga para Excel; <span class="btn">Enviarme el corte</span> lo manda a su WhatsApp.</li>
@@ -149,7 +179,7 @@
   </section>
 
   <section id="recordatorios">
-    <h2>6. Recordatorios</h2>
+    <h2>7. Recordatorios</h2>
     <p><span class="menu">Recordatorios</span> propone a quién escribir según su último resultado:</p>
     <table>
       <tr><th>Último resultado</th><th>Recordar a los</th></tr>
@@ -165,12 +195,12 @@
   </section>
 
   <section id="catalogo">
-    <h2>7. Catálogo, costos, rangos y normas</h2>
+    <h2>8. Catálogo, costos, rangos y normas</h2>
     <p>En <span class="menu">Catálogo y Precios</span> cambie nombre, nota de ayuno y precio de cada estudio y presione <span class="btn">Guardar</span>. Arriba se ajusta el cargo por toma a domicilio.</p>
     <h3>Costo y ganancia</h3>
     <p>En <strong>Costo reactivo</strong> escriba cuánto le cuesta el reactivo por estudio; el tubo se suma solo desde el inventario. Debajo sale la <strong>ganancia</strong> y su porcentaje (en rojo si pierde). Esto alimenta el reporte mensual.</p>
     <h3>Rangos de referencia</h3>
-    <p><span class="btn">Rangos</span> abre el editor del estudio: rango general o por sexo; para resultados de texto (Negativo, Reactivo…), el valor normal y las opciones separadas con <code>|</code>; y <span class="btn">Agregar parámetro</span>.</p>
+    <p><span class="btn">Rangos</span> abre el editor del estudio: rango general o por sexo; para resultados de texto (Negativo, Reactivo…), el valor normal y las opciones separadas con <code>|</code>; <strong>Crít. bajo / Crít. alto</strong> (valores críticos); <strong>Nota (NOM)</strong>, el texto que sale bajo el resultado; y <span class="btn">Agregar parámetro</span>.</p>
     <div class="warn"><strong>Revise cada rango con el inserto de su reactivo y su equipo</strong> y ajústelo si es diferente. La NOM-007 pide que los intervalos correspondan a los métodos del laboratorio.</div>
     <h3>Normas mexicanas que sigue el reporte</h3>
     <table>
@@ -179,11 +209,21 @@
       <tr><td>NOM-015-SSA2 (diabetes)</td><td>Glucosa en ayuno 70–99 mg/dL; 100–125 glucosa alterada; 126 o más compatible con diabetes. Curva a 2 h: 200 o más. HbA1c: 5.7–6.4 prediabetes; 6.5 o más diabetes.</td></tr>
       <tr><td>NOM-037-SSA2 (dislipidemias)</td><td>Colesterol total &lt; 200, triglicéridos &lt; 150, LDL &lt; 130, HDL 40 o más en hombres y 50 o más en mujeres (mg/dL).</td></tr>
     </table>
+    <h3>Cambiar los datos de la norma</h3>
+    <p>En <span class="menu">Configuración y Datos</span>, tarjeta <strong>Datos sanitarios y normas (NOM)</strong>:</p>
+    <ul>
+      <li><strong>Aviso de funcionamiento</strong>: cuando lo tenga, escríbalo y sale bajo el domicilio en cada reporte.</li>
+      <li><strong>Texto de los intervalos</strong> y <strong>leyenda al pie</strong> del reporte.</li>
+      <li>El porcentaje para el aviso de <strong>cambio contra la visita anterior</strong>.</li>
+      <li>Si se imprimen o no las notas de interpretación y el aviso de intervalos de adulto en menores de 18.</li>
+      <li><strong>Firma digitalizada</strong>: tome foto a su firma en papel blanco y súbala. Sale arriba de la línea de firma en los PDF (la NOM-007 lo permite).</li>
+      <li><span class="btn">Criterios NOM</span> abre una sola tabla con todos los parámetros que tienen nota de norma o valor crítico: unidad, mínimo, máximo, texto de referencia, críticos y nota. Si la norma cambia, corrija ahí y presione <span class="btn">Guardar criterios</span>.</li>
+    </ul>
     <p>Unidades de uso en México: mg/dL, g/dL, U/L, y mmol/L para sodio, potasio y cloro. Creatinina, ácido úrico, hemoglobina, GGT, ferritina y HDL tienen rango por sexo. En menores de 18 años el reporte avisa que los intervalos son de adulto. Si usted cambió un rango, las actualizaciones de la app no lo tocan.</p>
   </section>
 
   <section id="inventario">
-    <h2>8. Inventario y caducidad</h2>
+    <h2>9. Inventario y caducidad</h2>
     <ul>
       <li><span class="menu">Inventario e Insumos</span> muestra existencias, mínimo y costo de tubos, agujas y frascos.</li>
       <li>Cada orden descuenta lo que usa. Entradas (compras) y ajustes quedan registrados.</li>
@@ -193,9 +233,9 @@
   </section>
 
   <section id="resumen">
-    <h2>9. Resumen y reporte mensual</h2>
+    <h2>10. Resumen y reporte mensual</h2>
     <ul>
-      <li><strong>Reporte mensual</strong>: ingresos y órdenes contra el mes anterior, pacientes nuevos y que regresan, ticket promedio, tomas a domicilio, costo de insumos, <strong>ganancia estimada</strong>, cobrado y por cobrar.</li>
+      <li><strong>Reporte mensual</strong>: ingresos y órdenes contra el mes anterior, pacientes nuevos y que regresan, ticket promedio, tomas a domicilio, costo de insumos, <strong>ganancia estimada</strong>, cobrado, por cobrar y <strong>tiempo de entrega</strong> (horas promedio de la orden al resultado validado).</li>
       <li><strong>Estudios del mes</strong> con cantidad, ingreso, costo y ganancia, y los días de la semana con más trabajo.</li>
       <li><span class="btn">CSV</span> para Excel y <span class="btn">Enviarme el resumen</span> por WhatsApp.</li>
       <li><strong>Médico referente</strong>: pacientes e ingreso que trae cada médico o canal por mes.</li>
@@ -204,7 +244,7 @@
   </section>
 
   <section id="respaldos">
-    <h2>10. Dónde están los datos, respaldos y sincronización</h2>
+    <h2>11. Dónde están los datos, respaldos y sincronización</h2>
     <p id="datos">Los datos viven <strong>dentro de la app, en cada equipo</strong>; no es un archivo que deba buscar. Cada orden, pago o cambio se guarda solo en menos de un segundo. La app los encuentra al abrirla <strong>en el mismo equipo y desde el mismo ícono o navegador</strong>. El botón <span class="btn">Guardar</span> de resultados solo registra lo escrito en las casillas.</p>
     <h3>Respaldo: al cerrar el día</h3>
     <p><span class="btn">Guardar Respaldo (JSON)</span> crea un archivo <code>.json</code> con toda la información. La app avisa si pasan más de 3 días sin respaldo.</p>
@@ -240,13 +280,13 @@
   </section>
 
   <section id="pin">
-    <h2>11. PIN de seguridad</h2>
+    <h2>12. PIN de seguridad</h2>
     <p>Recomendado en el celular. En <span class="menu">Configuración y Datos</span> escriba el PIN dos veces y los minutos de inactividad, y presione <span class="btn">Activar / cambiar PIN</span>. La app se bloquea al abrirla y tras ese tiempo sin uso; <span class="btn">Bloquear ahora</span> la cierra al momento. Cada equipo tiene su PIN.</p>
     <div class="warn">Si olvida el PIN, use <em>¿Olvidaste tu PIN?</em> en la pantalla de bloqueo. Tenga siempre un respaldo reciente en Drive.</div>
   </section>
 
   <section id="folios">
-    <h2>12. Folios</h2>
+    <h2>13. Folios</h2>
     <p>Cada orden recibe un folio como <code>SIG-2026-PC-014</code>, que nunca se repite aunque la PC y el celular registren sin internet al mismo tiempo.</p>
     <table>
       <tr><th>Parte</th><th>Significado</th></tr>
@@ -259,7 +299,7 @@
   </section>
 
   <section id="problemas">
-    <h2>13. Preguntas frecuentes</h2>
+    <h2>14. Preguntas frecuentes</h2>
     <h3>¿Los datos de los pacientes están en internet?</h3>
     <p>No. La dirección web solo tiene el programa. Los datos están en cada equipo y en los respaldos de su Drive. Son datos personales sensibles: no comparta los archivos de respaldo.</p>
     <h3>Registré algo en el celular y no aparece en la PC</h3>

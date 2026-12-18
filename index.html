@@ -246,6 +246,11 @@
           <span>Recordatorios</span>
           <span id="badge-followups" class="ml-auto hidden text-[11px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-semibold">0</span>
         </button>
+        <button onclick="switchTab('qc')" data-tab="qc" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-chart-line w-5 text-center text-slate-400"></i>
+          <span>Control de calidad</span>
+          <span id="badge-qc" class="ml-auto hidden text-[11px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+        </button>
         <button onclick="switchTab('inventory')" data-tab="inventory" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-vials w-5 text-center text-slate-400"></i>
           <span>Inventario e Insumos</span>
@@ -538,8 +543,9 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col max-h-[75vh]">
             <div class="p-4 border-b border-slate-100 space-y-2">
-              <h3 class="font-bold text-slate-900 text-sm">Lista de Órdenes</h3>
-              <input id="orders-search" type="text" oninput="renderOrdersList()" placeholder="Buscar por paciente o folio..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600">
+              <div class="flex items-center justify-between gap-2"><h3 class="font-bold text-slate-900 text-sm">Lista de Órdenes</h3>
+                <button onclick="Features.printWorklist()" class="text-[11px] font-semibold text-brand-700 hover:underline" title="Imprime las órdenes pendientes agrupadas por área"><i class="fa-solid fa-list-check"></i> Lista de trabajo</button></div>
+              <input id="orders-search" type="text" oninput="renderOrdersList()" onkeydown="if (event.key === 'Enter') { event.preventDefault(); document.querySelector('#results-order-list button')?.click(); }" placeholder="Buscar por paciente o folio..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600">
             </div>
             <div id="results-order-list" class="divide-y divide-slate-100 overflow-y-auto flex-1"></div>
           </div>
@@ -610,6 +616,8 @@
         </section>
 
         <!-- ==================== TAB 6: RECORDATORIOS (3 MESES) ==================== -->
+        <section id="tab-qc" class="tab-panel hidden"><div id="qc-root" class="space-y-5"></div></section>
+
         <section id="tab-reminders" class="tab-panel hidden space-y-5">
           <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
             <h3 class="font-bold text-slate-900 text-lg mb-1">Recordatorios de seguimiento</h3>
@@ -770,6 +778,31 @@
                 </div>
                 <button type="submit" class="bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm px-5 py-2.5 rounded-xl transition">Guardar Configuración</button>
               </form>
+            </div>
+
+            <!-- NOM / datos sanitarios -->
+            <div id="nom-card" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-slate-900 text-lg">Datos sanitarios y normas (NOM)</h3>
+              <p class="text-xs text-slate-500">Lo que pide la NOM-007-SSA3-2011 en el reporte. Cámbielo aquí cuando tenga el dato o cambie la norma.</p>
+              <div><label class="block text-xs font-semibold text-slate-700 mb-1">Aviso de funcionamiento / licencia sanitaria (opcional)</label>
+                <input id="nom-aviso" type="text" placeholder="Ej. número del aviso ante COFEPRIS" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></div>
+              <div><label class="block text-xs font-semibold text-slate-700 mb-1">Texto de los intervalos de referencia</label>
+                <input id="nom-method" type="text" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></div>
+              <div><label class="block text-xs font-semibold text-slate-700 mb-1">Leyenda al pie del reporte</label>
+                <input id="nom-footer" type="text" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></div>
+              <div><label class="block text-xs font-semibold text-slate-700 mb-1">Avisar si un resultado cambia más de este % contra la visita anterior</label>
+                <input id="nom-delta" type="number" min="1" step="1" class="w-28 px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></div>
+              <label class="flex items-center gap-2 text-xs text-slate-700"><input id="nom-notes" type="checkbox" class="rounded"> Imprimir notas de interpretación (NOM-015, NOM-037) bajo cada resultado</label>
+              <label class="flex items-center gap-2 text-xs text-slate-700"><input id="nom-pedi" type="checkbox" class="rounded"> En menores de 18 años, avisar que los intervalos son de adulto</label>
+              <div><label class="block text-xs font-semibold text-slate-700 mb-1">Firma digitalizada del Responsable Sanitario (NOM-007, 5.1.8)</label>
+                <div class="flex flex-wrap items-center gap-3"><input id="nom-sig-file" type="file" accept="image/*" onchange="Features.loadSignature(this)" class="text-xs">
+                <img id="nom-sig-prev" alt="Firma" class="hidden h-12 border border-slate-200 rounded bg-white">
+                <button id="nom-sig-clear" type="button" onclick="Features.clearSignature()" class="hidden text-xs text-rose-600 font-semibold">Quitar firma</button></div>
+                <p class="text-[11px] text-slate-400 mt-1">Una foto de la firma en papel blanco. Sale arriba de la línea de firma en los PDF.</p></div>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" onclick="Features.saveNomSettings()" class="bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm px-5 py-2.5 rounded-xl">Guardar datos sanitarios</button>
+                <button type="button" onclick="Features.openNomEditor()" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold text-sm px-4 py-2.5 rounded-xl"><i class="fa-solid fa-scale-balanced"></i> Criterios NOM (rangos, notas, críticos)</button>
+              </div>
             </div>
 
             <!-- Backups & Exit Demo Mode -->
@@ -934,8 +967,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.8.2"></script>
-  <script src="cloud.js?v=3.8.2"></script>
+  <script src="core.js?v=3.9.0"></script>
+  <script src="cloud.js?v=3.9.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -952,29 +985,29 @@
     const RANGES_BEFORE_V38 = {"gluc": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "gluc24": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "gluc30": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "pkg_gluc": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "pd_gluc": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "gluc_a": {"unit": "mg/dL", "min": 70, "max": 99, "ref": "70 – 99"}, "ctg_0": {"unit": "mg/dL", "min": 70, "max": 99, "ref": "70 – 99"}, "ctg_120": {"unit": "mg/dL", "min": 0, "max": 139, "ref": "< 140"}, "hba1c": {"unit": "%", "min": 4.0, "max": 5.6, "ref": "4.0 – 5.6"}, "pd_a1c": {"unit": "%", "min": 4.0, "max": 5.6, "ref": "4.0 – 5.6"}, "col": {"unit": "mg/dL", "min": 100, "max": 200, "ref": "< 200"}, "col24": {"unit": "mg/dL", "min": 100, "max": 200, "ref": "< 200"}, "col_l": {"unit": "mg/dL", "min": 100, "max": 200, "ref": "< 200"}, "pkg_col": {"unit": "mg/dL", "min": 100, "max": 200, "ref": "< 200"}, "col_t": {"unit": "mg/dL", "min": 0, "max": 199, "ref": "< 200"}, "trig": {"unit": "mg/dL", "min": 40, "max": 150, "ref": "< 150"}, "trig_l": {"unit": "mg/dL", "min": 40, "max": 150, "ref": "< 150"}, "trig_t": {"unit": "mg/dL", "min": 0, "max": 149, "ref": "< 150"}, "ldl": {"unit": "mg/dL", "min": 50, "max": 130, "ref": "< 130"}, "hdl": {"unit": "mg/dL", "min": 40, "max": 90, "ref": "> 40"}, "creat": {"unit": "mg/dL", "min": 0.6, "max": 1.3, "ref": "0.6 – 1.3"}, "urico": {"unit": "mg/dL", "min": 2.5, "max": 7.0, "ref": "2.5 – 7.0"}, "ac_urico": {"unit": "mg/dL", "min": 2.5, "max": 7.0, "ref": "2.5 – 7.0"}, "pkg_hb": {"unit": "g/dL", "min": 12.0, "max": 17.5, "ref": "12.0 – 17.5"}, "tsh": {"unit": "µIU/mL", "min": 0.4, "max": 4.5, "ref": "0.4 – 4.5"}, "na": {"unit": "mEq/L", "min": 135, "max": 145, "ref": "135 – 145"}, "k": {"unit": "mEq/L", "min": 3.5, "max": 5.1, "ref": "3.5 – 5.1"}, "na_e": {"unit": "mEq/L", "min": 135, "max": 145, "ref": "135 – 145"}, "k_e": {"unit": "mEq/L", "min": 3.5, "max": 5.1, "ref": "3.5 – 5.1"}, "cl_e": {"unit": "mEq/L", "min": 98, "max": 107, "ref": "98 – 107"}, "psa": {"unit": "ng/mL", "min": 0, "max": 4.0, "ref": "0.0 – 4.0"}};
     const DEFAULT_CATALOG = [
       { id: 'bh', name: 'Biometría Hemática Completa (BH)', category: 'Hematología', fasting: 'Sin ayuno estricto', price: 200, consumable: 'tube_purple', params: [
-        { key: 'hb', label: 'Hemoglobina', unit: 'g/dL', min: 12.0, max: 17.5, ref: '12.0 – 17.5', byS: { F: { min: 12.0, max: 15.5, ref: '12.0 – 15.5' }, M: { min: 13.5, max: 17.5, ref: '13.5 – 17.5' } } },
-        { key: 'hto', label: 'Hematocrito', unit: '%', min: 36.0, max: 52.0, ref: '36.0 – 52.0', byS: { F: { min: 36.0, max: 46.0, ref: '36 – 46' }, M: { min: 41.0, max: 53.0, ref: '41 – 53' } } },
-        { key: 'leu', label: 'Leucocitos', unit: 'x10³/µL', min: 4.5, max: 11.0, ref: '4.5 – 11.0' },
-        { key: 'plaq', label: 'Plaquetas', unit: 'x10³/µL', min: 150, max: 450, ref: '150 – 450' }
+        { key: 'hb', label: 'Hemoglobina', unit: 'g/dL', min: 12.0, max: 17.5, ref: '12.0 – 17.5', byS: { F: { min: 12.0, max: 15.5, ref: '12.0 – 15.5' }, M: { min: 13.5, max: 17.5, ref: '13.5 – 17.5' } }, critLow: 7, critHigh: 20 },
+        { key: 'hto', label: 'Hematocrito', unit: '%', min: 36.0, max: 52.0, ref: '36.0 – 52.0', byS: { F: { min: 36.0, max: 46.0, ref: '36 – 46' }, M: { min: 41.0, max: 53.0, ref: '41 – 53' } }, critLow: 20, critHigh: 60 },
+        { key: 'leu', label: 'Leucocitos', unit: 'x10³/µL', min: 4.5, max: 11.0, ref: '4.5 – 11.0', critLow: 2, critHigh: 30 },
+        { key: 'plaq', label: 'Plaquetas', unit: 'x10³/µL', min: 150, max: 450, ref: '150 – 450', critLow: 20, critHigh: 1000 }
       ]},
       { id: 'qs6', name: 'Química Sanguínea 6 Elementos (QS6)', category: 'Química Clínica', fasting: 'Ayuno 8 a 12 hrs', price: 280, consumable: 'tube_yellow', params: [
-        { key: 'gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' },
+        { key: 'gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)', critLow: 50, critHigh: 400 },
         { key: 'urea', label: 'Urea', unit: 'mg/dL', min: 15, max: 45, ref: '15 – 45' },
-        { key: 'creat', label: 'Creatinina', unit: 'mg/dL', min: 0.6, max: 1.3, ref: '0.6 – 1.3', byS: { F: { min: 0.6, max: 1.1, ref: '0.6 – 1.1' }, M: { min: 0.7, max: 1.3, ref: '0.7 – 1.3' } } },
+        { key: 'creat', label: 'Creatinina', unit: 'mg/dL', min: 0.6, max: 1.3, ref: '0.6 – 1.3', byS: { F: { min: 0.6, max: 1.1, ref: '0.6 – 1.1' }, M: { min: 0.7, max: 1.3, ref: '0.7 – 1.3' } }, critHigh: 7.4 },
         { key: 'urico', label: 'Ácido Úrico', unit: 'mg/dL', min: 2.4, max: 7.0, ref: '2.4 – 7.0', byS: { F: { min: 2.4, max: 6.0, ref: '2.4 – 6.0' }, M: { min: 3.4, max: 7.0, ref: '3.4 – 7.0' } } },
         { key: 'col', label: 'Colesterol Total', unit: 'mg/dL', min: 0, max: 199, ref: '< 200', note: '200–239: limítrofe · ≥ 240: alto (NOM-037-SSA2)' },
         { key: 'trig', label: 'Triglicéridos', unit: 'mg/dL', min: 0, max: 149, ref: '< 150', note: '150–199: limítrofe · 200–499: alto · ≥ 500: muy alto (NOM-037-SSA2)' }
       ]},
       { id: 'qs24', name: 'Química Sanguínea 24 Elementos (QS24)', category: 'Química Clínica', fasting: 'Ayuno 10 a 12 hrs', price: 550, consumable: 'tube_yellow', params: [
-        { key: 'gluc24', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' },
+        { key: 'gluc24', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)', critLow: 50, critHigh: 400 },
         { key: 'col24', label: 'Colesterol Total', unit: 'mg/dL', min: 0, max: 199, ref: '< 200', note: '200–239: limítrofe · ≥ 240: alto (NOM-037-SSA2)' },
         { key: 'tgo', label: 'AST / TGO', unit: 'U/L', min: 5, max: 40, ref: '5 – 40' },
         { key: 'tgp', label: 'ALT / TGP', unit: 'U/L', min: 5, max: 45, ref: '5 – 45' }
       ]},
       { id: 'qs30', name: 'Química Sanguínea 30 Elementos (QS30)', category: 'Química Clínica', fasting: 'Ayuno 10 a 12 hrs', price: 690, consumable: 'tube_yellow', params: [
-        { key: 'gluc30', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' },
-        { key: 'na', label: 'Sodio', unit: 'mmol/L', min: 135, max: 145, ref: '135 – 145' },
-        { key: 'k', label: 'Potasio', unit: 'mmol/L', min: 3.5, max: 5.1, ref: '3.5 – 5.1' }
+        { key: 'gluc30', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)', critLow: 50, critHigh: 400 },
+        { key: 'na', label: 'Sodio', unit: 'mmol/L', min: 135, max: 145, ref: '135 – 145', critLow: 120, critHigh: 160 },
+        { key: 'k', label: 'Potasio', unit: 'mmol/L', min: 3.5, max: 5.1, ref: '3.5 – 5.1', critLow: 2.8, critHigh: 6.2 }
       ]},
       { id: 'ego', name: 'Examen General de Orina (EGO)', category: 'Urianálisis', fasting: 'Primera orina de la mañana', price: 110, consumable: 'container_urine', params: [
         { key: 'ph', label: 'pH Orina', unit: '', min: 5.0, max: 8.0, ref: '5.0 – 8.0' },
@@ -1015,18 +1048,18 @@
         { key: 'ac_urico', label: 'Ácido Úrico', unit: 'mg/dL', min: 2.4, max: 7.0, ref: '2.4 – 7.0', byS: { F: { min: 2.4, max: 6.0, ref: '2.4 – 6.0' }, M: { min: 3.4, max: 7.0, ref: '3.4 – 7.0' } } }
       ]},
       { id: 'pkg_adulto', name: 'Paquete Chequeo Adulto Mayor (BH + QS6 + EGO)', category: 'Paquetes', fasting: 'Ayuno 8 a 12 hrs', price: 550, consumable: 'tube_yellow', params: [
-        { key: 'pkg_hb', label: 'Hemoglobina', unit: 'g/dL', min: 12.0, max: 17.5, ref: '12.0 – 17.5', byS: { F: { min: 12.0, max: 15.5, ref: '12.0 – 15.5' }, M: { min: 13.5, max: 17.5, ref: '13.5 – 17.5' } } },
-        { key: 'pkg_gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' },
+        { key: 'pkg_hb', label: 'Hemoglobina', unit: 'g/dL', min: 12.0, max: 17.5, ref: '12.0 – 17.5', byS: { F: { min: 12.0, max: 15.5, ref: '12.0 – 15.5' }, M: { min: 13.5, max: 17.5, ref: '13.5 – 17.5' } }, critLow: 7, critHigh: 20 },
+        { key: 'pkg_gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)', critLow: 50, critHigh: 400 },
         { key: 'pkg_col', label: 'Colesterol Total', unit: 'mg/dL', min: 0, max: 199, ref: '< 200', note: '200–239: limítrofe · ≥ 240: alto (NOM-037-SSA2)' }
       ]},
       { id: 'pkg_diab', name: 'Paquete Control Diabético (Glucosa + HbA1c + EGO + Microalbúmina)', category: 'Paquetes', fasting: 'Ayuno 8 a 12 hrs', price: 620, consumable: 'tube_purple', params: [
-        { key: 'pd_gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' },
+        { key: 'pd_gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)', critLow: 50, critHigh: 400 },
         { key: 'pd_a1c', label: 'HbA1c', unit: '%', min: 4.0, max: 5.6, ref: '< 5.7', note: '5.7–6.4: prediabetes · ≥ 6.5: compatible con diabetes (NOM-015-SSA2 / ADA)' },
         { key: 'pd_malb', label: 'Microalbúmina', unit: 'mg/L', min: 0, max: 20, ref: '< 20' }
       ]},
       { id: 'pkg_esc', name: 'Paquete Certificado Médico / Escolar (Grupo Rh + BH + EGO)', category: 'Paquetes', fasting: 'No requiere ayuno estricto', price: 390, consumable: 'tube_purple', params: [
-        { key: 'pe_hb', label: 'Hemoglobina', unit: 'g/dL', min: 11.5, max: 16.5, ref: '11.5 – 16.5' },
-        { key: 'pe_leu', label: 'Leucocitos', unit: 'x10³/µL', min: 4.5, max: 11.0, ref: '4.5 – 11.0' }
+        { key: 'pe_hb', label: 'Hemoglobina', unit: 'g/dL', min: 11.5, max: 16.5, ref: '11.5 – 16.5', critLow: 7, critHigh: 20 },
+        { key: 'pe_leu', label: 'Leucocitos', unit: 'x10³/µL', min: 4.5, max: 11.0, ref: '4.5 – 11.0', critLow: 2, critHigh: 30 }
       ]}
     ];
 
@@ -1038,10 +1071,10 @@
     const NOREAC = ['No reactivo', 'Reactivo'];
     DEFAULT_CATALOG.push(
       { id: 'glucosa', name: 'Glucosa en Ayuno', category: 'Química Clínica', fasting: 'Ayuno 8 hrs', price: 70, consumable: 'tube_yellow', params: [
-        { key: 'gluc_a', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' }
+        { key: 'gluc_a', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)', critLow: 50, critHigh: 400 }
       ]},
       { id: 'curva_glucosa', name: 'Curva de Tolerancia a la Glucosa (75 g, 2 hrs)', category: 'Química Clínica', fasting: 'Ayuno 8 a 12 hrs; permanecer 2 hrs en el laboratorio', price: 350, consumable: 'tube_yellow', params: [
-        { key: 'ctg_0', label: 'Glucosa basal', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' },
+        { key: 'ctg_0', label: 'Glucosa basal', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)', critLow: 50, critHigh: 400 },
         { key: 'ctg_120', label: 'Glucosa a las 2 hrs', unit: 'mg/dL', min: 0, max: 139, ref: '< 140', note: '140–199: intolerancia a la glucosa · ≥ 200: compatible con diabetes (NOM-015-SSA2)' }
       ]},
       { id: 'colesterol', name: 'Colesterol Total', category: 'Química Clínica', fasting: 'Ayuno 12 hrs', price: 80, consumable: 'tube_yellow', params: [
@@ -1061,13 +1094,13 @@
         { key: 'alb', label: 'Albúmina', unit: 'g/dL', min: 3.5, max: 5.2, ref: '3.5 – 5.2' }
       ]},
       { id: 'electrolitos', name: 'Electrolitos Séricos (Na, K, Cl)', category: 'Química Clínica', fasting: 'No requiere ayuno', price: 350, consumable: 'tube_yellow', params: [
-        { key: 'na_e', label: 'Sodio', unit: 'mmol/L', min: 135, max: 145, ref: '135 – 145' },
-        { key: 'k_e', label: 'Potasio', unit: 'mmol/L', min: 3.5, max: 5.1, ref: '3.5 – 5.1' },
+        { key: 'na_e', label: 'Sodio', unit: 'mmol/L', min: 135, max: 145, ref: '135 – 145', critLow: 120, critHigh: 160 },
+        { key: 'k_e', label: 'Potasio', unit: 'mmol/L', min: 3.5, max: 5.1, ref: '3.5 – 5.1', critLow: 2.8, critHigh: 6.2 },
         { key: 'cl_e', label: 'Cloro', unit: 'mmol/L', min: 98, max: 107, ref: '98 – 107' }
       ]},
       { id: 'tp_ttp', name: 'Tiempos de Coagulación (TP, INR, TTPa)', category: 'Hematología', fasting: 'Ayuno 4 hrs; avisar si toma anticoagulantes', price: 280, consumable: 'tube_blue', params: [
         { key: 'tp', label: 'Tiempo de Protrombina (TP)', unit: 's', min: 11, max: 13.5, ref: '11.0 – 13.5' },
-        { key: 'inr', label: 'INR', unit: '', min: 0.8, max: 1.2, ref: '0.8 – 1.2 (sin anticoagulante)' },
+        { key: 'inr', label: 'INR', unit: '', min: 0.8, max: 1.2, ref: '0.8 – 1.2 (sin anticoagulante)', critHigh: 5 },
         { key: 'ttpa', label: 'Tiempo de Tromboplastina Parcial (TTPa)', unit: 's', min: 25, max: 35, ref: '25 – 35' }
       ]},
       { id: 'vsg', name: 'Velocidad de Sedimentación Globular (VSG)', category: 'Hematología', fasting: 'No requiere ayuno', price: 90, consumable: 'tube_purple', params: [
@@ -1108,8 +1141,8 @@
       { id: 'sangre_oculta', name: 'Sangre Oculta en Heces', category: 'Coprología', fasting: 'Evitar carnes rojas 3 días antes', price: 150, consumable: 'container_urine', params: [Q('soh', 'Sangre oculta', 'Negativo', POS_NEG)] },
       { id: 'hpylori', name: 'Helicobacter pylori (Antígeno en Heces)', category: 'Coprología', fasting: 'Muestra reciente; suspender omeprazol 2 semanas si el médico lo autoriza', price: 380, consumable: 'container_urine', params: [Q('hpy', 'Antígeno H. pylori', 'Negativo', POS_NEG)] },
       { id: 'pkg_prenatal', name: 'Paquete Prenatal (BH + Grupo Rh + Glucosa + EGO + VDRL + VIH)', category: 'Paquetes', fasting: 'Ayuno 8 hrs', price: 790, consumable: 'tube_purple', params: [
-        { key: 'pp_hb', label: 'Hemoglobina', unit: 'g/dL', min: 11.0, max: 15.5, ref: '≥ 11.0 (embarazo)' },
-        { key: 'pp_gluc', label: 'Glucosa en ayuno', unit: 'mg/dL', min: 60, max: 91, ref: '< 92 (embarazo)' },
+        { key: 'pp_hb', label: 'Hemoglobina', unit: 'g/dL', min: 11.0, max: 15.5, ref: '≥ 11.0 (embarazo)', critLow: 7, critHigh: 20 },
+        { key: 'pp_gluc', label: 'Glucosa en ayuno', unit: 'mg/dL', min: 60, max: 91, ref: '< 92 (embarazo)', critLow: 50, critHigh: 400 },
         { key: 'pp_grupo', label: 'Grupo y Rh', unit: '', ref: 'A / B / AB / O (+/-)', options: ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] },
         Q('pp_vdrl', 'VDRL', 'No reactivo', NOREAC), Q('pp_vih', 'VIH 1/2', 'No reactivo', NOREAC)
       ]}
@@ -1209,6 +1242,8 @@
       movements: [],
       orders: [],
       payments: [],
+      qcControls: [],
+      qcRuns: [],
       selectedOrderId: null,
       posSelectedIds: []
     };
@@ -1310,18 +1345,14 @@
       return {
         schema: C.SCHEMA_VERSION,
         settings: state.settings,
-        catalog: state.catalog,
-        inventory: state.inventory,
-        movements: state.movements,
-        orders: state.orders,
-        payments: state.payments,
+        ...Object.fromEntries(C.COLLECTIONS.map(c => [c, state[c]])),
         tombstones: state.tombstones
       };
     };
 
     /** Replace data with a merged/restored state without stamping it as a local edit. */
     function applyState(next, changed, queueForCloud) {
-      ['schema', 'settings', 'catalog', 'inventory', 'movements', 'orders', 'payments', 'tombstones'].forEach(k => { state[k] = next[k]; });
+      ['schema', 'settings', 'tombstones', ...C.COLLECTIONS].forEach(k => { state[k] = next[k]; });
       if (state.selectedOrderId && !state.orders.some(o => o.id === state.selectedOrderId)) state.selectedOrderId = null;
       syncIndex = C.buildIndex(state);
       if (queueForCloud) (changed || []).forEach(k => outbox.set(k.col + '|' + k.id, k));
@@ -1411,7 +1442,7 @@
         };
       }
       const s = C.migrate(saved);
-      ['schema', 'settings', 'catalog', 'inventory', 'movements', 'orders', 'payments', 'tombstones'].forEach(k => { state[k] = s[k]; });
+      ['schema', 'settings', 'tombstones', ...C.COLLECTIONS].forEach(k => { state[k] = s[k]; });
       state.posSelectedIds = [];
       syncIndex = C.buildIndex(state);
       const addedStudies = C.addMissingDefaults(state, DEFAULT_CATALOG);
@@ -1491,6 +1522,7 @@
         catalog: 'Catálogo de Estudios y Precios',
         homedraws: 'Agenda a Domicilio',
         reminders: 'Recordatorios de Seguimiento',
+        qc: 'Control de calidad interno',
         inventory: 'Inventario de Reactivos e Insumos',
         settings: 'Configuración y Datos',
         patients: 'Pacientes',
@@ -1906,7 +1938,8 @@
         tests: [...state.posSelectedIds],
         total,
         status: 'Pendiente',
-        results: {}
+        results: {},
+        createdAt: new Date().toISOString()
       };
 
       // Auto-deduct consumables from inventory and log movements
@@ -2149,19 +2182,21 @@
                 const ev = C.evaluateResult(p, val, order.sex);
                 const isOut = !!ev.flag;
                 const flagColor = ev.flag === 'low' ? 'text-sky-600' : ev.flag === 'abnormal' ? 'text-amber-600' : 'text-rose-600';
-                const flag = isOut ? `<span class="text-[11px] font-bold ${flagColor}">${C.FLAG_LABEL[ev.flag]}</span>` : '';
+                const flag = (isOut ? `<span class="text-[11px] font-bold ${flagColor}">${C.FLAG_LABEL[ev.flag]}</span>` : '') + (ev.critical ? ' <span class="text-[10px] font-bold bg-rose-600 text-white px-1.5 py-0.5 rounded">CRÍTICO</span>' : '');
+                const dc = C.deltaCheck(state.orders, order, p.key, Features.S().deltaPct);
                 const dl = (p.options || []).length ? `<datalist id="dl-${esc(p.key)}">${p.options.map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>` : '';
                 return `
                   <div class="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div class="sm:w-2/5">
                       <p class="text-sm font-medium text-slate-800">${esc(p.label)}</p>
                       <p class="text-[11px] text-slate-400">Ref${p.byS ? ` (${esc(order.sex)})` : ''}: ${esc(ev.ref)} ${esc(p.unit)}</p>${p.note ? `
-                      <p class="text-[10px] text-slate-400 italic">${esc(p.note)}</p>` : ''}
+                      <p class="text-[10px] text-slate-400 italic">${esc(p.note)}</p>` : ''}${dc ? `
+                      <p class="text-[10px] ${dc.flagged ? 'text-amber-700 font-semibold' : 'text-slate-400'}">Anterior: ${esc(String(dc.prev))} (${esc(dc.prevDate)}) · cambio ${dc.change > 0 ? '+' : ''}${dc.change}%${dc.flagged ? ' · revise' : ''}</p>` : ''}
                     </div>
                     <div class="flex items-center gap-2 sm:w-1/2">
                       <input type="text" data-param="${esc(p.key)}" ${dl ? `list="dl-${esc(p.key)}" placeholder="Elegir o escribir…"` : ''} value="${esc(val)}" class="res-inp w-full px-3 py-1.5 rounded-lg border text-sm font-semibold outline-none ${isOut ? 'border-rose-400 bg-rose-50 text-rose-700' : 'border-slate-300 focus:ring-2 focus:ring-brand-600'}">${dl}
                       <span class="text-xs text-slate-500 w-16">${esc(p.unit)}</span>
-                      <span class="w-24">${flag}</span>
+                      <span class="w-32">${flag}</span>
                     </div>
                   </div>`;
               }).join('')}
@@ -2177,12 +2212,15 @@
             <h3 class="text-xl font-bold text-slate-900 mt-1">${esc(order.patientName)}</h3>
             <p class="text-xs text-slate-500">${order.age} años · ${esc(order.sex)} · WhatsApp: ${esc(order.phone)}</p>
             ${Features.clinicalBadge(order)}
+            ${order.completedAt ? `<p class="text-[11px] text-emerald-700 mt-1"><i class="fa-solid fa-circle-check"></i> Validado por ${esc(order.validatedBy || '')} · ${esc(Features.fmtDT(order.completedAt))}</p>` : ''}
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="saveResults('${order.id}', false)" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-xl">Guardar</button>
-            <button onclick="saveResults('${order.id}', true)" class="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl">Completar</button>
+            <button onclick="saveResults('${order.id}', true)" class="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl" title="Marca la orden como completada y validada por el Responsable Sanitario">Completar y validar</button>
+            <button onclick="Features.printLabels('${order.id}')" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold px-3.5 py-2 rounded-xl"><i class="fa-solid fa-barcode"></i> Etiquetas</button>
           </div>
         </div>
+        ${Features.criticalBanner(order)}
         ${sections}
         <div class="pt-4 border-t border-slate-100 flex flex-wrap gap-3 justify-end">
           ${Features.resultsButtons(order)}
@@ -2200,9 +2238,15 @@
       if (state.selectedOrderId === orderId && ws && ws.dataset.orderId === orderId) {
         document.querySelectorAll('#results-workspace .res-inp').forEach(inp => { o.results[inp.dataset.param] = inp.value.trim(); });
       }
-      if (markDone) o.status = 'Completado';
+      const wasDone = o.status === 'Completado';
+      if (markDone) {
+        o.status = 'Completado';
+        if (!o.completedAt) { o.completedAt = new Date().toISOString(); o.validatedBy = state.settings.qcName; }
+        const crit = Features.criticalList(o);
+        if (crit.length && !(o.criticalNotices || []).length) setTimeout(() => showToast(`Hay valor crítico (${crit[0]}) sin aviso registrado. Anota a quién avisaste.`, 'warning'), 600);
+      }
       saveState();
-      showToast(markDone ? `Orden ${o.id} marcada como COMPLETADA.` : 'Resultados guardados.');
+      showToast(markDone && !wasDone ? `Orden ${o.id} marcada como COMPLETADA.` : 'Resultados guardados.');
       renderAll();
       renderResultsWorkspace();
     }
@@ -2266,10 +2310,14 @@
           <thead><tr class="border-b-2 border-slate-800 text-xs uppercase"><th class="px-3 py-2">Estudio</th><th class="px-3 py-2">Resultado</th><th class="px-3 py-2">Unidades</th><th class="px-3 py-2">Referencia</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
-        <div class="text-center border-t border-slate-300 pt-3 w-72 mx-auto mt-16">
+        <div class="text-center w-72 mx-auto mt-10">
+          ${Features.S().signature ? `<img src="${esc(Features.S().signature)}" alt="Firma" style="height:56px;margin:0 auto">` : '<div style="height:56px"></div>'}
+          <div class="border-t border-slate-300 pt-3">
           <p class="font-bold text-sm">${esc(state.settings.qcName)}</p>
           <p class="text-xs text-slate-500">Responsable Sanitario · Céd. Prof. ${esc(state.settings.cedula)}</p>
-        </div>`;
+          ${o.completedAt ? `<p class="text-[11px] text-slate-500">Resultados validados por ${esc(o.validatedBy || state.settings.qcName)} · ${esc(Features.fmtDT(o.completedAt))}</p>` : ''}</div>
+        </div>
+        <p class="text-center text-[11px] text-slate-400 mt-6">${esc(Features.S().legalFooter)}</p>`;
       window.print();
     }
 
@@ -2336,7 +2384,7 @@
       const n = state.orders.length, m = (state.movements || []).length, p = (state.payments || []).length;
       openConfirmModal(
         'Empezar de cero',
-        `Se borrarán ${n} orden(es), ${p} pago(s) y ${m} movimiento(s) de inventario, y las existencias quedarán en 0. ` +
+        `Se borrarán ${n} orden(es), ${p} pago(s), ${m} movimiento(s) de inventario y las corridas de control de calidad, y las existencias quedarán en 0. ` +
         'Se conservan el catálogo (precios, rangos, costos), la lista de insumos (mínimos, costos, caducidad) y la configuración. ' +
         'Antes de borrar se guardará una copia de seguridad (en la computadora te pregunta dónde; si la cancelas, no se borra nada). Si tienes la app en otro equipo, también se vaciará al sincronizar.',
         async () => {
@@ -2552,7 +2600,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.8.2"></script>
+  <script src="features.js?v=3.9.0"></script>
 </body>
 
 </html>

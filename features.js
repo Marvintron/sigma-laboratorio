@@ -13,6 +13,12 @@
   const INP = 'w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600';
   const LBL = 'block text-xs font-semibold text-slate-700 mb-1 mt-2';
   const BTN = 'text-xs font-semibold px-3 py-2 rounded-lg transition';
+  // NOM / report settings added in v3.9. Read through these defaults instead of writing them into state:
+  // writing them on load would re-stamp settings on every device and could overwrite a newer edit when syncing.
+  F.NOM_DEFAULTS = { avisoFuncionamiento: '', methodNote: 'según los métodos de este laboratorio',
+    legalFooter: 'Los resultados deben ser interpretados por su médico tratante.', printNomNotes: true, pediatricWarning: true, deltaPct: 30, signature: '' };
+  F.S = () => Object.assign({}, F.NOM_DEFAULTS, state.settings);
+  const fmtDT = F.fmtDT = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${localDateStr(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const today = () => localDateStr();
 
   // ==================== generic modal ====================
@@ -256,11 +262,14 @@
       <td class="p-1 w-14"><input class="${cell}" data-f="mmax" type="number" step="any" value="${p.byS?.M?.max ?? ''}"></td>
       <td class="p-1"><input class="${cell}" data-f="normal" placeholder="ej. Negativo" value="${esc([].concat(p.normal ?? []).join(' | '))}"></td>
       <td class="p-1"><input class="${cell}" data-f="options" placeholder="A | B | C" value="${esc((p.options || []).join(' | '))}"></td>
+      <td class="p-1 w-14"><input class="${cell}" data-f="critLow" type="number" step="any" value="${p.critLow ?? ''}"></td>
+      <td class="p-1 w-14"><input class="${cell}" data-f="critHigh" type="number" step="any" value="${p.critHigh ?? ''}"></td>
+      <td class="p-1"><input class="${cell}" data-f="note" placeholder="ej. 100–125: glucosa alterada (NOM-015)" value="${esc(p.note || '')}"></td>
       <td class="p-1"><button type="button" class="text-rose-600 text-xs px-1" onclick="this.closest('tr').remove()" title="Quitar"><i class="fa-solid fa-trash"></i></button></td></tr>`;
     formModal(`Rangos de referencia · ${t.name}`, `
-      <p class="text-[11px] text-slate-500 mb-2">Mín/Máx generales se usan si el sexo no aplica. F/M = rangos por sexo (opcional). "Normal" y "Opciones" son para resultados de texto (sepáralos con |). Los resultados ya capturados no cambian.</p>
-      <div class="overflow-x-auto"><table class="w-full text-left min-w-[900px]"><thead class="text-[10px] uppercase text-slate-500"><tr>
-        <th class="p-1">Parámetro</th><th class="p-1">Unidad</th><th class="p-1">Mín</th><th class="p-1">Máx</th><th class="p-1">Texto ref.</th><th class="p-1">F mín</th><th class="p-1">F máx</th><th class="p-1">M mín</th><th class="p-1">M máx</th><th class="p-1">Normal</th><th class="p-1">Opciones</th><th></th></tr></thead>
+      <p class="text-[11px] text-slate-500 mb-2">Mín/Máx generales se usan si el sexo no aplica. F/M = rangos por sexo (opcional). "Normal" y "Opciones" son para resultados de texto (sepáralos con |). Crít. = valores críticos (aviso inmediato). Nota = texto de interpretación (NOM) que sale bajo el resultado. Los resultados ya capturados no cambian.</p>
+      <div class="overflow-x-auto"><table class="w-full text-left min-w-[1200px]"><thead class="text-[10px] uppercase text-slate-500"><tr>
+        <th class="p-1">Parámetro</th><th class="p-1">Unidad</th><th class="p-1">Mín</th><th class="p-1">Máx</th><th class="p-1">Texto ref.</th><th class="p-1">F mín</th><th class="p-1">F máx</th><th class="p-1">M mín</th><th class="p-1">M máx</th><th class="p-1">Normal</th><th class="p-1">Opciones</th><th class="p-1">Crít. bajo</th><th class="p-1">Crít. alto</th><th class="p-1">Nota (NOM)</th><th></th></tr></thead>
         <tbody id="re-body">${(t.params || []).map(row).join('')}</tbody></table></div>
       <button type="button" id="re-add" class="mt-2 ${BTN} bg-slate-100 text-slate-700"><i class="fa-solid fa-plus"></i> Agregar parámetro</button>`,
       () => {
@@ -284,6 +293,9 @@
           if (normal.length) p.normal = normal.length === 1 ? normal[0] : normal;
           const options = g('options').split('|').map(s => s.trim()).filter(Boolean);
           if (options.length) p.options = options;
+          const cl = num(g('critLow')), ch = num(g('critHigh'));
+          if (cl !== undefined) p.critLow = cl; if (ch !== undefined) p.critHigh = ch;
+          if (g('note')) p.note = g('note');
           params.push(p);
         }
         t.params = params;
@@ -343,15 +355,22 @@
   }
   F.drawLogo = drawLogo;
 
+  // Digitized signature (NOM-007 5.1.8 allows it), drawn just above the signature line.
+  function addSignature(doc, S, lineY) {
+    if (!S.signature) return;
+    try { doc.addImage(S.signature, /^data:image\/jpe?g/.test(S.signature) ? 'JPEG' : 'PNG', 85, lineY - 17, 45, 15, 'firma', 'FAST'); } catch (e) { /* bad image: print without it */ }
+  }
+
   async function buildPDF(o) {
     const jsPDF = await loadJsPDF();
     const doc = new jsPDF({ unit: 'mm', format: 'letter' });
-    const S = state.settings; let y = 18;
+    const S = F.S(); let y = 18;
     drawWatermark(doc); drawLogo(doc, 15, 9.5, 16);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(17, 94, 89); doc.text(pdfText(S.labName), 34, y);
     doc.setFontSize(9); doc.setTextColor(60); doc.setFont('helvetica', 'normal');
     doc.text(pdfText(`Responsable Sanitario: ${S.qcName} · Céd. Prof. ${S.cedula}`), 34, y += 6);
     doc.text(pdfText(`${S.address} · Tel/WhatsApp ${S.phone}`), 34, y += 4.5);
+    if (S.avisoFuncionamiento) doc.text(pdfText(`Aviso de funcionamiento: ${S.avisoFuncionamiento}`), 34, y += 4.5);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(0); doc.text(pdfText(o.id), 200, 18, { align: 'right' });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(pdfText(`Fecha: ${o.date}`), 200, 23, { align: 'right' });
     doc.setDrawColor(15, 118, 110); doc.setLineWidth(0.6); doc.line(15, y += 4, 200, y);
@@ -365,7 +384,7 @@
     // NOM-007-SSA3-2011 4.8: reference intervals must state the sex and age group they apply to.
     const adult = !(Number(o.age) < 18);
     doc.setFontSize(7.5); doc.setTextColor(100);
-    doc.text(pdfText(`Intervalos de referencia: ${adult ? 'adulto' : 'ADULTO (paciente menor de 18 años: su médico debe usar valores pediátricos)'}${o.sex ? ', sexo ' + o.sex.toLowerCase() : ''}, según los métodos de este laboratorio.`), 15, y - 2);
+    doc.text(pdfText(`Intervalos de referencia: ${adult || !S.pediatricWarning ? 'adulto' : 'ADULTO (paciente menor de 18 años: su médico debe usar valores pediátricos)'}${o.sex ? ', sexo ' + o.sex.toLowerCase() : ''}${S.methodNote ? ', ' + S.methodNote : ''}.`).slice(0, 175), 15, y - 2);
     y += 3;
     head();
     (o.tests || []).forEach(tid => {
@@ -384,16 +403,18 @@
         doc.setFont('helvetica', 'normal'); doc.setTextColor(30);
         doc.text(pdfText(p.unit), 140, y); doc.text(pdfText(ev.ref).slice(0, 22), 165, y);
         y += 5.5;
-        if (p.note && val) { newPageIfNeeded(4); doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(110); doc.text(pdfText(p.note).slice(0, 120), 19, y - 1.5); y += 3.2; }
+        if (S.printNomNotes && p.note && val) { newPageIfNeeded(4); doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(110); doc.text(pdfText(p.note).slice(0, 120), 19, y - 1.5); y += 3.2; }
       });
       y += 2;
     });
     newPageIfNeeded(30);
-    y = Math.max(y + 18, 235);
+    y = Math.max(y + 18, 232);
+    addSignature(doc, S, y);
     doc.setDrawColor(120); doc.line(70, y, 145, y);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.text(pdfText(S.qcName), 107.5, y += 5, { align: 'center' });
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(30); doc.text(pdfText(S.qcName), 107.5, y += 5, { align: 'center' });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text(pdfText(`Responsable Sanitario · Céd. Prof. ${S.cedula}`), 107.5, y += 4.5, { align: 'center' });
-    doc.setFontSize(7); doc.setTextColor(130); doc.text('Los resultados deben ser interpretados por su médico tratante.', 107.5, 270, { align: 'center' });
+    if (o.completedAt) { doc.setFontSize(7.5); doc.setTextColor(90); doc.text(pdfText(`Resultados validados por ${o.validatedBy || S.qcName} · ${fmtDT(o.completedAt)}`), 107.5, y += 4.2, { align: 'center' }); }
+    doc.setFontSize(7); doc.setTextColor(130); doc.text(pdfText(S.legalFooter), 107.5, 270, { align: 'center' });
     return doc.output('blob');
   }
 
@@ -642,6 +663,7 @@
         ${card('Ganancia estimada', money(r.margin), `${marginPct}% de los ingresos`)}
         ${card('Cobrado en el mes', money(r.collected), 'pagos registrados')}
         ${card('Por cobrar', money(r.owed), 'de órdenes del mes')}
+        ${r.avgTatHours != null ? card('Tiempo de entrega', `${r.avgTatHours} h`, 'promedio de orden a resultado validado') : ''}
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
         <div class="lg:col-span-2 overflow-x-auto"><h4 class="text-xs font-bold uppercase text-slate-500 mb-1">Estudios del mes</h4>
@@ -706,7 +728,7 @@
     const p = C.groupPatients(state.orders).find(x => x.key === key); if (!p) return;
     try {
       const jsPDF = await loadJsPDF();
-      const doc = new jsPDF({ unit: 'mm', format: 'letter' }); const S = state.settings;
+      const doc = new jsPDF({ unit: 'mm', format: 'letter' }); const S = F.S();
       const visits = p.visits.slice().reverse().filter(o => Object.values(o.results || {}).some(v => String(v || '').trim()));
       if (!visits.length) { showToast('Este paciente aún no tiene resultados capturados.', 'warning'); return; }
       // rows: one per parameter (label+unit), values by visit
@@ -775,10 +797,11 @@
         if (col === 1 || idx === charts.length - 1) y += H + 6;
       });
       page(20); y = Math.max(y + 10, 240);
+      addSignature(doc, S, y);
       doc.setDrawColor(120); doc.setLineWidth(0.3); doc.line(70, y, 145, y);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(30); doc.text(pdfText(S.qcName), 107.5, y += 4.5, { align: 'center' });
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.text(pdfText(`Responsable Sanitario · Céd. Prof. ${S.cedula}`), 107.5, y += 4, { align: 'center' });
-      doc.setFontSize(7); doc.setTextColor(130); doc.text('Los resultados deben ser interpretados por su médico tratante.', 107.5, 272, { align: 'center' });
+      doc.setFontSize(7); doc.setTextColor(130); doc.text(pdfText(S.legalFooter), 107.5, 272, { align: 'center' });
       const fname = `Historial_${String(p.name || 'paciente').replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/g, '_')}.pdf`;
       await shareFile(doc.output('blob'), fname, `Hola ${p.name}, le comparto su historial de resultados de ${S.labName}.`, p.phone);
     } catch (e) { showToast(e.message || 'No se pudo crear el historial.', 'error'); }
@@ -794,7 +817,7 @@
       () => {
         const d = buildShowcase();
         const put = (col, recs) => recs.forEach(r => { const i = state[col].findIndex(x => x.id === r.id); if (i >= 0) state[col][i] = r; else state[col].push(r); });
-        put('orders', d.orders); put('payments', d.payments); put('movements', d.movements);
+        put('orders', d.orders); put('payments', d.payments); put('movements', d.movements); put('qcControls', d.qcControls); put('qcRuns', d.qcRuns);
         state.orders.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id));
         saveState(); renderAll();
         showToast(`Listo: ${d.orders.length} órdenes de ${d.patients} pacientes de demostración. Mira Resumen, Pacientes y Recordatorios.`);
@@ -852,18 +875,272 @@
       if (clin.weight) clin.weight = Math.round((clin.weight + (rnd() - 0.5) * 3) * 10) / 10;
       orders.push(Object.assign({ id, date, patientName: v.name, age: v.age, sex: v.sex, phone: v.phone, referral: v.ref, homeDraw: home,
         address: home ? 'Col. El Castillo, Xalapa' : '', fastingNote: home ? 'Ayuno 8 hrs' : '', tests, total, status: pending ? 'Pendiente' : 'Completado',
-        results, payTracked: true, fastingHours: 8 + Math.floor(rnd() * 4) }, clin));
+        results, payTracked: true, fastingHours: 8 + Math.floor(rnd() * 4),
+        createdAt: `${date}T${String(8 + Math.floor(rnd() * 4)).padStart(2, '0')}:15:00`,
+        ...(pending ? {} : { completedAt: `${date}T${String(13 + Math.floor(rnd() * 6)).padStart(2, '0')}:40:00`, validatedBy: state.settings.qcName }) }, clin));
       const partial = v.days < 25 && rnd() < 0.35;
       const paid = partial ? Math.round(total * 0.5 / 10) * 10 : total;
       payments.push({ id: 'pay_demo_' + idx, orderId: id, date, time: date + 'T10:30:00', amount: paid, method: pick(['Efectivo', 'Efectivo', 'Transferencia', 'Tarjeta']), device: 'DEMO' });
       tests.forEach((t, k) => { const c = byId(t).consumable; const it = state.inventory.find(i => i.id === c);
         if (it) movements.push({ id: `mov_demo_${idx}_${k}`, date: date + 'T10:00:00.000Z', itemId: it.id, itemName: it.name, qty: 1, type: 'salida', device: 'Demostración', reason: `Orden ${id}` }); });
     });
-    return { orders, payments, movements, patients: P.length };
+    // Two control materials with 20 daily runs; the glucose control ends with a 1-2s warning to show the rules.
+    const qcControls = [{ id: 'qc_demo_gluc_n1', analyte: 'Glucosa', level: 'N1', lot: 'DEMO-24', mean: 95, sd: 3, unit: 'mg/dL' },
+      { id: 'qc_demo_col_n1', analyte: 'Colesterol Total', level: 'N1', lot: 'DEMO-24', mean: 180, sd: 6, unit: 'mg/dL' }];
+    const qcRuns = [];
+    qcControls.forEach(c => { for (let d = 19; d >= 0; d--) {
+      const z = c.id === 'qc_demo_gluc_n1' && d === 0 ? 2.3 : (rnd() + rnd() + rnd() - 1.5) * 1.1;
+      qcRuns.push({ id: `qcr_demo_${c.id.slice(8)}_${d}`, controlId: c.id, date: ago(d), value: Math.round((c.mean + z * c.sd) * 10) / 10, t: 0, by: 'DEMO' }); } });
+    return { orders, payments, movements, qcControls, qcRuns, patients: P.length };
   }
+
+  // ==================== 13. NOM EN CONFIGURACIÓN ====================
+  let sigPending = null; // undefined change = keep the saved signature
+  F.fillNomSettings = function () {
+    const S = F.S(); if (!$('nom-aviso')) return;
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#nom-card')) return; // don't overwrite while typing
+    $('nom-aviso').value = S.avisoFuncionamiento; $('nom-method').value = S.methodNote; $('nom-footer').value = S.legalFooter;
+    $('nom-delta').value = S.deltaPct; $('nom-notes').checked = !!S.printNomNotes; $('nom-pedi').checked = !!S.pediatricWarning;
+    showSig(sigPending !== null ? sigPending : S.signature);
+  };
+  function showSig(url) { const img = $('nom-sig-prev'); if (!img) return; img.src = url || ''; img.classList.toggle('hidden', !url); $('nom-sig-clear').classList.toggle('hidden', !url); }
+  F.loadSignature = function (input) {
+    const f = input.files && input.files[0]; if (!f) return;
+    const img = new Image(); const url = URL.createObjectURL(f);
+    img.onload = () => {
+      const k = Math.min(1, 600 / img.width, 200 / img.height), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      sigPending = c.toDataURL('image/png'); showSig(sigPending);
+      showToast('Firma lista. Presiona "Guardar datos sanitarios".');
+    };
+    img.onerror = () => showToast('No se pudo leer esa imagen.', 'error');
+    img.src = url; input.value = '';
+  };
+  F.clearSignature = function () { sigPending = ''; showSig(''); };
+  F.saveNomSettings = function () {
+    const st = state.settings;
+    st.avisoFuncionamiento = $('nom-aviso').value.trim();
+    st.methodNote = $('nom-method').value.trim();
+    st.legalFooter = $('nom-footer').value.trim();
+    st.deltaPct = Math.max(1, Number($('nom-delta').value) || F.NOM_DEFAULTS.deltaPct);
+    st.printNomNotes = $('nom-notes').checked; st.pediatricWarning = $('nom-pedi').checked;
+    if (sigPending !== null) { st.signature = sigPending; sigPending = null; }
+    saveState(); renderAll(); showToast('Datos sanitarios guardados. Salen en los próximos reportes.');
+  };
+  // One table with every NOM-related criterion in the catalog (notes, ranges, critical values), to update when a norm changes.
+  F.openNomEditor = function () {
+    const rows = [];
+    state.catalog.forEach(t => (t.params || []).forEach(p => { if (p.note || p.critLow != null || p.critHigh != null) rows.push([t, p]); }));
+    const cell = 'w-full px-1.5 py-1 rounded border border-slate-300 text-xs';
+    formModal('Criterios NOM: rangos, notas y valores críticos', `
+      <p class="text-[11px] text-slate-500 mb-2">Cada renglón es un parámetro de un estudio. Si la norma cambia, corrija aquí. Los rangos por sexo se editan en Catálogo → Rangos.</p>
+      <div class="overflow-x-auto"><table class="w-full text-left min-w-[1000px]"><thead class="text-[10px] uppercase text-slate-500"><tr>
+      <th class="p-1">Estudio</th><th class="p-1">Parámetro</th><th class="p-1">Unidad</th><th class="p-1">Mín</th><th class="p-1">Máx</th><th class="p-1">Texto ref.</th><th class="p-1">Crít. bajo</th><th class="p-1">Crít. alto</th><th class="p-1">Nota (NOM)</th></tr></thead><tbody id="nom-body">
+      ${rows.map(([t, p], i) => `<tr class="border-b border-slate-100" data-i="${i}">
+        <td class="p-1 text-[11px] text-slate-500">${esc(t.name)}</td><td class="p-1 text-xs font-semibold">${esc(p.label)}${p.byS ? ' <span class="text-[10px] text-slate-400">(por sexo)</span>' : ''}</td>
+        <td class="p-1 w-20"><input class="${cell}" data-f="unit" value="${esc(p.unit || '')}"></td>
+        <td class="p-1 w-16"><input class="${cell}" data-f="min" type="number" step="any" value="${p.min ?? ''}"></td>
+        <td class="p-1 w-16"><input class="${cell}" data-f="max" type="number" step="any" value="${p.max ?? ''}"></td>
+        <td class="p-1 w-24"><input class="${cell}" data-f="ref" value="${esc(p.ref || '')}"></td>
+        <td class="p-1 w-16"><input class="${cell}" data-f="critLow" type="number" step="any" value="${p.critLow ?? ''}"></td>
+        <td class="p-1 w-16"><input class="${cell}" data-f="critHigh" type="number" step="any" value="${p.critHigh ?? ''}"></td>
+        <td class="p-1"><input class="${cell}" data-f="note" value="${esc(p.note || '')}"></td></tr>`).join('')}</tbody></table></div>`,
+      () => {
+        const num = v => (v === '' ? undefined : Number(v));
+        for (const tr of document.querySelectorAll('#nom-body tr')) {
+          const p = rows[Number(tr.dataset.i)][1], g = f => tr.querySelector(`[data-f="${f}"]`).value.trim();
+          const min = num(g('min')), max = num(g('max'));
+          if (min !== undefined && max !== undefined && min > max) { showToast(`${p.label}: el mínimo es mayor que el máximo.`, 'warning'); return false; }
+          p.unit = g('unit'); p.ref = g('ref');
+          ['min', 'max', 'critLow', 'critHigh'].forEach(f => { const v = num(g(f)); if (v === undefined) delete p[f]; else p[f] = v; });
+          if (g('note')) p.note = g('note'); else delete p.note;
+        }
+        saveState(); renderAll(); showToast('Criterios NOM guardados.');
+      }, 'Guardar criterios', true);
+  };
+
+  // ==================== 14. VALORES CRÍTICOS ====================
+  F.criticalList = o => {
+    const out = [];
+    (o.tests || []).forEach(tid => { const t = state.catalog.find(x => x.id === tid);
+      ((t && t.params) || []).forEach(p => { const v = (o.results || {})[p.key]; if (v && C.evaluateResult(p, v, o.sex).critical) out.push(`${p.label}: ${v} ${p.unit || ''}`.trim()); }); });
+    return out;
+  };
+  F.criticalBanner = function (o) {
+    const list = F.criticalList(o), log = o.criticalNotices || [];
+    if (!list.length && !log.length) return '';
+    return `<div class="mb-4 rounded-xl border-2 border-rose-500 bg-rose-50 p-3 text-sm" id="crit-banner">
+      ${list.length ? `<p class="font-bold text-rose-700"><i class="fa-solid fa-triangle-exclamation"></i> Valor crítico: ${esc(list.join(' · '))}</p>
+      <p class="text-xs text-rose-700 mb-2">Avise de inmediato al médico o al paciente y anote a quién avisó.</p>
+      <div class="flex flex-wrap gap-2"><input id="crit-to" placeholder="¿A quién avisó? (ej. Dr. Méndez, por teléfono)" class="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-rose-300 text-xs">
+      <button onclick="Features.logCritical('${esc(o.id)}')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Registrar aviso</button></div>` : ''}
+      ${log.map(n => `<p class="text-xs text-slate-700 mt-1"><i class="fa-solid fa-check text-emerald-600"></i> Avisado a ${esc(n.to)} · ${esc(fmtDT(n.at))}${n.by ? ' · ' + esc(n.by) : ''}</p>`).join('')}</div>`;
+  };
+  F.logCritical = function (id) {
+    const o = state.orders.find(x => x.id === id); if (!o) return;
+    const to = ($('crit-to') && $('crit-to').value.trim()) || '';
+    if (!to) { showToast('Escribe a quién avisaste.', 'warning'); return; }
+    o.criticalNotices = (o.criticalNotices || []).concat([{ at: new Date().toISOString(), to, by: meta.deviceCode || '' }]);
+    saveResults(id, false);
+    showToast('Aviso de valor crítico registrado.');
+  };
+
+  // ==================== 15. ETIQUETAS Y LISTA DE TRABAJO ====================
+  function barcodeSVG(text) {
+    let bars; try { bars = C.code39(text); } catch (e) { return `<div style="font:bold 10pt monospace">${esc(text)}</div>`; }
+    const total = bars.reduce((a, b) => a + b, 0); let x = 0, r = '';
+    bars.forEach((w, i) => { if (i % 2 === 0) r += `<rect x="${x}" y="0" width="${w}" height="40"/>`; x += w; });
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} 40" preserveAspectRatio="none" style="display:block;width:100%;height:9mm">${r}</svg>`;
+  }
+  F.barcodeSVG = barcodeSVG;
+  function printHTML(html) {
+    const area = $('print-area'); if (!area) return;
+    area.innerHTML = html;
+    setTimeout(() => window.print(), 50);
+  }
+  F.labelGroups = function (o) {
+    const groups = new Map();
+    (o.tests || []).forEach(tid => {
+      const t = state.catalog.find(x => x.id === tid); if (!t) return;
+      const item = state.inventory.find(i => i.id === t.consumable);
+      const k = item ? item.id : 'otro';
+      if (!groups.has(k)) groups.set(k, { tube: item ? item.name.replace(/^Tubo\s+(Vacutainer\s+)?/i, '') : 'Muestra', tests: [] });
+      groups.get(k).tests.push(t.name.replace(/\s*\(.*\)$/, ''));
+    });
+    return [...groups.values()];
+  };
+  F.printLabels = function (orderId) {
+    const o = state.orders.find(x => x.id === orderId); if (!o) return;
+    const S = F.S(), groups = F.labelGroups(o);
+    const labels = (groups.length ? groups : [{ tube: 'Muestra', tests: [] }]).map(g => `
+      <div class="lbl"><div class="row"><b>${esc(S.labName)}</b><span>${esc(o.date)}</span></div>
+      ${barcodeSVG(o.id.replace(/^SIG-/, ''))}<div class="fol">${esc(o.id)}</div>
+      <div class="nm">${esc(o.patientName)}</div>
+      <div class="row"><span>${esc((o.sex || '').slice(0, 1))} · ${esc(String(o.age || ''))} a</span><b>${esc(g.tube)}</b></div>
+      <div class="st">${esc(g.tests.join(', '))}</div></div>`).join('');
+    printHTML(`<style>@page{size:50mm 25mm;margin:0}
+      .lbl{width:50mm;height:25mm;padding:1.2mm 2mm;box-sizing:border-box;page-break-after:always;font:6.5pt/1.15 Arial,sans-serif;color:#000;overflow:hidden}
+      .lbl .row{display:flex;justify-content:space-between;gap:2mm;white-space:nowrap;overflow:hidden}
+      .lbl .fol{font:bold 7pt monospace;text-align:center;margin-top:.3mm}.lbl .nm{font-weight:bold;font-size:7.5pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .lbl .st{font-size:5.8pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>${labels}`);
+    showToast(`${groups.length || 1} etiqueta(s) para ${o.id}. Usa etiquetas de 50 × 25 mm.`);
+  };
+  F.printWorklist = function () {
+    const pend = state.orders.filter(o => o.status !== 'Completado');
+    if (!pend.length) { showToast('No hay órdenes pendientes.', 'warning'); return; }
+    const byArea = new Map();
+    pend.forEach(o => (o.tests || []).forEach(tid => {
+      const t = state.catalog.find(x => x.id === tid); if (!t) return;
+      const a = t.category || 'Otros'; if (!byArea.has(a)) byArea.set(a, []);
+      byArea.get(a).push({ o, t });
+    }));
+    const S = F.S();
+    printHTML(`<style>@page{size:letter;margin:12mm}.wl{font:10pt Arial,sans-serif;color:#000}.wl h1{font-size:15pt;margin:0}.wl h2{font-size:11pt;margin:12px 0 4px;border-bottom:2px solid #0f766e}
+      .wl table{width:100%;border-collapse:collapse}.wl td,.wl th{border-bottom:1px solid #ccc;padding:4px;text-align:left;font-size:9pt}.wl .ck{width:14px;height:14px;border:1px solid #000;display:inline-block}</style>
+      <div class="wl"><h1>Lista de trabajo · ${esc(S.labName)}</h1><p>${esc(fmtDT(new Date().toISOString()))} · ${pend.length} orden(es) pendientes</p>
+      ${[...byArea.entries()].map(([a, rows]) => `<h2>${esc(a)} (${rows.length})</h2><table><tr><th></th><th>Folio</th><th>Paciente</th><th>Sexo/Edad</th><th>Estudio</th><th>Ayuno / nota</th></tr>
+        ${rows.map(({ o, t }) => `<tr><td><span class="ck"></span></td><td style="font-family:monospace">${esc(o.id)}</td><td>${esc(o.patientName)}</td><td>${esc((o.sex || '').slice(0, 1))} ${esc(String(o.age || ''))}</td><td>${esc(t.name)}</td><td>${esc(o.fastingHours ? o.fastingHours + ' h' : (t.fasting || ''))}</td></tr>`).join('')}</table>`).join('')}</div>`);
+  };
+
+  // ==================== 16. CONTROL DE CALIDAD (Levey-Jennings + Westgard) ====================
+  let qcSel = null;
+  const qcRunsOf = id => (state.qcRuns || []).filter(r => r.controlId === id).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.t || 0) - (b.t || 0));
+  F.qcEvaluate = ctrl => { const runs = qcRunsOf(ctrl.id); return runs.map((r, i) => ({ r, v: C.westgard(runs.slice(0, i + 1).map(x => x.value), Number(ctrl.mean), Number(ctrl.sd)) })); };
+  F.qcStatus = ctrl => {
+    const ev = F.qcEvaluate(ctrl), last = ev[ev.length - 1];
+    return { last, today: !!(last && last.r.date === today()), state: !last ? 'none' : last.v.some(x => x.reject) ? 'reject' : last.v.length ? 'warn' : 'ok' };
+  };
+  const QC_BADGE = { ok: ['bg-emerald-100 text-emerald-700', 'En control'], warn: ['bg-amber-100 text-amber-700', 'Advertencia'], reject: ['bg-rose-600 text-white', 'RECHAZO'], none: ['bg-slate-100 text-slate-500', 'Sin corridas'] };
+  function ljChart(ctrl) {
+    const ev = F.qcEvaluate(ctrl).slice(-30), m = Number(ctrl.mean), sd = Number(ctrl.sd);
+    const W = 720, H = 260, L = 52, R = 12, T = 12, B = 28, yOf = v => T + (H - T - B) * (1 - ((v - m) / sd + 3.5) / 7);
+    const xOf = i => L + (ev.length <= 1 ? (W - L - R) / 2 : i * (W - L - R) / (ev.length - 1));
+    const line = (k, col, dash) => `<line x1="${L}" x2="${W - R}" y1="${yOf(m + k * sd)}" y2="${yOf(m + k * sd)}" stroke="${col}" stroke-width="${k ? 1 : 1.6}" ${dash ? `stroke-dasharray="${dash}"` : ''}/><text x="${L - 6}" y="${yOf(m + k * sd) + 3}" font-size="10" text-anchor="end" fill="#64748b">${k ? (k > 0 ? '+' : '') + k + 'DE' : 'Media'}</text>`;
+    const pts = ev.map((e, i) => [xOf(i), yOf(Math.max(m - 3.4 * sd, Math.min(m + 3.4 * sd, Number(e.r.value)))), e]);
+    return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto" role="img" aria-label="Gráfica de Levey-Jennings">
+      ${line(3, '#e11d48', '4 3')}${line(2, '#f59e0b', '6 4')}${line(1, '#cbd5e1', '2 3')}${line(0, '#0f766e')}${line(-1, '#cbd5e1', '2 3')}${line(-2, '#f59e0b', '6 4')}${line(-3, '#e11d48', '4 3')}
+      ${pts.length > 1 ? `<polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" fill="none" stroke="#334155" stroke-width="1.2"/>` : ''}
+      ${pts.map(([x, y, e]) => `<circle cx="${x}" cy="${y}" r="4.5" fill="${e.v.some(v => v.reject) ? '#e11d48' : e.v.length ? '#f59e0b' : '#10b981'}"><title>${esc(e.r.date)}: ${esc(String(e.r.value))}${e.v.length ? ' · ' + esc(e.v.map(v => v.rule).join(', ')) : ''}</title></circle>`).join('')}
+      ${pts.length ? `<text x="${L}" y="${H - 8}" font-size="10" fill="#64748b">${esc(ev[0].r.date)}</text><text x="${W - R}" y="${H - 8}" font-size="10" text-anchor="end" fill="#64748b">${esc(ev[ev.length - 1].r.date)}</text>` : ''}</svg>`;
+  }
+  F.renderQC = function () {
+    const root = $('qc-root'); const ctrls = state.qcControls || [];
+    const rejects = ctrls.filter(c => F.qcStatus(c).state === 'reject').length;
+    const b = $('badge-qc'); if (b) { b.textContent = rejects; b.classList.toggle('hidden', !rejects); }
+    if (!root || root.closest('.hidden')) return;
+    if (!ctrls.find(c => c.id === qcSel)) qcSel = ctrls[0] ? ctrls[0].id : null;
+    const sel = ctrls.find(c => c.id === qcSel);
+    const inp = 'px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs';
+    const analytes = [...new Set(state.catalog.flatMap(t => (t.params || []).filter(p => p.min != null).map(p => p.label)))];
+    root.innerHTML = `
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <h3 class="font-bold text-slate-900">Controles del día</h3>
+        <p class="text-xs text-slate-500 mb-3">Pase el control (material de control de su proveedor) antes de los pacientes y registre el valor. La app aplica las reglas de Westgard: <b>amarillo</b> = revise, <b>rojo</b> = no reporte pacientes de ese analito hasta corregir.</p>
+        <div class="overflow-x-auto"><table class="w-full text-sm whitespace-nowrap min-w-[640px]"><thead class="text-[11px] uppercase text-slate-500"><tr><th class="text-left py-1">Analito</th><th>Nivel</th><th>Lote</th><th>Media ± DE</th><th>Último</th><th>Hoy</th><th>Estado</th><th></th></tr></thead><tbody>
+        ${ctrls.map(c => { const st = F.qcStatus(c), [cls, txt] = QC_BADGE[st.state];
+          return `<tr class="border-t border-slate-100 ${c.id === qcSel ? 'bg-teal-50/60' : ''}"><td class="py-1.5 font-semibold">${esc(c.analyte)}</td><td class="text-center">${esc(c.level || '')}</td><td class="text-center text-xs">${esc(c.lot || '')}</td>
+          <td class="text-center">${esc(String(c.mean))} ± ${esc(String(c.sd))} ${esc(c.unit || '')}</td><td class="text-center text-xs">${st.last ? esc(st.last.r.date) + ': ' + esc(String(st.last.r.value)) : '—'}</td>
+          <td class="text-center">${st.today ? '<i class="fa-solid fa-check text-emerald-600"></i>' : '<span class="text-xs text-amber-600">Falta</span>'}</td>
+          <td class="text-center"><span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${cls}">${txt}</span></td>
+          <td class="text-right whitespace-nowrap"><button class="${BTN} bg-slate-100 text-slate-700" onclick="Features.qcSelect('${esc(c.id)}')">Ver</button> <button class="${BTN} text-rose-600" title="Eliminar control" onclick="Features.qcDeleteControl('${esc(c.id)}')"><i class="fa-solid fa-trash"></i></button></td></tr>`; }).join('') || '<tr><td colspan="8" class="py-4 text-center text-xs text-slate-400">Aún no hay controles. Agregue el primero abajo.</td></tr>'}
+        </tbody></table></div>
+        <details class="mt-3" ${ctrls.length ? '' : 'open'}><summary class="text-xs font-semibold text-brand-700 cursor-pointer">+ Agregar control</summary>
+          <div class="flex flex-wrap gap-2 mt-2 items-end">
+            <div><label class="block text-[11px] text-slate-600">Analito</label><input id="qc-analyte" list="qc-analytes" class="${inp} w-40" placeholder="Glucosa"><datalist id="qc-analytes">${analytes.map(a => `<option value="${esc(a)}">`).join('')}</datalist></div>
+            <div><label class="block text-[11px] text-slate-600">Nivel</label><select id="qc-level" class="${inp}"><option>N1</option><option>N2</option><option>N3</option></select></div>
+            <div><label class="block text-[11px] text-slate-600">Lote</label><input id="qc-lot" class="${inp} w-24"></div>
+            <div><label class="block text-[11px] text-slate-600">Media</label><input id="qc-mean" type="number" step="any" class="${inp} w-20"></div>
+            <div><label class="block text-[11px] text-slate-600">DE</label><input id="qc-sd" type="number" step="any" class="${inp} w-20"></div>
+            <div><label class="block text-[11px] text-slate-600">Unidad</label><input id="qc-unit" class="${inp} w-20" placeholder="mg/dL"></div>
+            <button class="${BTN} bg-brand-700 text-white" onclick="Features.qcAddControl()">Agregar</button>
+          </div><p class="text-[11px] text-slate-400 mt-1">Media y DE vienen en el inserto del control, o calcúlelas con sus primeras 20 corridas.</p></details>
+      </div>
+      ${sel ? `<div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-end justify-between gap-3 mb-2">
+          <div><h3 class="font-bold text-slate-900">${esc(sel.analyte)} · ${esc(sel.level || '')} ${sel.lot ? '· lote ' + esc(sel.lot) : ''}</h3><p class="text-xs text-slate-500">Gráfica de Levey-Jennings (últimas 30 corridas)</p></div>
+          <div class="flex flex-wrap gap-2 items-end">
+            <div><label class="block text-[11px] text-slate-600">Fecha</label><input id="qc-date" type="date" value="${today()}" class="${inp}"></div>
+            <div><label class="block text-[11px] text-slate-600">Valor (${esc(sel.unit || '')})</label><input id="qc-value" type="number" step="any" class="${inp} w-24"></div>
+            <button class="${BTN} bg-brand-700 text-white" onclick="Features.qcAddRun()">Registrar corrida</button>
+          </div></div>
+        ${ljChart(sel)}
+        <div id="qc-runs" class="mt-3 max-h-64 overflow-y-auto">${F.qcEvaluate(sel).slice(-15).reverse().map(e => `<div class="flex items-center gap-3 border-t border-slate-100 py-1.5 text-xs">
+          <span class="font-mono shrink-0">${esc(e.r.date)}</span><span class="font-semibold shrink-0 w-20">${esc(String(e.r.value))} ${esc(sel.unit || '')}</span>
+          <span class="flex-1 ${e.v.some(v => v.reject) ? 'text-rose-700 font-semibold' : e.v.length ? 'text-amber-700' : 'text-emerald-700'}">${e.v.length ? esc(e.v.map(v => v.rule + ': ' + v.text).join(' · ')) : 'En control'}</span>
+          <button class="text-slate-400 hover:text-rose-600" title="Borrar corrida" onclick="Features.qcDeleteRun('${esc(e.r.id)}')"><i class="fa-solid fa-xmark"></i></button></div>`).join('') || '<p class="text-xs text-slate-400">Sin corridas todavía.</p>'}</div>
+      </div>` : ''}`;
+  };
+  F.qcSelect = id => { qcSel = id; F.renderQC(); };
+  F.qcAddControl = function () {
+    const analyte = $('qc-analyte').value.trim(), mean = Number($('qc-mean').value), sd = Number($('qc-sd').value);
+    if (!analyte || !$('qc-mean').value || !(sd > 0)) { showToast('Escribe analito, media y una DE mayor que 0.', 'warning'); return; }
+    const c = { id: C.randomId('qc'), analyte, level: $('qc-level').value, lot: $('qc-lot').value.trim(), mean, sd, unit: $('qc-unit').value.trim() };
+    state.qcControls.push(c); qcSel = c.id; saveState(); renderAll(); showToast(`Control ${analyte} ${c.level} agregado.`);
+  };
+  F.qcAddRun = function () {
+    const ctrl = (state.qcControls || []).find(c => c.id === qcSel); if (!ctrl) return;
+    const raw = $('qc-value').value, date = $('qc-date').value || today();
+    if (raw === '' || isNaN(Number(raw))) { showToast('Escribe el valor del control.', 'warning'); return; }
+    state.qcRuns.push({ id: C.randomId('qcr'), controlId: ctrl.id, date, value: Number(raw), t: Date.now(), by: meta.deviceCode || '' });
+    saveState(); renderAll();
+    const st = F.qcStatus(ctrl), v = st.last ? st.last.v : [];
+    if (st.state === 'reject') showToast(`RECHAZO (${v.map(x => x.rule).join(', ')}): no reporte ${ctrl.analyte} hasta corregir.`, 'error');
+    else if (st.state === 'warn') showToast(`Advertencia 1-2s en ${ctrl.analyte}: revise antes de reportar.`, 'warning');
+    else showToast(`${ctrl.analyte} ${ctrl.level}: en control.`);
+  };
+  F.qcDeleteRun = function (id) { state.qcRuns = state.qcRuns.filter(r => r.id !== id); saveState(); renderAll(); };
+  F.qcDeleteControl = function (id) {
+    const c = state.qcControls.find(x => x.id === id); if (!c) return;
+    openConfirmModal('Eliminar control', `Se borrará el control ${c.analyte} ${c.level || ''} y sus ${qcRunsOf(id).length} corridas.`, () => {
+      state.qcControls = state.qcControls.filter(x => x.id !== id); state.qcRuns = state.qcRuns.filter(r => r.controlId !== id);
+      saveState(); renderAll(); showToast('Control eliminado.');
+    });
+  };
 
   F.renderAll = function () {
     renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras(); renderMonthly(); renderFollowUps();
+    F.renderQC(); F.fillNomSettings();
   };
   F.clinicalBadge = function (o) {
     const L = F.clinicalLines(o); if (o.diagnosis) L.push(['Motivo', o.diagnosis]);

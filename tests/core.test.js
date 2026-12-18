@@ -216,6 +216,79 @@
     eq(C.upgradeStandardRanges(d.state, defaults, previous), [], 'second run is a no-op');
   });
 
+  test('standard ranges that only add sex ranges run once and keep her later sex-range edits', () => {
+    const d = device('dev-pc', 'PC', Object.assign(seed(), { catalog: [{ id: 'qs6', name: 'QS6', price: 300, params: [
+      { key: 'creat', unit: 'mg/dL', min: 0.6, max: 1.3, ref: '0.6 – 1.3' }] }] }));
+    const previous = { creat: { unit: 'mg/dL', min: 0.6, max: 1.3, ref: '0.6 – 1.3' } };
+    const defaults = [{ id: 'qs6', params: [
+      { key: 'creat', unit: 'mg/dL', min: 0.6, max: 1.3, ref: '0.6 – 1.3', byS: { F: { min: 0.6, max: 1.1, ref: '0.6 – 1.1' } } }] }];
+    eq(C.upgradeStandardRanges(d.state, defaults, previous), ['creat']);
+    eq(C.upgradeStandardRanges(d.state, defaults, previous), [], 'already upgraded: nothing to do');
+    d.state.catalog[0].params[0].byS.F = { min: 0.5, max: 1.0, ref: '0.5 – 1.0' };
+    eq(C.upgradeStandardRanges(d.state, defaults, previous), [], 'her sex range must not be put back');
+    eq(d.state.catalog[0].params[0].byS.F.max, 1.0);
+  });
+
+  // ---------- v3.9: critical values, delta check, quality control, labels, turnaround ----------
+  test('critical value: glucose 450 is critical, 150 is only high', () => {
+    const p = { key: 'gluc', min: 70, max: 99, critLow: 50, critHigh: 400 };
+    eq(C.evaluateResult(p, '450').critical, true); eq(C.evaluateResult(p, '450').flag, 'high');
+    eq(C.evaluateResult(p, '150').critical, false); eq(C.evaluateResult(p, '40').critical, true);
+    eq(C.evaluateResult({ key: 'x', min: 1, max: 2 }, '99').critical, false, 'no limits, never critical');
+  });
+  test('new default critical limits are added to existing params without touching her ranges', () => {
+    const d = device('dev-pc', 'PC', Object.assign(seed(), { catalog: [{ id: 'qs6', name: 'QS6', price: 1, params: [{ key: 'gluc', min: 60, max: 110 }] }] }));
+    C.upgradeDefaultParams(d.state, [{ id: 'qs6', params: [{ key: 'gluc', min: 70, max: 99, critLow: 50, critHigh: 400 }] }]);
+    const g = d.state.catalog[0].params[0];
+    eq([g.min, g.max, g.critLow, g.critHigh], [60, 110, 50, 400]);
+  });
+  test('delta check compares with the same patient\'s previous result', () => {
+    const orders = [
+      order('O1', { phone: '2281112233', date: '2026-01-10', results: { gluc: '100' } }),
+      order('O2', { phone: '228-111-2233', date: '2026-04-10', results: { gluc: '160' } }),
+      order('O3', { phone: '2289999999', date: '2026-03-01', results: { gluc: '300' } })];
+    const d = C.deltaCheck(orders, orders[1], 'gluc', 30);
+    eq([d.prev, d.prevDate, d.change, d.flagged], [100, '2026-01-10', 60, true]);
+    eq(C.deltaCheck(orders, orders[0], 'gluc', 30), null, 'first visit has nothing to compare');
+    eq(C.deltaCheck(orders, orders[1], 'gluc', 80).flagged, false);
+  });
+  test('Westgard: 1-2s warns, 1-3s and 2-2s reject, in control passes', () => {
+    const r = (vals) => C.westgard(vals, 100, 5).map(v => v.rule);
+    eq(r([101, 99, 102]), []);
+    eq(r([100, 111]), ['1-2s']);
+    eq(r([100, 116]), ['1-3s']);
+    eq(r([111, 112]), ['2-2s']);
+    eq(r([89, 111]), ['R-4s']);
+    eq(r([106, 107, 106, 108]), ['4-1s']);
+    eq(r([101, 102, 101, 103, 101, 102, 101, 104, 102, 101]), ['10x']);
+    ok(C.westgard([100, 116], 100, 5)[0].reject && !C.westgard([100, 111], 100, 5)[0].reject);
+  });
+  test('quality-control runs logged on PC and phone both survive a merge', () => {
+    const pc = device('dev-pc', 'PC', seed()), ph = device('dev-ph', 'CEL', seed());
+    pc.state.qcControls.push({ id: 'qc_gluc_n1', analyte: 'Glucosa', level: 'N1', mean: 100, sd: 5 }); pc.save();
+    ph.pull(pc);
+    pc.state.qcRuns.push({ id: 'r1', controlId: 'qc_gluc_n1', date: '2026-12-01', value: 101 }); pc.save();
+    ph.state.qcRuns.push({ id: 'r2', controlId: 'qc_gluc_n1', date: '2026-12-02', value: 98 }); ph.save();
+    pc.pull(ph); eq(pc.state.qcRuns.map(r => r.id).sort(), ['r1', 'r2']); eq(pc.state.qcControls.length, 1);
+  });
+  test('Code 39 barcode: start/stop stars, 10 modules per character, unknown characters refused', () => {
+    const b = C.code39('SIG-1');
+    eq(b.length, (5 + 2) * 10 - 1); ok(b.every(x => x === 1 || x === 3));
+    const e = C.code39(''); eq(e.length, 19); eq(e.slice(0, 9), e.slice(10), 'empty text is just start + stop');
+    eq(C.code39('sig-1'), b, 'lower case is upper-cased');
+    let threw = false; try { C.code39('Ñ'); } catch (e) { threw = true; } ok(threw);
+  });
+  test('turnaround time: average hours from order to completed, only for orders that have both times', () => {
+    const o = [order('A', { date: '2026-12-02', createdAt: '2026-12-02T08:00:00Z', completedAt: '2026-12-02T12:00:00Z', status: 'Completado' }),
+      order('B', { date: '2026-12-03', createdAt: '2026-12-03T08:00:00Z', completedAt: '2026-12-04T08:00:00Z', status: 'Completado' }),
+      order('C', { date: '2026-12-05', status: 'Completado' })];
+    eq(C.monthlyReport(o, [], [{ id: 'bh', price: 200 }], [], '2026-12').avgTatHours, 14);
+  });
+  test('start fresh clears QC runs but keeps the control materials', () => {
+    const s = C.migrate(seed()); s.qcControls.push({ id: 'c1' }); s.qcRuns.push({ id: 'r1', controlId: 'c1', value: 1 });
+    C.startFresh(s); eq([s.qcControls.length, s.qcRuns.length], [1, 0]);
+  });
+
   // ---------- more sync edge cases ----------
   test('an empty field saved on one device does not erase a result typed on the other', () => {
     const pc = device('dev-pc', 'PC', seed()); pc.state.orders.push(order('O1')); pc.save();

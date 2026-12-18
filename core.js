@@ -14,7 +14,7 @@
 (function (root) {
   'use strict';
 
-  const COLLECTIONS = ['catalog', 'inventory', 'movements', 'orders', 'payments'];
+  const COLLECTIONS = ['catalog', 'inventory', 'movements', 'orders', 'payments', 'qcControls', 'qcRuns'];
   const SCHEMA_VERSION = 3;
   const META = new Set(['_u', '_d', '_c', '_ru', 'stock']); // stock is derived from movements
 
@@ -43,7 +43,7 @@
 
   // ---------- schema / migration ----------
   function emptyState() {
-    return { schema: SCHEMA_VERSION, settings: {}, catalog: [], inventory: [], movements: [], orders: [], payments: [], tombstones: {} };
+    return { schema: SCHEMA_VERSION, settings: {}, catalog: [], inventory: [], movements: [], orders: [], payments: [], qcControls: [], qcRuns: [], tombstones: {} };
   }
 
   function signedQty(m) {
@@ -261,8 +261,8 @@
 
   /** Inverse of extract(): turn cloud rows into a partial state that merge() understands. */
   function fromRows(rows) {
-    const s = { schema: SCHEMA_VERSION, catalog: [], inventory: [], movements: [], orders: [], payments: [], tombstones: {} };
-    COLLECTIONS.forEach(c => { s.tombstones[c] = {}; });
+    const s = { schema: SCHEMA_VERSION, tombstones: {} };
+    COLLECTIONS.forEach(c => { s[c] = []; s.tombstones[c] = {}; });
     rows.forEach(r => {
       if (r.col === 'settings') { s.settings = r.data; return; }
       if (!COLLECTIONS.includes(r.col)) return;
@@ -305,14 +305,17 @@
   function evaluateResult(p, value, sex) {
     const v = String(value == null ? '' : value).trim();
     const r = rangeFor(p, sex);
-    if (!v) return { flag: '', ref: r.ref };
+    if (!v) return { flag: '', ref: r.ref, critical: false };
     if (p.normal != null) {
       const ok = [].concat(p.normal).some(n => String(n).trim().toLowerCase() === v.toLowerCase());
-      return { flag: ok ? '' : 'abnormal', ref: r.ref };
+      return { flag: ok ? '' : 'abnormal', ref: r.ref, critical: false };
     }
     const num = parseFloat(v.replace(',', '.'));
-    if (isNaN(num) || r.min == null || r.max == null || !/^[-+]?\d/.test(v)) return { flag: '', ref: r.ref };
-    return { flag: num > r.max ? 'high' : num < r.min ? 'low' : '', ref: r.ref };
+    if (isNaN(num) || !/^[-+]?\d/.test(v)) return { flag: '', ref: r.ref, critical: false };
+    // Critical (panic) limits: results that need an immediate call to the doctor/patient.
+    const critical = (p.critLow != null && num < p.critLow) || (p.critHigh != null && num > p.critHigh);
+    if (r.min == null || r.max == null) return { flag: '', ref: r.ref, critical };
+    return { flag: num > r.max ? 'high' : num < r.min ? 'low' : '', ref: r.ref, critical };
   }
   const FLAG_LABEL = { high: '↑ Alto', low: '↓ Bajo', abnormal: '⚠ Fuera de ref.' };
 
@@ -338,7 +341,7 @@
       (def.params || []).forEach(dp => {
         const p = t.params.find(x => x.key === dp.key);
         if (!p) return;
-        ['byS', 'options', 'normal'].forEach(f => {
+        ['byS', 'options', 'normal', 'critLow', 'critHigh'].forEach(f => {
           if (dp[f] != null && p[f] == null) { p[f] = clone(dp[f]); touched = true; }
         });
         if (dp.options && p.min === 0 && p.max === 999) { delete p.min; delete p.max; p.label = dp.label; touched = true; } // old text-as-number param
@@ -360,8 +363,11 @@
       (def.params || []).forEach(dp => {
         const p = t.params.find(x => x.key === dp.key), old = previous && previous[dp.key];
         if (!p || !old) return;
-        if (['unit', 'min', 'max', 'ref'].some(f => (p[f] == null ? '' : String(p[f])) !== (old[f] == null ? '' : String(old[f])))) return;
-        ['unit', 'min', 'max', 'ref', 'byS', 'note'].forEach(f => { if (dp[f] == null) delete p[f]; else p[f] = clone(dp[f]); });
+        // Each field must still be either the pre-v3.8 value or the new standard (anything else = she edited it),
+        // and something must still differ from the new standard (otherwise it was already upgraded).
+        const F = ['unit', 'min', 'max', 'ref', 'byS', 'note'], same = (x, y) => JSON.stringify(x == null ? null : x) === JSON.stringify(y == null ? null : y);
+        if (!F.every(f => same(p[f], old[f]) || same(p[f], dp[f])) || F.every(f => same(p[f], dp[f]))) return;
+        F.forEach(f => { if (dp[f] == null) delete p[f]; else p[f] = clone(dp[f]); });
         changed.push(dp.key);
       });
     });
@@ -402,8 +408,58 @@
   // Empties orders, payments and the stock ledger. Keeps the catalog (prices, ranges, costs), the supply list
   // (names, minimums, unit costs, expiry) with stock 0, and settings. stamp() turns the removals into tombstones,
   // so other devices drop the same records when they sync.
+  /** Delta check: change vs the same patient's previous numeric result for this param. null if nothing to compare. */
+  function deltaCheck(orders, order, key, limitPct) {
+    const num = v => { const t = String(v == null ? '' : v).trim(); return /^[-+]?\d/.test(t) ? parseFloat(t.replace(',', '.')) : NaN; };
+    const cur = num((order.results || {})[key]); if (isNaN(cur)) return null;
+    const k = patientKey(order);
+    const prev = (orders || []).filter(o => o.id !== order.id && patientKey(o) === k && (o.date || '') < (order.date || '') && !isNaN(num((o.results || {})[key])))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
+    if (!prev) return null;
+    const p = num(prev.results[key]);
+    const change = p === 0 ? 0 : Math.round((cur - p) / Math.abs(p) * 100);
+    return { prev: p, prevDate: prev.date, change, flagged: Math.abs(change) >= (Number(limitPct) || 0) };
+  }
+
+  /** Westgard multirule check for the newest value. Returns [] when in control. */
+  const WESTGARD_TEXT = {
+    '1-2s': 'Un valor fuera de ±2 DE: advertencia, revise antes de reportar',
+    '1-3s': 'Un valor fuera de ±3 DE: error aleatorio, no reporte',
+    '2-2s': 'Dos seguidos fuera de 2 DE del mismo lado: error sistemático',
+    'R-4s': 'Dos seguidos separados por más de 4 DE: error aleatorio',
+    '4-1s': 'Cuatro seguidos fuera de 1 DE del mismo lado: error sistemático',
+    '10x': 'Diez seguidos del mismo lado de la media: error sistemático'
+  };
+  function westgard(values, mean, sd) {
+    const z = (values || []).map(Number).filter(v => !isNaN(v)).map(v => (v - mean) / sd);
+    if (!z.length || !(sd > 0)) return [];
+    const n = z.length, last = z[n - 1], tail = k => z.slice(-k);
+    const side = (arr, lim) => arr.length && (arr.every(x => x > lim) || arr.every(x => x < -lim));
+    const out = [];
+    if (Math.abs(last) > 3) out.push('1-3s');
+    if (n >= 2 && side(tail(2), 2)) out.push('2-2s');
+    if (n >= 2 && Math.abs(z[n - 1] - z[n - 2]) > 4 && Math.abs(z[n - 1]) > 2 && Math.abs(z[n - 2]) > 2) out.push('R-4s');
+    if (n >= 4 && side(tail(4), 1)) out.push('4-1s');
+    if (n >= 10 && side(tail(10), 0)) out.push('10x');
+    if (!out.length && Math.abs(last) > 2) return [{ rule: '1-2s', reject: false, text: WESTGARD_TEXT['1-2s'] }];
+    return out.map(rule => ({ rule, reject: true, text: WESTGARD_TEXT[rule] }));
+  }
+
+  /** Code 39 barcode as module widths (1 narrow, 3 wide), bars and spaces alternating, '*' start/stop. */
+  const C39 = { '0': 'nnnwwnwnn', '1': 'wnnwnnnnw', '2': 'nnwwnnnnw', '3': 'wnwwnnnnn', '4': 'nnnwwnnnw', '5': 'wnnwwnnnn', '6': 'nnwwwnnnn', '7': 'nnnwnnwnw', '8': 'wnnwnnwnn', '9': 'nnwwnnwnn',
+    A: 'wnnnnwnnw', B: 'nnwnnwnnw', C: 'wnwnnwnnn', D: 'nnnnwwnnw', E: 'wnnnwwnnn', F: 'nnwnwwnnn', G: 'nnnnnwwnw', H: 'wnnnnwwnn', I: 'nnwnnwwnn', J: 'nnnnwwwnn', K: 'wnnnnnnww', L: 'nnwnnnnww', M: 'wnwnnnnwn',
+    N: 'nnnnwnnww', O: 'wnnnwnnwn', P: 'nnwnwnnwn', Q: 'nnnnnnwww', R: 'wnnnnnwwn', S: 'nnwnnnwwn', T: 'nnnnwnwwn', U: 'wwnnnnnnw', V: 'nwwnnnnnw', W: 'wwwnnnnnn', X: 'nwnnwnnnw', Y: 'wwnnwnnnn', Z: 'nwwnwnnnn',
+    '-': 'nwnnnnwnw', '.': 'wwnnnnwnn', ' ': 'nwwnnnwnn', '$': 'nwnwnwnnn', '/': 'nwnwnnnwn', '+': 'nwnnnwnwn', '%': 'nnnwnwnwn', '*': 'nwnnwnwnn' };
+  function code39(text) {
+    const t = String(text || '').toUpperCase();
+    [...t].forEach(ch => { if (!C39[ch] || ch === '*') throw new Error('Carácter no válido para Code 39: ' + ch); });
+    const out = [];
+    ['*', ...t, '*'].forEach((ch, i) => { if (i) out.push(1); [...C39[ch]].forEach(m => out.push(m === 'w' ? 3 : 1)); });
+    return out;
+  }
+
   function startFresh(state) {
-    state.orders = []; state.payments = []; state.movements = [];
+    state.orders = []; state.payments = []; state.movements = []; state.qcRuns = [];
     delete state.selectedOrderId;
     return recomputeStock(state);
   }
@@ -444,6 +500,8 @@
         collected: (payments || []).filter(p => (p.date || '').slice(0, 7) === m).reduce((s, p) => s + (Number(p.amount) || 0), 0),
         owed: list.reduce((s, o) => s + balanceOf(o, payments), 0),
         byWeekday,
+        avgTatHours: (() => { const t = list.filter(o => o.createdAt && o.completedAt).map(o => (Date.parse(o.completedAt) - Date.parse(o.createdAt)) / 3600000).filter(h => h >= 0);
+          return t.length ? Math.round(t.reduce((a, b) => a + b, 0) / t.length * 10) / 10 : null; })(),
         topStudies: Object.values(studies).map(r => Object.assign(r, { cost: round2(r.cost), profit: round2(r.revenue - r.cost) }))
           .sort((a, b) => b.count - a.count || b.revenue - a.revenue)
       };
@@ -529,7 +587,7 @@
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
     sexKey, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, cashClose, groupPatients,
-    studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh
+    studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.IkalCore = api;
