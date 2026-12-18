@@ -2175,6 +2175,29 @@
   };
 
 
+  // ==================== VERSIÓN ====================
+  // The version this device is really running = the ?v= of the features.js it loaded (bumped every release).
+  F.version = () => { const s = document.querySelector('script[src*="features.js"]'); const m = s && s.src.match(/[?&]v=([\d.]+)/); return m ? m[1] : '—'; };
+  const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  F.checkUpdate = async function (byHand) {
+    const v = $('app-version'), note = $('app-version-note'); if (v) v.textContent = F.version();
+    if (!note || !location.protocol.startsWith('http')) return;
+    if (!navigator.onLine) { note.textContent = byHand ? '· Sin internet: no se puede revisar ahora.' : ''; return; }
+    if (byHand) note.textContent = '· Revisando…';
+    try {
+      const txt = await (await fetch('./sw.js?check=' + Date.now(), { cache: 'no-store' })).text();
+      const live = (txt.match(/sigma-lab-v([\d.]+)/) || [])[1];
+      if (live && newer(live, F.version())) {
+        note.innerHTML = `· <span class="text-amber-700 font-semibold">Hay una versión nueva (${esc(live)}).</span> <button type="button" onclick="Features.updateNow()" class="underline font-semibold text-brand-700">Actualizar ahora</button>`;
+      } else note.innerHTML = byHand ? '· <span class="text-emerald-700 font-semibold">Está al día.</span>' : '';
+    } catch (e) { note.textContent = byHand ? '· No se pudo revisar; intente más tarde.' : ''; }
+  };
+  F.updateNow = async function () {
+    if (window.__persistNow) await window.__persistNow(); // nothing typed is lost
+    try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.update(); } catch (e) {}
+    location.reload();
+  };
+
   // ==================== 28. UNA SOLA VENTANA Y RELOJ ====================
   // Two windows on one device each keep their own copy and each save the whole thing: the last to save would erase
   // the other's work. Only the window holding the lock writes; the other is paused behind a notice.
@@ -2240,6 +2263,7 @@
   F.init = function () {
     F.updateBMI();
     F.checkClock();
+    F.checkUpdate(false);
     if (pinOn()) lock(); else armIdle();
     renderSettingsExtras();
     setTimeout(F.preloadPDF, 3000);
