@@ -169,7 +169,7 @@
           <p class="text-xs text-slate-500">${esc(p.age)} años · ${esc(p.sex)} · WhatsApp ${esc(p.phone || '—')}</p>
           ${(() => { const k = F.knownClinical(p.visits); const bits = [k.bloodType && 'Sangre ' + k.bloodType, k.weight && k.weight + ' kg', k.height && k.height + ' cm', k.bmi && 'IMC ' + k.bmi, k.meds && 'Toma: ' + k.meds].filter(Boolean); return bits.length ? `<p class="text-xs text-slate-700">${esc(bits.join(' · '))}</p>` : ''; })()}
           <p class="text-xs text-slate-500">${p.visits.length} visita(s) · Total ${money(p.spent)}${owed > 0 ? ` · <strong class="text-rose-700">Debe ${money(owed)}</strong>` : ''}</p></div>
-        <div class="flex gap-2 items-start"><button onclick="Features.newOrderFor('${esc(p.key)}')" class="${BTN} bg-brand-700 text-white"><i class="fa-solid fa-plus"></i> Nueva orden</button></div>
+        <div class="flex gap-2 items-start"><button onclick="Features.historyPDF('${esc(p.key)}')" class="${BTN} bg-white border border-emerald-600 text-emerald-700"><i class="fa-solid fa-chart-line"></i> Historial PDF</button><button onclick="Features.newOrderFor('${esc(p.key)}')" class="${BTN} bg-brand-700 text-white"><i class="fa-solid fa-plus"></i> Nueva orden</button></div>
       </div>
       <h4 class="font-bold text-sm mt-4 mb-2">Tendencias</h4>
       ${trendRows ? `<table class="w-full">${trendRows}</table>` : '<p class="text-xs text-slate-400">Se muestran cuando un mismo estudio tiene resultados en 2 o más visitas.</p>'}
@@ -378,21 +378,24 @@
     try {
       const blob = await buildPDF(o);
       const fname = `${o.id}_${String(o.patientName || 'paciente').replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/g, '_')}.pdf`;
-      const file = new File([blob], fname, { type: 'application/pdf' });
-      const text = `Hola ${o.patientName}, le comparto sus resultados de ${state.settings.labName} (folio ${o.id}).`;
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: fname, text }); return; }
-        catch (e) { if (e.name === 'AbortError') return; }
-      }
-      // PC: download the PDF and open the patient's chat so she can attach it.
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      const ph = String(o.phone || '').replace(/\D/g, '');
-      showToast('PDF descargado. Se abre el chat: arrastra el PDF a la conversación.');
-      setTimeout(() => window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(text)}`, '_blank'), 600);
+      await shareFile(blob, fname, `Hola ${o.patientName}, le comparto sus resultados de ${state.settings.labName} (folio ${o.id}).`, o.phone);
     } catch (e) { showToast(e.message || 'No se pudo crear el PDF.', 'error'); }
   };
+
+  // Phone: share sheet (pick the WhatsApp chat). PC: download + open the patient's chat to attach it.
+  async function shareFile(blob, fname, text, phone) {
+    const file = new File([blob], fname, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: fname, text }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const ph = String(phone || '').replace(/\D/g, '');
+    showToast('PDF descargado. Se abre el chat: arrastra el PDF a la conversación.');
+    setTimeout(() => window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(text)}`, '_blank'), 600);
+  }
 
   F.resultsButtons = function (order) {
     const bal = F.balance(order);
@@ -590,8 +593,173 @@
   }
 
   // ==================== wiring ====================
+  // ==================== 9. REPORTE MENSUAL ====================
+  const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const monthName = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 15).toLocaleDateString('es-MX', { month: 'long', year: 'numeric' }); };
+  const chg = v => v == null ? '<span class="text-slate-400">sin datos del mes anterior</span>' : `<span class="${v >= 0 ? 'text-emerald-700' : 'text-rose-700'} font-semibold">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}%</span> vs mes anterior`;
+  const curMonth = () => ($('monthly-month') && $('monthly-month').value) || today().slice(0, 7);
+  const report = () => C.monthlyReport(state.orders, state.payments, state.catalog, state.inventory, curMonth());
+  function renderMonthly() {
+    const el = $('monthly-report'); if (!el) return;
+    const inp = $('monthly-month'); if (inp && !inp.value) inp.value = today().slice(0, 7);
+    const r = report();
+    if (!r.orders) { el.innerHTML = `<p class="text-sm text-slate-400">Sin órdenes en ${esc(monthName(r.month))}.</p>`; return; }
+    const card = (label, value, sub) => `<div class="rounded-xl border border-slate-200 p-3"><p class="text-[11px] uppercase text-slate-500 font-semibold">${label}</p><p class="text-xl font-extrabold text-slate-900">${value}</p><p class="text-[11px] text-slate-500">${sub || ''}</p></div>`;
+    const maxDay = Math.max(...r.byWeekday, 1);
+    const marginPct = r.revenue ? Math.round(r.margin / r.revenue * 100) : 0;
+    el.innerHTML = `
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        ${card('Ingresos', money(r.revenue), chg(r.revenueChange))}
+        ${card('Órdenes', r.orders, chg(r.ordersChange))}
+        ${card('Pacientes', r.patients, `${r.newPatients} nuevos · ${r.patients - r.newPatients} regresaron`)}
+        ${card('Ticket promedio', money(r.avgTicket), `${r.homeDraws} a domicilio`)}
+        ${card('Costo de insumos', money(r.cost), 'reactivo + tubo/frasco')}
+        ${card('Ganancia estimada', money(r.margin), `${marginPct}% de los ingresos`)}
+        ${card('Cobrado en el mes', money(r.collected), 'pagos registrados')}
+        ${card('Por cobrar', money(r.owed), 'de órdenes del mes')}
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
+        <div class="lg:col-span-2 overflow-x-auto"><h4 class="text-xs font-bold uppercase text-slate-500 mb-1">Estudios del mes</h4>
+          <table class="w-full text-sm"><thead class="text-[11px] uppercase text-slate-500"><tr><th class="text-left py-1">Estudio</th><th>Cant.</th><th class="text-right">Ingreso</th><th class="text-right">Costo</th><th class="text-right">Ganancia</th></tr></thead><tbody>
+          ${r.topStudies.slice(0, 12).map(s => `<tr class="border-t border-slate-100"><td class="py-1">${esc(s.name)}</td><td class="text-center">${s.count}</td><td class="text-right">${money(s.revenue)}</td><td class="text-right text-slate-500">${money(s.cost)}</td><td class="text-right font-semibold ${s.profit < 0 ? 'text-rose-700' : 'text-emerald-700'}">${money(s.profit)}</td></tr>`).join('')}
+          </tbody></table></div>
+        <div><h4 class="text-xs font-bold uppercase text-slate-500 mb-1">Días con más órdenes</h4>
+          ${r.byWeekday.map((n, i) => `<div class="flex items-center gap-2 text-xs my-1"><span class="w-8 text-slate-500">${DAYS[i]}</span><div class="flex-1 bg-slate-100 rounded h-3"><div class="bg-brand-600 h-3 rounded" style="width:${Math.round(n / maxDay * 100)}%"></div></div><span class="w-6 text-right">${n}</span></div>`).join('')}
+        </div>
+      </div>`;
+  }
+  F.renderMonthly = renderMonthly;
+  F.monthlyCSV = function () {
+    const r = report();
+    const rows = [['Mes', r.month], ['Ingresos', r.revenue], ['Órdenes', r.orders], ['Pacientes', r.patients], ['Pacientes nuevos', r.newPatients],
+      ['Ticket promedio', r.avgTicket], ['A domicilio', r.homeDraws], ['Costo insumos', r.cost], ['Ganancia estimada', r.margin], ['Cobrado', r.collected], ['Por cobrar', r.owed],
+      [], ['Estudio', 'Cantidad', 'Ingreso', 'Costo', 'Ganancia'], ...r.topStudies.map(s => [s.name, s.count, s.revenue, s.cost, s.profit])];
+    downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Reporte_${r.month}.csv`);
+  };
+  F.monthlyWhatsApp = function () {
+    const r = report(); const pct = v => v == null ? '' : ` (${v >= 0 ? '+' : ''}${v}% vs mes anterior)`;
+    const msg = `*Reporte ${monthName(r.month)}* — ${state.settings.labName}\nIngresos: ${money(r.revenue)}${pct(r.revenueChange)}\nÓrdenes: ${r.orders}${pct(r.ordersChange)}\nPacientes: ${r.patients} (${r.newPatients} nuevos)\nTicket promedio: ${money(r.avgTicket)}\nGanancia estimada: ${money(r.margin)}\nPor cobrar: ${money(r.owed)}\nTop: ${r.topStudies.slice(0, 3).map(s => `${s.name} (${s.count})`).join(', ')}`;
+    const ph = String(state.settings.phone || '').replace(/\D/g, '');
+    window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}`, '_blank');
+  };
+
+  // ==================== 10. RECORDATORIOS POR CONDICIÓN ====================
+  function renderFollowUps() {
+    const list = C.followUps(state.orders, state.catalog, today());
+    const badge = $('badge-followups');
+    if (badge) { badge.textContent = list.length; badge.classList.toggle('hidden', !list.length); }
+    const el = $('reminders-list'); if (!el) return;
+    const color = { glucosa: 'bg-amber-100 text-amber-800', anemia: 'bg-rose-100 text-rose-800', tiroides: 'bg-violet-100 text-violet-800', lipidos: 'bg-orange-100 text-orange-800', renal: 'bg-sky-100 text-sky-800', psa: 'bg-indigo-100 text-indigo-800', anual: 'bg-slate-100 text-slate-700' };
+    el.innerHTML = list.map(d => `
+      <div class="border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div><p class="font-bold text-slate-900 text-sm">${esc(d.name)} <span class="text-slate-500 font-normal">· ${esc(d.age)} años</span>
+          <span class="ml-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${color[d.rule.id] || ''}">${esc(d.rule.label)}</span></p>
+          <p class="text-xs text-slate-500">Última visita ${esc(d.lastDate)} (hace ${d.days} días)${d.flagged.length ? ' · Fuera de rango: ' + esc(d.flagged.join(', ')) : ''}</p></div>
+        <div class="flex gap-2"><button onclick="Features.sendFollowUp('${esc(d.key)}', '${d.rule.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-sm"></i> Enviar</button>
+          <button onclick="Features.markFollowUp('${esc(d.key)}', '${d.rule.id}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl" title="Quitar de la lista sin enviar">Listo</button></div>
+      </div>`).join('') || '<p class="text-sm text-slate-400">No hay pacientes por recordar hoy.</p>';
+  }
+  F.renderFollowUps = renderFollowUps;
+  F.markFollowUp = function (key, ruleId, quiet) {
+    const p = C.groupPatients(state.orders).find(x => x.key === key); if (!p) return;
+    const o = p.visits[0]; o.reminded = Object.assign({}, o.reminded, { [ruleId]: today() });
+    saveState(); renderFollowUps(); if (!quiet) showToast('Quitado de la lista.');
+  };
+  F.sendFollowUp = function (key, ruleId) {
+    const d = C.followUps(state.orders, state.catalog, today()).find(x => x.key === key && x.rule.id === ruleId); if (!d) return;
+    const S = state.settings;
+    const msg = ruleId === 'anual'
+      ? `Hola *${d.name}*, le saluda ${S.qcName} de *${S.labName}*. Ya pasó un año desde su último chequeo (${d.lastDate}). Le recomendamos sus estudios de rutina; también tomamos muestras a domicilio en El Castillo. ¿Le agendo?`
+      : `Hola *${d.name}*, le saluda ${S.qcName} de *${S.labName}*. En sus estudios del ${d.lastDate} ${d.rule.why}. Ya es buen momento para su *${d.rule.label.toLowerCase()}*, si su médico así lo indicó. Podemos tomar la muestra a domicilio. ¿Le agendo?`;
+    const ph = String(d.phone || '').replace(/\D/g, '');
+    window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}`, '_blank');
+    F.markFollowUp(key, ruleId, true);
+  };
+
+  // ==================== 11. HISTORIAL DEL PACIENTE (PDF) ====================
+  F.historyPDF = async function (key) {
+    const p = C.groupPatients(state.orders).find(x => x.key === key); if (!p) return;
+    try {
+      const jsPDF = await loadJsPDF();
+      const doc = new jsPDF({ unit: 'mm', format: 'letter' }); const S = state.settings;
+      const visits = p.visits.slice().reverse().filter(o => Object.values(o.results || {}).some(v => String(v || '').trim()));
+      if (!visits.length) { showToast('Este paciente aún no tiene resultados capturados.', 'warning'); return; }
+      // rows: one per parameter (label+unit), values by visit
+      const rows = new Map();
+      visits.forEach(o => (o.tests || []).forEach(tid => {
+        const t = state.catalog.find(x => x.id === tid); if (!t) return;
+        (t.params || []).forEach(prm => {
+          const v = String((o.results || {})[prm.key] || '').trim(); if (!v) return;
+          const k = prm.label + '|' + (prm.unit || '');
+          const r = rows.get(k) || { label: prm.label, unit: prm.unit || '', prm, pts: [] };
+          r.pts.push({ date: o.date, v, n: parseFloat(v.replace(',', '.')), flag: C.evaluateResult(prm, v, o.sex).flag });
+          rows.set(k, r);
+        });
+      }));
+      let y = 16;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(17, 94, 89); doc.text(pdfText(S.labName), 15, y);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(60);
+      doc.text(pdfText(`${S.qcName} · Céd. Prof. ${S.cedula}`), 15, y += 5.5); doc.text(pdfText(`${S.address} · Tel/WhatsApp ${S.phone}`), 15, y += 4.2);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(0); doc.text('HISTORIAL DE RESULTADOS', 200, 18, { align: 'right' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.text(pdfText(`Emitido: ${today()}`), 200, 23, { align: 'right' });
+      doc.setDrawColor(15, 118, 110); doc.setLineWidth(0.6); doc.line(15, y += 4, 200, y);
+      const k = F.knownClinical(p.visits);
+      doc.setFontSize(10); doc.text(pdfText(`Paciente: ${p.name}`), 15, y += 7); doc.text(pdfText(`Edad / Sexo: ${p.age} años / ${p.sex}`), 120, y);
+      const extra = [k.bloodType && `Tipo de sangre: ${k.bloodType}`, k.weight && `Peso: ${k.weight} kg`, k.bmi && `IMC: ${k.bmi}`].filter(Boolean).join('   ·   ');
+      doc.text(pdfText(`${visits.length} visita(s) con resultados, del ${visits[0].date} al ${visits[visits.length - 1].date}`), 15, y += 5.5);
+      if (extra) doc.text(pdfText(extra), 15, y += 5.5);
+      y += 7;
+      // ---- table: last 6 visits as columns
+      const cols = visits.slice(-6).map(o => o.date);
+      const cw = Math.min(26, 110 / cols.length);
+      const head = () => { doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(90); doc.text('PARÁMETRO', 15, y); cols.forEach((d, i) => doc.text(d.slice(2), 75 + i * cw, y)); doc.text('REFERENCIA', 186, y, { align: 'right' }); doc.setDrawColor(30); doc.setLineWidth(0.3); doc.line(15, y + 1.5, 200, y + 1.5); y += 5.5; };
+      const page = need => { if (y + need > 262) { doc.addPage(); y = 18; return true; } return false; };
+      head();
+      [...rows.values()].forEach(r => {
+        if (page(6)) head();
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(30);
+        doc.text(pdfText(r.label + (r.unit ? ` (${r.unit})` : '')).slice(0, 38), 15, y);
+        cols.forEach((d, i) => { const pt = r.pts.filter(x => x.date === d).pop(); if (!pt) return;
+          if (pt.flag) { doc.setFont('helvetica', 'bold'); doc.setTextColor(190, 18, 60); } else { doc.setFont('helvetica', 'normal'); doc.setTextColor(30); }
+          doc.text(pdfText(pt.v + (pt.flag === 'high' ? ' A' : pt.flag === 'low' ? ' B' : pt.flag ? ' *' : '')).slice(0, 12), 75 + i * cw, y); });
+        doc.setFont('helvetica', 'normal'); doc.setTextColor(90); doc.text(pdfText(C.rangeFor(r.prm, p.sex).ref || '').slice(0, 18), 200, y, { align: 'right' });
+        y += 5;
+      });
+      doc.setFontSize(7.5); doc.setTextColor(120); doc.text('A = alto, B = bajo, * = fuera de referencia. Se muestran las últimas 6 visitas.', 15, y += 2);
+      // ---- charts: numeric parameters with 2+ values
+      const charts = [...rows.values()].filter(r => r.pts.filter(x => !isNaN(x.n)).length >= 2);
+      if (charts.length) { y += 8; if (page(20)) {} doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(0); doc.text('Evolución', 15, y); y += 4; }
+      charts.forEach((r, idx) => {
+        const col = idx % 2, W = 88, H = 38, x0 = 15 + col * 97;
+        if (col === 0 && page(H + 12)) {}
+        const pts = r.pts.filter(x => !isNaN(x.n)).slice(-12);
+        const rg = C.rangeFor(r.prm, p.sex);
+        const vals = pts.map(x => x.n).concat([rg.min, rg.max].filter(v => v != null && isFinite(v)));
+        let lo = Math.min(...vals), hi = Math.max(...vals); if (hi === lo) { hi += 1; lo -= 1; } const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+        const X = i => x0 + 8 + (pts.length === 1 ? (W - 12) / 2 : i / (pts.length - 1) * (W - 12));
+        const Y = v => y + 6 + (H - 12) * (1 - (v - lo) / (hi - lo));
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(30); doc.text(pdfText(r.label + (r.unit ? ` (${r.unit})` : '')).slice(0, 50), x0, y + 3);
+        doc.setDrawColor(210); doc.setLineWidth(0.2); doc.rect(x0, y + 4.5, W, H - 6);
+        if (rg.min != null && rg.max != null && isFinite(rg.min) && isFinite(rg.max)) { doc.setFillColor(220, 245, 238); doc.rect(x0 + 0.2, Math.max(y + 4.7, Y(rg.max)), W - 0.4, Math.min(Y(rg.min), y + H - 1.7) - Math.max(y + 4.7, Y(rg.max)), 'F'); }
+        doc.setDrawColor(15, 118, 110); doc.setLineWidth(0.6);
+        for (let i = 1; i < pts.length; i++) doc.line(X(i - 1), Y(pts[i - 1].n), X(i), Y(pts[i].n));
+        pts.forEach((pt, i) => { if (pt.flag) doc.setFillColor(190, 18, 60); else doc.setFillColor(15, 118, 110); doc.circle(X(i), Y(pt.n), 0.9, 'F');
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(60); doc.text(pdfText(pt.v).slice(0, 8), X(i), Y(pt.n) - 1.6, { align: 'center' }); });
+        doc.setFontSize(6.5); doc.setTextColor(120); doc.text(pts[0].date.slice(2), x0 + 2, y + H + 1.2); doc.text(pts[pts.length - 1].date.slice(2), x0 + W - 2, y + H + 1.2, { align: 'right' });
+        if (col === 1 || idx === charts.length - 1) y += H + 6;
+      });
+      page(20); y = Math.max(y + 10, 240);
+      doc.setDrawColor(120); doc.setLineWidth(0.3); doc.line(70, y, 145, y);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(30); doc.text(pdfText(S.qcName), 107.5, y += 4.5, { align: 'center' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.text(pdfText(`Responsable Sanitario · Céd. Prof. ${S.cedula}`), 107.5, y += 4, { align: 'center' });
+      doc.setFontSize(7); doc.setTextColor(130); doc.text('Los resultados deben ser interpretados por su médico tratante.', 107.5, 272, { align: 'center' });
+      const fname = `Historial_${String(p.name || 'paciente').replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/g, '_')}.pdf`;
+      await shareFile(doc.output('blob'), fname, `Hola ${p.name}, le comparto su historial de resultados de ${S.labName}.`, p.phone);
+    } catch (e) { showToast(e.message || 'No se pudo crear el historial.', 'error'); }
+  };
+
   F.renderAll = function () {
-    renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras();
+    renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras(); renderMonthly(); renderFollowUps();
   };
   F.clinicalBadge = function (o) {
     const L = F.clinicalLines(o); if (o.diagnosis) L.push(['Motivo', o.diagnosis]);

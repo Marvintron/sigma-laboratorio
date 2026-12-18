@@ -378,6 +378,88 @@
     }).sort((a, b) => (b.lastDate || '').localeCompare(a.lastDate || ''));
   }
 
+  // ---------- Insights (v3.5) ----------
+  // Cost of running one study once: reagent cost typed in the catalog + the tube/container it uses.
+  function studyCost(test, inventory) {
+    const item = (inventory || []).find(i => i.id === (test && test.consumable));
+    return round2((Number(test && test.reagentCost) || 0) + (item ? Number(item.unitCost) || 0 : 0));
+  }
+  function round2(n) { return Math.round(n * 100) / 100; }
+  const patientKey = o => { const ph = String(o.phone || '').replace(/\D/g, '').slice(-10); return ph.length === 10 ? 'tel:' + ph : 'nom:' + String(o.patientName || '').trim().toLowerCase(); };
+  const weekday = d => new Date(d + 'T12:00:00Z').getUTCDay();
+  function prevMonth(m) { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`; }
+
+  function monthlyReport(orders, payments, catalog, inventory, month) {
+    const byId = new Map((catalog || []).map(t => [t.id, t]));
+    const firstVisit = new Map();
+    (orders || []).forEach(o => { const k = patientKey(o); if (!firstVisit.has(k) || (o.date || '') < firstVisit.get(k)) firstVisit.set(k, o.date || ''); });
+    const sum = m => {
+      const list = (orders || []).filter(o => (o.date || '').slice(0, 7) === m);
+      const pts = new Set(list.map(patientKey));
+      const studies = {}; let cost = 0;
+      list.forEach(o => (o.tests || []).forEach(id => {
+        const t = byId.get(id) || { id, name: id, price: 0 };
+        const c = studyCost(t, inventory); cost += c;
+        const r = studies[id] = studies[id] || { id, name: t.name, count: 0, revenue: 0, cost: 0 };
+        r.count++; r.revenue += Number(t.price) || 0; r.cost += c;
+      }));
+      const revenue = list.reduce((s, o) => s + (Number(o.total) || 0), 0);
+      const byWeekday = [0, 0, 0, 0, 0, 0, 0]; list.forEach(o => byWeekday[weekday(o.date)]++);
+      return {
+        month: m, orders: list.length, patients: pts.size, revenue,
+        newPatients: [...pts].filter(k => (firstVisit.get(k) || '').slice(0, 7) === m).length,
+        avgTicket: list.length ? Math.round(revenue / list.length) : 0,
+        homeDraws: list.filter(o => o.homeDraw).length,
+        cost: round2(cost), margin: round2(revenue - cost),
+        collected: (payments || []).filter(p => (p.date || '').slice(0, 7) === m).reduce((s, p) => s + (Number(p.amount) || 0), 0),
+        owed: list.reduce((s, o) => s + balanceOf(o, payments), 0),
+        byWeekday,
+        topStudies: Object.values(studies).map(r => Object.assign(r, { cost: round2(r.cost), profit: round2(r.revenue - r.cost) }))
+          .sort((a, b) => b.count - a.count || b.revenue - a.revenue)
+      };
+    };
+    const cur = sum(month), prev = sum(prevMonth(month));
+    cur.prev = { month: prev.month, revenue: prev.revenue, orders: prev.orders, patients: prev.patients };
+    cur.revenueChange = prev.revenue ? Math.round((cur.revenue - prev.revenue) / prev.revenue * 100) : null;
+    cur.ordersChange = prev.orders ? Math.round((cur.orders - prev.orders) / prev.orders * 100) : null;
+    return cur;
+  }
+
+  // Follow-up rules: a flagged result in the patient's latest results → remind after `days`.
+  // `flags` says which directions count. Order matters: the first matching rule wins.
+  const FOLLOW_UP_RULES = [
+    { id: 'glucosa', label: 'Control de glucosa', days: 90, match: /glucosa|hba1c|a1c|hemoglobina glicosilada/i, flags: ['high'], why: 'su glucosa salió alta' },
+    { id: 'anemia', label: 'Control de anemia', days: 60, match: /hemoglobina$|^hemoglobina|ferritina/i, flags: ['low'], why: 'su hemoglobina salió baja' },
+    { id: 'tiroides', label: 'Control de tiroides', days: 90, match: /tsh|t4|t3/i, flags: ['high', 'low'], why: 'su perfil tiroideo salió fuera de rango' },
+    { id: 'lipidos', label: 'Control de colesterol', days: 180, match: /colesterol|triglic|ldl/i, flags: ['high'], why: 'su colesterol o triglicéridos salieron altos' },
+    { id: 'renal', label: 'Control renal / ácido úrico', days: 180, match: /creatinina|úrico|urico|urea/i, flags: ['high'], why: 'su función renal o ácido úrico salieron alterados' },
+    { id: 'psa', label: 'Control de próstata', days: 180, match: /psa/i, flags: ['high'], why: 'su antígeno prostático salió elevado' }
+  ];
+  const ANNUAL = { id: 'anual', label: 'Chequeo anual', days: 365, why: 'ya pasó un año desde su último chequeo' };
+  const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 86400000);
+
+  function followUps(orders, catalog, today) {
+    const params = []; (catalog || []).forEach(t => (t.params || []).forEach(p => params.push(p)));
+    const pByKey = new Map(params.map(p => [p.key, p]));
+    return groupPatients(orders).map(pt => {
+      const last = pt.visits[0];
+      const days = daysBetween(last.date, today);
+      const withResults = pt.visits.find(o => Object.values(o.results || {}).some(v => String(v || '').trim()));
+      let rule = null, flagged = [];
+      if (withResults) {
+        for (const r of FOLLOW_UP_RULES) {
+          const hits = Object.entries(withResults.results || {}).map(([k, v]) => [pByKey.get(k), v])
+            .filter(([p, v]) => p && r.match.test(p.label) && r.flags.includes(evaluateResult(p, v, withResults.sex).flag)).map(([p]) => p.label);
+          if (hits.length) { rule = r; flagged = Array.from(new Set(hits)); break; }
+        }
+      }
+      rule = rule || ANNUAL;
+      const sent = pt.visits.some(o => o.reminded && o.reminded[rule.id] && o.reminded[rule.id] >= last.date);
+      const due = days >= rule.days - 10 && days <= rule.days + 60 && !sent;
+      return due ? { key: pt.key, name: pt.name, phone: pt.phone, age: pt.age, sex: pt.sex, lastDate: last.date, lastId: last.id, days, rule: { id: rule.id, label: rule.label, days: rule.days, why: rule.why }, flagged } : null;
+    }).filter(Boolean).sort((a, b) => (a.rule.id === 'anual') - (b.rule.id === 'anual') || b.days - a.days);
+  }
+
   // ---------- CSV (RFC 4180) ----------
   function parseCSV(text) {
     text = String(text || '').replace(/^\uFEFF/, '');
@@ -416,7 +498,8 @@
   const api = {
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
-    sexKey, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, balanceOf, cashClose, groupPatients
+    sexKey, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, balanceOf, cashClose, groupPatients,
+    studyCost, monthlyReport, followUps, FOLLOW_UP_RULES
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.IkalCore = api;

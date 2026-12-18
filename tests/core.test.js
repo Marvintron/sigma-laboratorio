@@ -270,6 +270,50 @@
     eq(pts.length, 2); eq(pts[0].visits.map(o => o.id), ['B', 'A']);
   });
 
+  // ---------- v3.5: insights ----------
+  const CAT = [
+    { id: 'glu', name: 'Glucosa', price: 80, consumable: 'tube', reagentCost: 6, params: [{ key: 'g', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' }] },
+    { id: 'bh', name: 'Biometría', price: 200, consumable: 'tube', params: [{ key: 'hb', label: 'Hemoglobina', unit: 'g/dL', min: 12, max: 15.5, ref: '' }] },
+    { id: 'lip', name: 'Perfil de Lípidos', price: 300, consumable: 'none', reagentCost: 40, params: [{ key: 'ct', label: 'Colesterol Total', unit: 'mg/dL', min: 0, max: 200, ref: '<200' }] }
+  ];
+  const INV = [{ id: 'tube', unitCost: 4 }];
+  test('study cost = reagent cost + consumable cost', () => {
+    eq(C.studyCost(CAT[0], INV), 10); eq(C.studyCost(CAT[1], INV), 4); eq(C.studyCost(CAT[2], INV), 40);
+  });
+  test('monthly report: revenue, new vs returning, change vs last month, top study, weekday', () => {
+    const orders = [
+      order('A', { date: '2026-11-20', phone: '2281110000', tests: ['glu'], total: 80 }),
+      order('B', { date: '2026-12-01', phone: '2281110000', tests: ['glu', 'bh'], total: 280 }),   // returning, Tuesday
+      order('C', { date: '2026-12-01', phone: '2282220000', tests: ['glu'], total: 80 }),          // new, Tuesday
+      order('D', { date: '2026-12-05', phone: '2283330000', tests: ['lip'], total: 450, homeDraw: true }) // new, Saturday
+    ];
+    const r = C.monthlyReport(orders, [], CAT, INV, '2026-12');
+    eq([r.orders, r.patients, r.newPatients, r.revenue, r.homeDraws], [3, 3, 2, 810, 1]);
+    eq(r.prev.revenue, 80); eq(r.revenueChange, 913);
+    eq(r.topStudies[0].id, 'glu'); eq(r.topStudies[0].count, 2); eq(r.topStudies[0].profit, 140);
+    eq(r.byWeekday[2], 2); eq(r.byWeekday[6], 1);
+    eq(r.cost, 10 + 4 + 10 + 40);
+  });
+  test('follow-ups: high glucose at 85 days is due; a normal patient is not', () => {
+    const orders = [
+      order('A', { date: '2026-09-23', phone: '2281110000', sex: 'Femenino', tests: ['glu'], results: { g: '140' } }),
+      order('B', { date: '2026-09-23', phone: '2282220000', sex: 'Femenino', tests: ['glu'], results: { g: '90' } })
+    ];
+    const due = C.followUps(orders, CAT, '2026-12-17');
+    eq(due.map(d => [d.key, d.rule.id]), [['tel:2281110000', 'glucosa']]);
+    eq(due[0].flagged, ['Glucosa']);
+  });
+  test('follow-ups: low hemoglobin is due at 60 days; a newer visit or a sent reminder clears it', () => {
+    const a = order('A', { date: '2026-10-15', phone: '2281110000', sex: 'Femenino', tests: ['bh'], results: { hb: '10.1' } });
+    eq(C.followUps([a], CAT, '2026-12-17').map(d => d.rule.id), ['anemia']);
+    eq(C.followUps([a, order('B', { date: '2026-12-10', phone: '2281110000', tests: ['glu'], results: { g: '85' } })], CAT, '2026-12-17'), []);
+    eq(C.followUps([Object.assign({}, a, { reminded: { anemia: '2026-12-16' } })], CAT, '2026-12-17'), []);
+  });
+  test('follow-ups: everyone gets a yearly check-up reminder', () => {
+    const due = C.followUps([order('A', { date: '2025-12-10', phone: '2281110000', tests: ['glu'], results: { g: '88' } })], CAT, '2026-12-17');
+    eq(due.map(d => d.rule.id), ['anual']);
+  });
+
   const failed = results.filter(r => !r.ok);
   if (typeof module !== 'undefined' && module.exports) {
     results.forEach(r => console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.name}${r.ok ? '' : ' — ' + r.err}`));

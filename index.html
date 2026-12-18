@@ -245,7 +245,8 @@
         </button>
         <button onclick="switchTab('reminders')" data-tab="reminders" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-brands fa-whatsapp w-5 text-center text-slate-400"></i>
-          <span>Recordatorios (3 Meses)</span>
+          <span>Recordatorios</span>
+          <span id="badge-followups" class="ml-auto hidden text-[11px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-semibold">0</span>
         </button>
         <button onclick="switchTab('inventory')" data-tab="inventory" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-vials w-5 text-center text-slate-400"></i>
@@ -259,6 +260,7 @@
       </nav>
 
       <div class="p-4 border-t border-slate-800 text-[11px] text-slate-400 space-y-1">
+        <a href="manual.html" target="_blank" class="w-full mb-2 flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-book"></i> Manual de uso</a>
         <button id="install-btn" type="button" onclick="installApp()" class="hidden w-full mb-2 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-download mr-1"></i> Instalar app en este equipo</button>
         <p id="sidebar-qc-name" class="font-semibold text-slate-200 truncate">Q.C. Jaqueline Acevedo Herrera</p>
         <p id="cloud-status-badge" class="flex items-center gap-1.5 text-amber-400"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> Cargando datos...</p>
@@ -393,6 +395,15 @@
               <div id="dash-top-tests" class="space-y-2"></div>
             </div>
           </div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+            <div><h3 class="font-bold text-slate-900">Reporte mensual</h3><p class="text-[11px] text-slate-500">Comparado con el mes anterior. La ganancia usa el costo de reactivo + tubo de cada estudio (Catálogo → Costo).</p></div>
+            <div class="flex flex-wrap gap-2"><input id="monthly-month" type="month" onchange="Features.renderMonthly()" class="px-2 py-1 rounded-lg border border-slate-300 text-xs">
+              <button onclick="Features.monthlyCSV()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white"><i class="fa-solid fa-file-excel"></i> CSV</button>
+              <button onclick="Features.monthlyWhatsApp()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 text-white"><i class="fa-brands fa-whatsapp"></i> Enviarme el resumen</button></div>
+          </div>
+          <div id="monthly-report"></div>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
@@ -581,6 +592,7 @@
                     <th class="px-4 py-3 font-semibold">Categoría</th>
                     <th class="px-4 py-3 font-semibold">Ayuno / Nota</th>
                     <th class="px-4 py-3 font-semibold w-32">Precio (MXN)</th>
+                    <th class="px-4 py-3 font-semibold w-40" title="Costo de reactivo por estudio. El tubo o frasco se suma solo desde Inventario.">Costo reactivo · Ganancia</th>
                     <th class="px-4 py-3 font-semibold text-right">Acciones</th>
                   </tr>
                 </thead>
@@ -602,8 +614,8 @@
         <!-- ==================== TAB 6: RECORDATORIOS (3 MESES) ==================== -->
         <section id="tab-reminders" class="tab-panel hidden space-y-5">
           <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-            <h3 class="font-bold text-slate-900 text-lg mb-1">Recordatorios de Seguimiento (Control 3 Meses)</h3>
-            <p class="text-xs text-slate-500 mb-5">Envía un mensaje amable de WhatsApp a pacientes crónicos o adultos mayores para su chequeo de rutina.</p>
+            <h3 class="font-bold text-slate-900 text-lg mb-1">Recordatorios de seguimiento</h3>
+            <p class="text-xs text-slate-500 mb-5">Según el último resultado de cada paciente: glucosa alta → 3 meses, hemoglobina baja → 2 meses, tiroides → 3 meses, colesterol, riñón o PSA → 6 meses, y todos → chequeo anual. Al enviar, el paciente sale de la lista.</p>
             <div id="reminders-list" class="space-y-3"></div>
           </div>
         </section>
@@ -920,8 +932,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.4.0"></script>
-  <script src="cloud.js?v=3.4.0"></script>
+  <script src="core.js?v=3.5.0"></script>
+  <script src="cloud.js?v=3.5.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1471,7 +1483,7 @@
         results: 'Órdenes y Resultados',
         catalog: 'Catálogo de Estudios y Precios',
         homedraws: 'Agenda a Domicilio',
-        reminders: 'Recordatorios de Seguimiento (3 Meses)',
+        reminders: 'Recordatorios de Seguimiento',
         inventory: 'Inventario de Reactivos e Insumos',
         settings: 'Configuración y Datos',
         patients: 'Pacientes',
@@ -1929,6 +1941,8 @@
           <td class="px-4 py-2.5 text-xs text-slate-600">${esc(t.category)}</td>
           <td class="px-4 py-2.5"><input type="text" id="cat-fast-${t.id}" value="${esc(t.fasting)}" class="w-full px-2 py-1 rounded-lg border border-transparent hover:border-slate-300 focus:border-brand-600 text-xs text-slate-600 outline-none"></td>
           <td class="px-4 py-2.5"><input type="number" id="cat-price-${t.id}" value="${t.price}" class="w-24 px-2 py-1 rounded-lg border border-slate-300 text-sm font-bold text-right outline-none focus:ring-2 focus:ring-brand-600"></td>
+          <td class="px-4 py-2.5 whitespace-nowrap"><input type="number" min="0" step="0.5" id="cat-cost-${t.id}" value="${t.reagentCost || ''}" placeholder="0" class="w-20 px-2 py-1 rounded-lg border border-slate-300 text-sm text-right outline-none focus:ring-2 focus:ring-brand-600">
+            ${(() => { const c = C.studyCost(t, state.inventory), g = Number(t.price || 0) - c; return `<span class="block text-[11px] ${g < 0 ? 'text-rose-700' : 'text-emerald-700'}">${t.reagentCost ? '' : 'solo tubo · '}${formatMXN(g)} (${t.price ? Math.round(g / t.price * 100) : 0}%)</span>`; })()}</td>
           <td class="px-4 py-2.5 text-right whitespace-nowrap">
             <button onclick="Features.rangeEditor('${t.id}')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1 rounded-lg transition mr-1"><i class="fa-solid fa-sliders"></i> Rangos</button>
             <button onclick="saveCatalogItem('${t.id}')" class="text-xs bg-brand-700 hover:bg-brand-800 text-white font-semibold px-3 py-1 rounded-lg transition">Guardar</button>
@@ -1942,6 +1956,8 @@
       t.name = document.getElementById(`cat-name-${id}`).value.trim() || t.name;
       t.fasting = document.getElementById(`cat-fast-${id}`).value.trim();
       t.price = Math.max(0, Number(document.getElementById(`cat-price-${id}`).value) || 0);
+      const costInp = document.getElementById(`cat-cost-${id}`);
+      if (costInp) t.reagentCost = Math.max(0, Number(costInp.value) || 0);
       saveState();
       renderAll();
       showToast(`"${t.name}" actualizado (${formatMXN(t.price)}).`);
@@ -2274,34 +2290,7 @@
     }
 
     // ==================== RECORDATORIOS 3 MESES ====================
-    function renderReminders() {
-      const el = document.getElementById('reminders-list');
-      const lastByPatient = new Map();
-      state.orders.forEach(o => {
-        const key = (o.phone || '').replace(/\D/g, '') || o.patientName.toLowerCase();
-        const cur = lastByPatient.get(key);
-        if (!cur || (o.date || '') > (cur.date || '')) lastByPatient.set(key, o);
-      });
-      const now = new Date(todayStr + 'T12:00:00');
-      const due = Array.from(lastByPatient.values())
-        .map(o => Object.assign({}, o, { _days: Math.round((now - new Date((o.date || todayStr) + 'T12:00:00')) / 86400000) }))
-        .filter(o => o._days >= 80 && o._days <= 120)
-        .sort((a, b) => b._days - a._days);
-      el.innerHTML = due.map(o => {
-        const ph = (o.phone || '').replace(/\D/g, '');
-        const msg = `Hola *${o.patientName}*, le saluda *${state.settings.qcName}* de *${state.settings.labName}*. Ya han pasado aproximadamente 3 meses desde su último estudio (${o.date}). Si su médico le solicitó control, estoy disponible para ir a domicilio en El Castillo.`;
-        return `
-          <div class="border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <p class="font-bold text-slate-900 text-sm">${esc(o.patientName)} · <span class="text-slate-500 font-normal">${o.age} años</span></p>
-              <p class="text-xs text-slate-500">Última orden: ${o.date} (hace ${o._days} días, ${o.id}) · WhatsApp: ${esc(o.phone)}</p>
-            </div>
-            <a href="https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5 w-fit">
-              <i class="fa-brands fa-whatsapp text-sm"></i> Enviar Recordatorio
-            </a>
-          </div>`;
-      }).join('') || '<p class="text-sm text-slate-400">Ningún paciente cumple 3 meses (80 a 120 días) desde su último estudio.</p>';
-    }
+    function renderReminders() { Features.renderFollowUps(); }
 
     // ==================== CONFIGURACIÓN Y RESPALDOS ====================
     function fillSettingsForm() {
@@ -2536,7 +2525,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.4.0"></script>
+  <script src="features.js?v=3.5.0"></script>
 </body>
 
 </html>
