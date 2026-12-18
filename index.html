@@ -297,6 +297,7 @@
       </header>
 
       <div class="p-4 sm:p-6 space-y-6 flex-1 max-w-7xl w-full mx-auto">
+        <div id="tab-warning" class="hidden no-print rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-900"></div>
 
         <!-- ==================== TAB 1: DASHBOARD ==================== -->
         <section id="tab-dashboard" class="tab-panel space-y-6">
@@ -820,6 +821,7 @@
                     </div>
                     <button type="button" onclick="saveDeviceCode()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg">Guardar código</button>
                   </div>
+                  <p id="settings-device-status" class="text-[11px] text-slate-700"></p>
                   <p class="text-[11px] text-slate-500">Próximo folio: <span id="settings-next-folio" class="font-mono font-semibold text-slate-800"></span>. Usa un código distinto en la PC y en el celular (ej. PC y CEL) para que nunca se repitan folios.</p>
                 </div>
 
@@ -967,8 +969,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.9.0"></script>
-  <script src="cloud.js?v=3.9.0"></script>
+  <script src="core.js?v=3.9.1"></script>
+  <script src="cloud.js?v=3.9.1"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -2350,6 +2352,7 @@
 
     // ==================== CONFIGURACIÓN Y RESPALDOS ====================
     function fillSettingsForm() {
+      renderDeviceStatus();
       document.getElementById('set-labname').value = state.settings.labName;
       document.getElementById('set-qcname').value = state.settings.qcName;
       document.getElementById('set-cedula').value = state.settings.cedula;
@@ -2428,6 +2431,29 @@
     }
     function showInstallHintIfNeeded() {
       if (!isStandalone() && isIOS() && location.protocol === 'https:') document.getElementById('install-btn')?.classList.remove('hidden');
+    }
+    // Safari (iPhone/iPad and Mac) keeps a browser tab's data apart from the installed app, and may erase a tab's data
+    // after ~7 days without a visit. Chrome/Edge share data between tab and installed app, so they only get the button.
+    const isMacSafari = () => !isIOS() && /Macintosh/.test(navigator.userAgent) && /Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Firefox/.test(navigator.userAgent);
+    function showTabWarningIfNeeded() {
+      const el = document.getElementById('tab-warning'); if (!el || isStandalone() || location.protocol !== 'https:') return;
+      if (!isIOS() && !isMacSafari()) return;
+      const how = isIOS() ? 'botón Compartir (cuadro con flecha) → <strong>Agregar a pantalla de inicio</strong>' : 'menú Archivo → <strong>Agregar al Dock</strong>';
+      el.innerHTML = `<p class="font-bold"><i class="fa-solid fa-triangle-exclamation"></i> Está usando Safari, no la app instalada.</p>
+        <p class="mt-1">Lo que guarde aquí <strong>no aparece en la app</strong>, y Safari puede borrarlo si no abre esta página en 7 días. Instale la app (${how}) y trabaje siempre desde su ícono.</p>
+        <p class="mt-1 text-xs">¿Ya capturó datos aquí? Antes de instalar: Configuración → <strong>Guardar Respaldo</strong>. Luego, en la app, <strong>Combinar</strong> ese archivo.</p>`;
+      el.classList.remove('hidden');
+    }
+    async function renderDeviceStatus() {
+      const el = document.getElementById('settings-device-status'); if (!el) return;
+      let persisted = null;
+      try { if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); } catch (e) {}
+      const mode = isStandalone() ? '<span class="text-emerald-700 font-semibold">app instalada</span>'
+        : (isIOS() || isMacSafari()) ? '<span class="text-rose-700 font-semibold">pestaña de Safari (instale la app)</span>' : 'navegador';
+      const keep = persisted === true ? '<span class="text-emerald-700 font-semibold">el sistema no la borra</span>'
+        : persisted === false ? '<span class="text-amber-700 font-semibold">el sistema podría borrarla si falta espacio; guarde respaldos</span>' : 'sin dato';
+      const days = meta.lastExport ? Math.floor((Date.now() - meta.lastExport) / 86400000) : null;
+      el.innerHTML = `<strong>Estado de este equipo:</strong> ${mode} · Información: ${keep} · Último respaldo: ${days === null ? '<span class="text-rose-700 font-semibold">nunca</span>' : days === 0 ? 'hoy' : `hace ${days} día(s)`}.`;
     }
     function backupReminder() {
       if (localStorage.getItem('ikal_fb_config') || !state.orders.length) return;
@@ -2592,6 +2618,8 @@
       await loadState();
       renderAll();
       showInstallHintIfNeeded();
+      showTabWarningIfNeeded();
+      renderDeviceStatus();
       backupReminder();
       Features.init();
       if (window.IkalCloud) window.IkalCloud.start();
@@ -2600,7 +2628,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.9.0"></script>
+  <script src="features.js?v=3.9.1"></script>
 </body>
 
 </html>
