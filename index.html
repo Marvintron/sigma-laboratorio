@@ -509,6 +509,7 @@
             <div class="grid grid-cols-2 gap-3 sm:gap-4">
               <div class="col-span-2 sm:col-span-1">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono / WhatsApp (10 dígitos) *</label>
+                <input id="pos-pid" type="hidden">
                 <input id="pos-phone" type="tel" required inputmode="numeric" oninput="Features.familyHint(); Features.returningHint(); updatePOSTotal()" placeholder="2281234567" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
               </div>
               <div class="col-span-2 sm:col-span-1">
@@ -1078,7 +1079,7 @@
                   Borra <strong>todas las órdenes, pagos y movimientos de inventario</strong> y deja las existencias en 0, para empezar con datos reales. Se conservan el catálogo (precios, rangos y costos), la lista de insumos y la configuración. Antes de borrar guarda una copia de seguridad; si la cancelas, no se borra nada.
                 </p>
                 <div class="bg-white/70 border border-rose-100 rounded-xl p-3 text-xs text-slate-700 space-y-2">
-                  <p><strong>¿Quieres ver la app llena antes de empezar?</strong> Carga ~20 pacientes de ejemplo con 12 meses de visitas, resultados, pagos y recordatorios pendientes, para ver el Resumen, el reporte mensual y las gráficas de cada paciente. Solo funciona si aún no hay pacientes reales.</p>
+                  <p><strong>¿Quieres ver la app llena antes de empezar?</strong> Carga un año de ejemplo (unas 430 órdenes de unos 330 pacientes, con casos difíciles: nombres iguales, datos incompletos, familias con un solo teléfono), resultados, pagos y recordatorios pendientes, para ver el Resumen, el reporte mensual y las gráficas de cada paciente. Solo funciona si aún no hay pacientes reales.</p>
                   <button type="button" onclick="Features.loadShowcase()" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-4 py-2 rounded-xl"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Cargar pacientes de demostración</button>
                 </div>
                 <button type="button" onclick="confirmClearDemo()" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer">
@@ -1118,8 +1119,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.18.2"></script>
-  <script src="cloud.js?v=3.18.2"></script>
+  <script src="core.js?v=3.19.0"></script>
+  <script src="cloud.js?v=3.19.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1718,7 +1719,7 @@
       // Badges
       const pending = state.orders.filter(o => o.status === 'Pendiente').length;
       document.getElementById('badge-pending').textContent = pending;
-      document.getElementById('badge-homedraws').textContent = state.orders.filter(o => o.homeDraw).length;
+      document.getElementById('badge-homedraws').textContent = state.orders.filter(o => o.homeDraw && o.status === 'Pendiente').length;
       const low = state.inventory.filter(i => i.stock <= i.min).length;
       const lBadge = document.getElementById('badge-lowstock');
       lBadge.textContent = low;
@@ -2120,7 +2121,7 @@
       const patientName = C.tidyText(document.getElementById('pos-name').value);
       const age = parseInt(document.getElementById('pos-age').value, 10) || 0;
       const sex = document.getElementById('pos-sex').value;
-      const phone = document.getElementById('pos-phone').value.trim();
+      let phone = document.getElementById('pos-phone').value.trim();
       const referral = document.getElementById('pos-referral').value.trim() || 'Directo / Mostrador';
       const homeDraw = document.getElementById('pos-homedraw').checked;
       const address = homeDraw ? document.getElementById('pos-address').value.trim() : '';
@@ -2137,6 +2138,14 @@
         showToast('¿Cuánto pagó ahora? Toque "Todo", "Nada" o escriba el anticipo.', 'warning');
         paidEl.classList.add('ring-2', 'ring-amber-500'); paidEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
       }
+      const phoneIssue = C.phoneProblem(phone);
+      if (phoneIssue) {
+        showToast(phoneIssue === 'falso' ? 'Ese teléfono no parece real. Si no tiene, use el de un familiar: quedan como familia, cada quien con su historial.'
+          : 'El teléfono debe tener 10 dígitos (es su WhatsApp para los resultados). Si no tiene, use el de un familiar.', 'warning');
+        document.getElementById('pos-phone').focus(); return;
+      }
+      phone = C.phoneDigits(phone); // saved as 10 clean digits, however it was typed
+      if (!Features.personReady({ patientName, phone, age, date: localDateStr() })) return;
       if (!Features.consentReady()) return;
       const price = Features.posPrice(state.posSelectedIds, homeDraw ? Number(state.settings.homeDrawFee || 0) : 0);
       const total = price.total;
@@ -2179,7 +2188,7 @@
       state.orders.unshift(order);
       state.selectedOrderId = id;
       state.posSelectedIds = [];
-      e.target.reset(); Features.resetClinical();
+      (e.target && e.target.reset ? e.target : document.getElementById('pos-form')).reset(); Features.resetClinical(); // also when re-sent from the "¿misma persona?" question
       document.getElementById('pos-homedraw-fields')?.classList.add('hidden');
       saveState();
       renderAll();
@@ -2424,7 +2433,7 @@
           <div>
             <span class="font-mono text-xs font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${order.id}</span>
             <h3 class="text-xl font-bold text-slate-900 mt-1">${esc(order.patientName)}</h3>
-            <p class="text-xs text-slate-500">${order.age} años · ${esc(order.sex)} · WhatsApp: ${esc(order.phone)}${order.colonia ? ` · Col. ${esc(order.colonia)}` : ''}${order.discount ? ` · <span class="text-rose-700">${esc(order.promoName || 'Descuento')} −${formatMXN(order.discount)}</span>` : ''}</p>
+            <p class="text-xs text-slate-500">${esc(C.ageText(order.age))} · ${esc(order.sex || 'Sexo sin registrar')} · ${C.phoneDigits(order.phone) ? 'WhatsApp: ' + esc(order.phone) : '<span class="text-amber-700 font-semibold">Sin WhatsApp válido' + (order.phone ? ' (' + esc(order.phone) + ')' : '') + '</span>'}${order.colonia ? ` · Col. ${esc(order.colonia)}` : ''}${order.discount ? ` · <span class="text-rose-700">${esc(order.promoName || 'Descuento')} −${formatMXN(order.discount)}</span>` : ''}</p>
             ${Features.clinicalBadge(order)}
             ${order.completedAt ? `<p class="text-xs text-emerald-700 mt-1"><i class="fa-solid fa-circle-check"></i> Validado por ${esc(order.validatedBy || '')} · ${esc(Features.fmtDT(order.completedAt))}</p>` : ''}
           </div>
@@ -2485,8 +2494,7 @@
         });
       });
       const msg = `Hola *${o.patientName}*, sus resultados de *${state.settings.labName}* ya están listos.\nFolio: *${o.id}* | Fecha: ${o.date}${lines.join('\n')}\n\nLos valores marcados están fuera del rango de referencia; coméntelos con su médico.\nQuedo a sus órdenes.\n*${state.settings.qcName}*`;
-      const ph = o.phone.replace(/\D/g, '');
-      window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}`, '_blank');
+      Features.waOpen(o.phone, msg, o.patientName);
     }
 
     function printReport(orderId) {
@@ -2520,7 +2528,7 @@
         </div>
         <div class="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl mb-6 text-sm">
           <div><strong>Paciente:</strong> ${esc(o.patientName)}</div>
-          <div><strong>Edad / Sexo:</strong> ${o.age} años / ${esc(o.sex)}</div>
+          <div><strong>Edad / Sexo:</strong> ${esc(C.ageText(o.age))} / ${esc(o.sex || 'sin registrar')}</div>
           ${Features.clinicalLines(o).map(([k, v]) => `<div><strong>${esc(k)}:</strong> ${esc(v)}</div>`).join('')}
         </div>
         <table class="w-full text-left border-collapse mb-8">
@@ -2540,10 +2548,13 @@
 
     // ==================== AGENDA A DOMICILIO ====================
     function renderHomeDraws() {
-      const list = state.orders.filter(o => o.homeDraw);
+      // Pending visits first; then the ones done in the last 30 days. Older ones live in Órdenes (the list would grow forever).
+      const since = localDateStr(new Date(Date.now() - 30 * 86400000));
+      const isOpen = o => o.status === 'Pendiente';
+      const list = state.orders.filter(o => o.homeDraw && !C.isCancelled(o) && (isOpen(o) || (o.date || '') >= since))
+        .sort((a, b) => (isOpen(b) - isOpen(a)) || (b.date || '').localeCompare(a.date || ''));
       const el = document.getElementById('homedraws-list');
-      el.innerHTML = list.map(o => {
-        const ph = o.phone.replace(/\D/g, '');
+      el.innerHTML = (list.length ? '' : '<p class="text-sm text-slate-500">No hay tomas a domicilio pendientes ni recientes.</p>') + list.map(o => {
         const msg = `Hola *${o.patientName}*, le confirmamos su *toma de muestras a domicilio* de *${state.settings.labName}*. Por favor mantener ayuno indicado.`;
         return `
           <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 space-y-2">
@@ -2551,11 +2562,11 @@
               <span class="font-mono text-xs font-bold text-brand-700">${o.id}</span>
               <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${o.status === 'Completado' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${o.status}</span>
             </div>
-            <p class="font-bold text-slate-900">${esc(o.patientName)} (${o.age} años)</p>
+            <p class="font-bold text-slate-900">${esc(o.patientName)} (${esc(C.ageText(o.age))})</p>
             <p class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> ${esc(o.address || 'El Castillo, Xalapa')}</p>
             <p class="text-xs text-teal-700 font-medium"><i class="fa-solid fa-clock mr-1"></i> ${esc(o.fastingNote || 'Ayuno por confirmar')}</p>
             <div class="pt-2 flex gap-2">
-              <a href="https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}" target="_blank" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 rounded-xl text-center transition"><i class="fa-brands fa-whatsapp mr-1"></i> Confirmar por WA</a>
+              <a href="#" onclick="event.preventDefault(); Features.waOpen(${esc(JSON.stringify(o.phone || ''))}, ${esc(JSON.stringify(msg))}, ${esc(JSON.stringify(o.patientName || ''))})" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 rounded-xl text-center transition"><i class="fa-brands fa-whatsapp mr-1"></i> Confirmar por WA</a>
               <button onclick="state.selectedOrderId='${o.id}'; switchTab('results'); renderResultsWorkspace();" class="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold hover:bg-slate-100">Resultados</button>
             </div>
           </div>`;
@@ -2856,7 +2867,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.18.2"></script>
+  <script src="features.js?v=3.19.0"></script>
 </body>
 
 </html>

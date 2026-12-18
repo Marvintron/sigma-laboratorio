@@ -771,6 +771,38 @@
     eq(a.orders.map(o => o.id), ['SIG-2026-PC-001']); eq(a.movements.length, 0); eq(canon(a), canon(b));
   });
 
+  // ---- Messy patient data (stress test v3.19)
+  test('phoneDigits keeps only real 10-digit Mexican numbers', () => {
+    eq(C.phoneDigits('228 111 0006'), '2281110006'); eq(C.phoneDigits('+52 228 111 0012'), '2281110012');
+    eq(C.phoneDigits('5212281110012'), '2281110012'); eq(C.phoneDigits('2281110'), ''); eq(C.phoneDigits(''), ''); eq(C.phoneDigits(undefined), '');
+  });
+  test('phoneProblem explains a bad phone and accepts a good one', () => {
+    eq(C.phoneProblem('2281110006'), ''); eq(C.phoneProblem('2281110'), 'corto');
+    eq(C.phoneProblem('0000000000'), 'falso'); eq(C.phoneProblem('1234567890'), 'falso'); eq(C.phoneProblem(''), 'vacio');
+  });
+  test('ageText says something sensible for missing, baby and plural ages', () => {
+    eq(C.ageText(''), 'Edad sin registrar'); eq(C.ageText(null), 'Edad sin registrar'); eq(C.ageText(0), 'Menos de 1 año');
+    eq(C.ageText('0'), 'Menos de 1 año'); eq(C.ageText(1), '1 año'); eq(C.ageText(34), '34 años'); eq(C.ageText('<b>9'), 'Edad sin registrar');
+  });
+  test('a person id keeps two same-name patients apart', () => {
+    const a = { patientName: 'Juan Pérez', phone: '' }, b = { patientName: 'Juan Pérez', phone: '', pid: 'p1' };
+    eq(C.patientKey(a) === C.patientKey(b), false); eq(C.baseKey(a) === C.baseKey(b), true);
+    eq(C.groupPatients([Object.assign({ id: 'A', date: '2026-01-01' }, a), Object.assign({ id: 'B', date: '2026-02-01' }, b)]).length, 2);
+  });
+  test('ageClusters finds two people hiding in one history', () => {
+    const v = (date, age) => ({ id: date, date, age });
+    eq(C.ageClusters([v('2026-01-10', 41), v('2026-09-01', 8)]).length, 2);
+    eq(C.ageClusters([v('2025-01-10', 40), v('2026-09-01', 41)]).length, 1); // a birthday in between is the same person
+    eq(C.ageClusters([v('2026-01-10', ''), v('2026-09-01', 8)]).length, 1);  // a missing age is not a conflict
+  });
+  test('samePersonChoices lists who a new order could belong to', () => {
+    const orders = [{ id: 'A', date: '2025-12-01', patientName: 'Juan Pérez', phone: '', age: 41 }];
+    eq(C.samePersonChoices(orders, { patientName: 'Juan Pérez', phone: '', age: 41, date: '2026-06-01' }), []); // same age: no question
+    eq(C.samePersonChoices(orders, { patientName: 'Juan Pérez', phone: '', age: 8, date: '2026-06-01' }).length, 1); // age does not fit: ask
+    orders.push({ id: 'B', date: '2026-02-01', patientName: 'Juan Pérez', phone: '', age: 8, pid: 'kid' });
+    eq(C.samePersonChoices(orders, { patientName: 'juan perez', phone: '', age: 8, date: '2026-06-01' }).length, 2); // two people already: always ask
+  });
+
   const failed = results.filter(r => !r.ok);
   if (typeof module !== 'undefined' && module.exports) {
     results.forEach(r => console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.name}${r.ok ? '' : ' — ' + r.err}`));

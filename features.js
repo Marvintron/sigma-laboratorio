@@ -65,6 +65,8 @@
   /** Called by createOrder() before the order is saved. */
   F.onCreateOrder = function (order) {
     order.payTracked = true;
+    if ($('pos-pid')?.value) order.pid = $('pos-pid').value;
+    F.resetPerson();
     const cb = $('pos-consent');
     if (cb && cb.checked && !cb.dataset.prior) order.consent = { at: new Date().toISOString(), how: 'papel', by: meta.deviceCode };
     if (cb) { cb.checked = false; delete cb.dataset.prior; $('pos-consent-box')?.classList.remove('ring-2', 'ring-amber-500'); setTimeout(F.updateConsentBox, 50); }
@@ -127,12 +129,18 @@
     const rows = state.payments.filter(p => p.date === day).map(p => [p.date, p.time ? new Date(p.time).toLocaleTimeString('es-MX') : '', p.orderId, (state.orders.find(o => o.id === p.orderId) || {}).patientName || '', p.method, p.amount, p.device || '']);
     downloadBlob(C.toCSV([['Fecha', 'Hora', 'Folio', 'Paciente', 'Forma de pago', 'Monto', 'Equipo'], ...rows]), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Corte_${day}.csv`);
   };
+  /** Opens WhatsApp with a message, or says why not (no phone, short number). Returns true when opened. */
+  F.waOpen = function (phone, msg, who) {
+    const ph = C.phoneDigits(phone);
+    if (!ph) { showToast(`${who ? who + ': ' : ''}no hay un WhatsApp válido de 10 dígitos${String(phone || '').trim() ? ' ("' + String(phone).trim() + '")' : ''}. Corrija el teléfono en la orden.`, 'warning'); return false; }
+    window.open(`https://wa.me/52${ph}?text=${encodeURIComponent(msg)}`, '_blank');
+    return true;
+  };
   F.cashWhatsApp = function () {
     const day = $('cash-day')?.value || today();
     const c = C.cashClose(state.payments, day);
     const msg = `*Corte de caja ${day}* — ${state.settings.labName}\nTotal: ${money(c.total)} (${c.count} pagos)\n` + METHODS.map(m => `• ${m}: ${money(c.byMethod[m] || 0)}`).join('\n');
-    const ph = String(state.settings.phone || '').replace(/\D/g, '');
-    window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}`, '_blank');
+    F.waOpen(state.settings.phone, msg, 'Teléfono del laboratorio');
   };
 
   // ==================== 2. PACIENTES ====================
@@ -164,6 +172,47 @@
     el.style.scrollMarginTop = '76px';
     setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
   };
+  // Family sharing one phone: show who else uses it (they stay separate patients).
+  F.samePhoneLine = function (p) {
+    if (!C.phoneDigits(p.phone)) return '';
+    const others = C.groupPatients(state.orders).filter(x => x.phone === p.phone && x.key !== p.key);
+    return others.length ? `<p class="text-xs text-slate-600 mt-1"><i class="fa-solid fa-phone"></i> Mismo teléfono: ${others.map(x => `<button type="button" class="underline" onclick="Features.showPatient('${esc(x.key)}')">${esc(x.name)}</button>`).join(', ')}</p>` : '';
+  };
+  // Ages that cannot be one person (8 and 41 a few months apart): offer to split the history.
+  F.mixedPeopleWarning = function (p) {
+    const cl = C.ageClusters(p.visits); if (cl.length < 2) return '';
+    const desc = cl.map(c => `${C.ageText(c[0].age)} (${c.length} visita${c.length > 1 ? 's' : ''})`).join(' y ');
+    return `<div class="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900"><strong>¿Dos personas con el mismo nombre?</strong> Este historial tiene edades que no coinciden: ${esc(desc)}.
+      <button type="button" onclick="Features.splitByAge('${esc(p.key)}')" class="ml-1 font-bold underline">Separar en ${cl.length} pacientes</button></div>`;
+  };
+  F.splitByAge = function (key) {
+    const p = C.groupPatients(state.orders).find(x => x.key === key); if (!p) return;
+    const cl = C.ageClusters(p.visits); if (cl.length < 2) return;
+    openConfirmModal('Separar pacientes', `Se separarán ${cl.length} historiales por edad (${cl.map(c => C.ageText(c[0].age)).join(', ')}). Las órdenes, pagos y resultados no cambian; solo dejan de mezclarse en Pacientes y en las gráficas.`, () => {
+      const latest = p.visits[0];
+      cl.forEach(c => { if (c.includes(latest)) return; const pid = C.randomId('per'); c.forEach(o => { o.pid = pid; }); });
+      saveState(); selectedPatient = null; renderAll(); showToast(`Listo: ${cl.length} pacientes separados.`);
+    }, 'Separar');
+  };
+  /** createOrder() asks this before saving: which existing person is it, when name and phone are not enough. */
+  F.personReady = function (cand) {
+    const box = $('pos-pid'); if (!box) return true;
+    if (box.dataset.decided === '1') return true;
+    const choices = C.samePersonChoices(state.orders, cand);
+    if (!choices.length) return true;
+    // Pre-select the person whose age fits, so a quick "Continuar" never creates a duplicate by habit.
+    const fits = choices.find(c => C.ageClusters(c.visits.concat([Object.assign({}, cand)])).length === 1) || null;
+    const row = (val, title, sub, checked) => `<label class="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 mb-2 cursor-pointer"><input type="radio" name="fm-person" value="${esc(val)}" ${checked ? 'checked' : ''} class="mt-1"><span><strong>${esc(title)}</strong><span class="block text-xs text-slate-600">${esc(sub)}</span></span></label>`;
+    formModal('¿Es la misma persona?', `<p class="text-sm text-slate-700 mb-3">Ya hay ${choices.length > 1 ? 'pacientes' : 'un paciente'} con el nombre <strong>${esc(cand.patientName)}</strong>${C.phoneDigits(cand.phone) ? ' y el mismo teléfono' : ' sin teléfono'}. Ahora escribió ${esc(C.ageText(cand.age))}.</p>` +
+      choices.map(c => row('pid:' + (c.pid || ''), `Sí, es ${c.name}`, `${C.ageText(c.age)} · última visita ${c.lastDate} · ${c.visits.length} visita(s)`, c === fits)).join('') +
+      row('new', 'No, es otra persona', 'Se guarda aparte: sus resultados no se mezclan.', !fits), () => {
+        const v = (document.querySelector('input[name="fm-person"]:checked') || {}).value || 'new';
+        box.value = v === 'new' ? C.randomId('per') : v.slice(4); box.dataset.decided = '1';
+        setTimeout(() => createOrder({ preventDefault() {} }), 0);
+      }, 'Continuar');
+    return false;
+  };
+  F.resetPerson = function () { const b = $('pos-pid'); if (b) { b.value = ''; delete b.dataset.decided; } };
   F.showPatient = function (key, quiet) {
     selectedPatient = key;
     const p = C.groupPatients(state.orders).find(x => x.key === key);
@@ -189,10 +238,10 @@
     el.innerHTML = `<button type="button" onclick="Features.jumpTo('patients-search')" class="lg:hidden mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700"><i class="fa-solid fa-arrow-up"></i> Volver a la lista</button>
       <div class="flex flex-wrap justify-between gap-3 pb-3 border-b border-slate-100">
         <div><h3 class="text-xl font-bold text-slate-900">${esc(p.name)}</h3>
-          <p class="text-xs text-slate-500">${esc(p.age)} años · ${esc(p.sex)} · WhatsApp ${esc(p.phone || '—')}</p>
+          <p class="text-xs text-slate-500">${esc(C.ageText(p.age))} · ${esc(p.sex || 'Sexo sin registrar')} · ${C.phoneDigits(p.phone) ? 'WhatsApp ' + esc(p.phone) : '<span class="text-amber-700 font-semibold">Sin WhatsApp válido</span>'}</p>
           ${(() => { const k = F.knownClinical(p.visits); const bits = [k.bloodType && 'Sangre ' + k.bloodType, k.weight && k.weight + ' kg', k.height && k.height + ' cm', k.bmi && 'IMC ' + k.bmi, k.meds && 'Toma: ' + k.meds].filter(Boolean); return bits.length ? `<p class="text-xs text-slate-700">${esc(bits.join(' · '))}</p>` : ''; })()}
           <p class="text-xs text-slate-500">${p.visits.length} visita(s) · Total ${money(p.spent)}${owed > 0 ? ` · <strong class="text-rose-700">Debe ${money(owed)}</strong>` : ''}${p.colonia ? ` · Col. ${esc(p.colonia)}` : ''}</p>
-          ${F.familyLine(p)}</div>
+          ${F.familyLine(p)}${F.samePhoneLine(p)}${F.mixedPeopleWarning(p)}</div>
         <div class="flex gap-2 items-start"><button onclick="Features.historyPDF('${esc(p.key)}')" class="${BTN} bg-white border border-emerald-600 text-emerald-700"><i class="fa-solid fa-chart-line"></i> Historial PDF</button><button onclick="Features.newOrderFor('${esc(p.key)}')" class="${BTN} bg-brand-700 text-white"><i class="fa-solid fa-plus"></i> Nueva orden</button></div>
       </div>
       <h4 class="font-bold text-sm mt-4 mb-2">Tendencias</h4>
@@ -467,14 +516,15 @@
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(pdfText(`Fecha: ${o.date}`), 200, 23, { align: 'right' });
     doc.setDrawColor(15, 118, 110); doc.setLineWidth(0.6); doc.line(15, y += 4, 200, y);
     doc.setFontSize(10);
-    doc.text(pdfText(`Paciente: ${o.patientName}`), 15, y += 7); doc.text(pdfText(`Edad / Sexo: ${o.age} años / ${o.sex}`), 120, y);
+    doc.text(pdfText(`Edad / Sexo: ${C.ageText(o.age)} / ${o.sex || 'sin registrar'}`), 120, y + 7);
+    { const nl = doc.splitTextToSize(pdfText(`Paciente: ${o.patientName}`), 100); doc.text(nl, 15, y += 7); y += (nl.length - 1) * 4.5; }
     // Referring doctor is internal (reports/CSV), not shown to the patient.
     F.clinicalLines(o).forEach(([k, v], i) => { if (i % 2 === 0) y += 5.5; doc.text(pdfText(`${k}: ${v}`).slice(0, 60), i % 2 ? 120 : 15, y); });
     y += 8;
     const head = () => { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(90); doc.text('ESTUDIO / PARÁMETRO', 15, y); doc.text('RESULTADO', 100, y); doc.text('UNIDADES', 140, y); doc.text('REFERENCIA', 165, y); doc.setDrawColor(30); doc.setLineWidth(0.3); doc.line(15, y + 1.5, 200, y + 1.5); y += 6; };
     const newPageIfNeeded = need => { if (y + need > 255) { doc.addPage(); drawWatermark(doc); y = 18; head(); } };
     // NOM-007-SSA3-2011 4.8: reference intervals must state the sex and age group they apply to.
-    const adult = !(Number(o.age) < 18);
+    const adult = !(C.ageText(o.age) !== 'Edad sin registrar' && Number(o.age) < 18);
     doc.setFontSize(7.5); doc.setTextColor(100);
     doc.text(pdfText(`Intervalos de referencia: ${adult || !S.pediatricWarning ? 'adulto' : 'ADULTO (paciente menor de 18 años: su médico debe usar valores pediátricos)'}${o.sex ? ', sexo ' + o.sex.toLowerCase() : ''}${S.methodNote ? ', ' + S.methodNote : ''}.`).slice(0, 175), 15, y - 2);
     y += 3;
@@ -520,6 +570,7 @@
   F.buildPDF = buildPDF;
   F.sharePDF = async function (orderId) {
     const o = state.orders.find(x => x.id === orderId); if (!o) return;
+    if (C.isCancelled(o)) { showToast('Esta orden está cancelada: sus resultados no se envían.', 'warning'); return; }
     saveResults(orderId, o.status === 'Completado');
     try {
       const blob = await buildPDF(o);
@@ -538,9 +589,9 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    const ph = String(phone || '').replace(/\D/g, '');
+    if (!C.phoneDigits(phone)) { showToast('PDF descargado. Este paciente no tiene un WhatsApp válido: entréguelo impreso o corrija el teléfono.', 'warning'); return; }
     showToast('PDF descargado. Se abre el chat: arrastra el PDF a la conversación.');
-    setTimeout(() => window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(text)}`, '_blank'), 600);
+    setTimeout(() => F.waOpen(phone, text), 600);
   }
 
   F.resultsButtons = function (order) {
@@ -869,8 +920,7 @@
   F.monthlyWhatsApp = function () {
     const r = report(); const pct = v => v == null ? '' : ` (${v >= 0 ? '+' : ''}${v}% vs mes anterior)`;
     const msg = `*Reporte ${monthName(r.month)}* — ${state.settings.labName}\nIngresos: ${money(r.revenue)}${pct(r.revenueChange)}\nÓrdenes: ${r.orders}${pct(r.ordersChange)}\nPacientes: ${r.patients} (${r.newPatients} nuevos)\nTicket promedio: ${money(r.avgTicket)}\nGanancia de estudios: ${money(r.margin)}\nGastos del local: ${money(C.expensesForMonth(state.expenses, r.month).total)}\nGanancia real: ${money(C.breakEven(r, C.expensesForMonth(state.expenses, r.month).total).realProfit)}\nPor cobrar: ${money(r.owed)}\nTop: ${r.topStudies.slice(0, 3).map(s => `${s.name} (${s.count})`).join(', ')}`;
-    const ph = String(state.settings.phone || '').replace(/\D/g, '');
-    window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}`, '_blank');
+    F.waOpen(state.settings.phone, msg, 'Teléfono del laboratorio');
   };
 
   // ==================== 10. RECORDATORIOS POR CONDICIÓN ====================
@@ -882,7 +932,7 @@
     const color = { glucosa: 'bg-amber-100 text-amber-800', anemia: 'bg-rose-100 text-rose-800', tiroides: 'bg-violet-100 text-violet-800', lipidos: 'bg-orange-100 text-orange-800', renal: 'bg-sky-100 text-sky-800', psa: 'bg-indigo-100 text-indigo-800', anual: 'bg-slate-100 text-slate-700' };
     el.innerHTML = list.map(d => `
       <div class="border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div><p class="font-bold text-slate-900 text-sm">${esc(d.name)} <span class="text-slate-500 font-normal">· ${esc(d.age)} años</span>
+        <div><p class="font-bold text-slate-900 text-sm">${esc(d.name)} <span class="text-slate-500 font-normal">· ${esc(C.ageText(d.age))}</span>
           <span class="ml-1 text-xs font-semibold px-2 py-0.5 rounded-full ${color[d.rule.id] || ''}">${esc(d.rule.label)}</span></p>
           <p class="text-xs text-slate-500">Última visita ${esc(d.lastDate)} (hace ${d.days} días)${d.flagged.length ? ' · Fuera de rango: ' + esc(d.flagged.join(', ')) : ''}</p></div>
         <div class="flex gap-2"><button onclick="Features.sendFollowUp('${esc(d.key)}', '${d.rule.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-sm"></i> Enviar</button>
@@ -901,8 +951,7 @@
     const msg = ruleId === 'anual'
       ? `Hola *${d.name}*, le saluda ${S.qcName} de *${S.labName}*. Ya pasó un año desde su último chequeo (${d.lastDate}). Le recomendamos sus estudios de rutina; también tomamos muestras a domicilio en El Castillo. ¿Le agendo?`
       : `Hola *${d.name}*, le saluda ${S.qcName} de *${S.labName}*. En sus estudios del ${d.lastDate} ${d.rule.why}. Ya es buen momento para su *${d.rule.label.toLowerCase()}*, si su médico así lo indicó. Podemos tomar la muestra a domicilio. ¿Le agendo?`;
-    const ph = String(d.phone || '').replace(/\D/g, '');
-    window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}`, '_blank');
+    if (!F.waOpen(d.phone, msg, d.name)) return;
     F.markFollowUp(key, ruleId, true);
   };
 
@@ -935,7 +984,8 @@
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.text(pdfText(`Emitido: ${today()}`), 200, 23, { align: 'right' });
       doc.setDrawColor(15, 118, 110); doc.setLineWidth(0.6); doc.line(15, y += 4, 200, y);
       const k = F.knownClinical(p.visits);
-      doc.setFontSize(10); doc.text(pdfText(`Paciente: ${p.name}`), 15, y += 7); doc.text(pdfText(`Edad / Sexo: ${p.age} años / ${p.sex}`), 120, y);
+      doc.setFontSize(10); doc.text(pdfText(`Edad / Sexo: ${C.ageText(p.age)} / ${p.sex || 'sin registrar'}`), 120, y + 7);
+      { const nl = doc.splitTextToSize(pdfText(`Paciente: ${p.name}`), 100); doc.text(nl, 15, y += 7); y += (nl.length - 1) * 4.5; }
       const extra = [k.bloodType && `Tipo de sangre: ${k.bloodType}`, k.weight && `Peso: ${k.weight} kg`, k.bmi && `IMC: ${k.bmi}`].filter(Boolean).join('   ·   ');
       doc.text(pdfText(`${visits.length} visita(s) con resultados, del ${visits[0].date} al ${visits[visits.length - 1].date}`), 15, y += 5.5);
       if (extra) doc.text(pdfText(extra), 15, y += 5.5);
@@ -1030,19 +1080,64 @@
       ['Leticia Morales Paz', 'Femenino', 41, '2281000107', [[362, ['qs6', 'bh', 'ego'], {}]], { weight: 66, height: 160 }],
       ['Martha Jiménez Rivas', 'Femenino', 58, '2281000108', [[268, ['colesterol', 'trigliceridos'], { col_t: '228', trig_t: '190' }], [88, ['glucosa', 'colesterol'], { gluc_a: '112', col_t: '205' }]], { weight: 74, height: 155 }]
     ];
-    const SINGLE = [['bh'], ['ego'], ['qs6'], ['glucosa'], ['grupo_rh'], ['embarazo_orina'], ['febriles'], ['pcr'], ['dengue'], ['vdrl', 'vih'], ['bh', 'ego'], ['pkg_esc'], ['urocultivo'], ['vitd'], ['copro']];
-    const FIRST = ['María', 'José', 'Carmen', 'Luis', 'Ana', 'Miguel', 'Verónica', 'Jorge', 'Patricia', 'Ricardo', 'Laura', 'Fernando', 'Diana', 'Raúl', 'Isabel', 'Daniel', 'Gabriela', 'Héctor', 'Silvia', 'Arturo', 'Teresa', 'Óscar'];
-    const LAST = ['García', 'López', 'Pérez', 'González', 'Rodríguez', 'Flores', 'Torres', 'Domínguez', 'Castillo', 'Romero', 'Herrera', 'Medina', 'Aguilar', 'Vargas', 'Reyes', 'Cortés', 'Mendoza', 'Silva', 'Navarro', 'Ríos', 'Luna', 'Campos'];
-    FIRST.forEach((f, i) => {
-      const n = rnd() < 0.3 ? 2 : 1, visits = [];
-      const dom = new Date().getDate(); // busier current month so the monthly report shows growth
-      for (let k = 0; k < n; k++) visits.push([rnd() < 0.4 ? 1 + Math.floor(rnd() * Math.max(1, dom - 1)) : Math.floor(rnd() * 330) + 3, pick(SINGLE), {}]);
-      P.push([`${f} ${LAST[i]} ${pick(LAST)}`, /a$|en$|el$/.test(f) ? 'Femenino' : 'Masculino', 18 + Math.floor(rnd() * 55), '22810002' + String(i).padStart(2, '0'), visits, rnd() < 0.5 ? { weight: 55 + Math.floor(rnd() * 35), height: 152 + Math.floor(rnd() * 28) } : {}]);
-    });
+    // ---- A realistic year: ~25 orders a month a year ago, growing to ~45 now; about 3 in 10 visits are returning patients.
+    const SINGLE = [['bh'], ['ego'], ['qs6'], ['glucosa'], ['grupo_rh'], ['embarazo_orina'], ['febriles'], ['pcr'], ['dengue'], ['vdrl', 'vih'], ['bh', 'ego'], ['pkg_esc'], ['urocultivo'], ['vitd'], ['copro'],
+      ['glucosa'], ['bh'], ['lipidos'], ['qs6', 'ego'], ['pkg_adulto'], ['tiroideo'], ['hba1c'], ['pap'], ['psa'], ['bh', 'glucosa']];
+    const FIRST = [['María', 'F'], ['José', 'M'], ['Carmen', 'F'], ['Luis', 'M'], ['Ana', 'F'], ['Miguel', 'M'], ['Verónica', 'F'], ['Jorge', 'M'], ['Patricia', 'F'], ['Ricardo', 'M'],
+      ['Laura', 'F'], ['Fernando', 'M'], ['Diana', 'F'], ['Raúl', 'M'], ['Isabel', 'F'], ['Daniel', 'M'], ['Gabriela', 'F'], ['Héctor', 'M'], ['Silvia', 'F'], ['Arturo', 'M'],
+      ['Teresa', 'F'], ['Óscar', 'M'], ['Juana', 'F'], ['Francisco', 'M'], ['Alejandra', 'F'], ['Eduardo', 'M'], ['Rocío', 'F'], ['Sergio', 'M'], ['Adriana', 'F'], ['Manuel', 'M'],
+      ['Elena', 'F'], ['Roberto', 'M'], ['Yolanda', 'F'], ['Antonio', 'M'], ['Beatriz', 'F'], ['Javier', 'M'], ['Lorena', 'F'], ['Alejandro', 'M'], ['Norma', 'F'], ['Iván', 'M'],
+      ['Ximena', 'F'], ['Emiliano', 'M'], ['Valeria', 'F'], ['Santiago', 'M']];
+    const LAST = ['García', 'López', 'Pérez', 'González', 'Rodríguez', 'Flores', 'Torres', 'Domínguez', 'Castillo', 'Romero', 'Herrera', 'Medina', 'Aguilar', 'Vargas', 'Reyes', 'Cortés',
+      'Mendoza', 'Silva', 'Navarro', 'Ríos', 'Luna', 'Campos', 'Hernández', 'Martínez', 'Sánchez', 'Ramírez', 'Cruz', 'Morales', 'Jiménez', 'Ortiz', 'Gutiérrez', 'Chávez', 'Ramos',
+      'Ruiz', 'Álvarez', 'Contreras', 'Landa', 'Murrieta', 'Bárcenas', 'Utrera'];
+    const usedPhones = new Set(P.map(x => x[3]));
+    const newPhone = () => { let ph; do ph = '228' + String(1000000 + Math.floor(rnd() * 8999999)); while (usedPhones.has(ph)); usedPhones.add(ph); return ph; };
+    const newAge = () => { const r = rnd(); return r < 0.1 ? 1 + Math.floor(rnd() * 12) : r < 0.25 ? 13 + Math.floor(rnd() * 12) : r < 0.75 ? 25 + Math.floor(rnd() * 35) : 60 + Math.floor(rnd() * 30); };
+    const pool = [];
+    for (let m = 11; m >= 0; m--) {
+      const count = Math.round(25 + (11 - m) * 1.8 + rnd() * 5);
+      for (let k = 0; k < count; k++) {
+        const days = Math.min(364, Math.floor(m * 30.4 + rnd() * 30.4)) + 1;
+        const back = pool.filter(x => x.firstDays > days + 20);
+        let who;
+        if (back.length && rnd() < 0.3) who = pick(back);
+        else {
+          const [f, sx] = pick(FIRST), age = newAge();
+          who = { row: [`${f} ${pick(LAST)} ${pick(LAST)}`, sx === 'F' ? 'Femenino' : 'Masculino', age, newPhone(), [], rnd() < 0.4 ? { weight: age < 13 ? 12 + age * 3 : 52 + Math.floor(rnd() * 40), height: age < 13 ? 80 + age * 6 : 150 + Math.floor(rnd() * 30) } : {}], firstDays: days };
+          pool.push(who); P.push(who.row);
+        }
+        let tests = pick(SINGLE);
+        if (who.row[1] === 'Masculino') tests = tests.filter(t => !['pap', 'embarazo_orina', 'hcg'].includes(t));
+        else tests = tests.filter(t => t !== 'psa');
+        if (!tests.length) tests = ['bh'];
+        who.row[4].push([days, tests, {}]);
+      }
+    }
+    // ---- Messy cases a real lab sees. They test that the app keeps different people apart and survives missing data.
+    // [name, sex, age, phone, visits, clinical, extra{colonia, cp}]  visit opts: {cancel, unpaid, pending}
+    P.push(
+      ['María García López', 'Femenino', 34, '2281110001', [[200, ['bh'], {}], [40, ['glucosa'], {}]], {}, { colonia: 'El Castillo', cp: '91196' }],
+      ['María García López', 'Femenino', 67, '2281110002', [[150, ['qs6'], {}], [10, ['lipidos'], {}]], {}, { colonia: 'Coatepec Centro', cp: '91500' }],
+      ['Juan Pérez Hernández', 'Masculino', 41, '', [[300, ['glucosa'], {}]], {}, { colonia: 'Briones', cp: '91197' }],
+      ['Juan Pérez Hernández', 'Masculino', 8, '', [[90, ['bh'], {}]], {}, { colonia: 'Las Trancas', cp: '91194' }],
+      ['Lucía Romero Díaz', 'Femenino', 36, '2281110005', [[120, ['pkg_prenatal'], {}], [20, ['bh'], {}]], {}, { colonia: 'El Castillo', cp: '91196' }],
+      ['Mateo Romero Díaz', 'Masculino', 6, '2281110005', [[20, ['copro'], {}]], {}, { colonia: 'El Castillo', cp: '91196' }],
+      ['Sofía Romero Díaz', 'Femenino', 3, '2281110005', [[20, ['ego'], {}]], {}, { colonia: 'El Castillo', cp: '91196' }],
+      ['JOSE LUIS PEREZ', 'Masculino', 50, '2281110006', [[250, ['glucosa'], {}]], {}, {}],
+      ['José Luis Pérez', 'Masculino', 50, '228 111 0006', [[60, ['glucosa', 'hba1c'], {}]], {}, {}],
+      ['Carmen', '', '', '', [[45, ['bh'], {}]], {}, { colonia: '', cp: '' }],
+      ['Bebé de Ana Torres', 'Femenino', 0, '2281110010', [[15, ['bh'], {}]], {}, {}],
+      ['Refugio Campos Utrera', 'Femenino', 98, '2281110011', [[100, ['qs6'], {}], [8, ['qs6', 'ego'], {}, { pending: true }]], { homeDraw: true }, {}],
+      ['María de los Ángeles Guadalupe del Carmen Fernández de la Garza Villaseñor', 'Femenino', 45, '+52 228 111 0012', [[70, ['pkg_adulto'], {}]], {}, {}],
+      ["Rodolfo O'Farrill Ruiz", 'Masculino', 52, '2281110013', [[130, ['lipidos'], {}], [30, ['lipidos'], {}, { unpaid: true }]], {}, {}],
+      ['Ernesto Peña Muñoz', 'Masculino', 29, '2281110', [[55, ['vdrl', 'vih'], {}, { cancel: true }], [50, ['vdrl', 'vih'], {}]], {}, {}],
+      ['Gloria Bárcenas Landa', 'Femenino', 71, '2281110015', [[65, ['glucosa'], {}, { unpaid: true }], [26, ['bh'], {}, { pending: true }]], {}, {}]
+    );
     const visits = [];
     // Colonias near the lab, weighted: most patients from the lab's own colonia (for the "¿De dónde vienen?" report).
     const COL = [['El Castillo', '91196'], ['El Castillo', '91196'], ['El Castillo', '91196'], ['Pacho Viejo', '91637'], ['Pacho Viejo', '91637'], ['Coatepec Centro', '91500'], ['Las Trancas', '91194'], ['Briones', '91197'], ['', '']];
-    P.forEach(([name, sex, age, phone, vs, clin]) => { const [colonia, cp] = pick(COL); vs.forEach(([days, tests, over]) => visits.push({ name, sex, age, phone, days, tests, over, clin, ref: pick(REF), colonia, cp })); });
+    P.forEach(([name, sex, age, phone, vs, clin, extra]) => { const [colonia, cp] = extra && extra.colonia != null ? [extra.colonia, extra.cp] : pick(COL); vs.forEach(([days, tests, over, opts]) => visits.push({ name, sex, age, phone, days, tests, over, clin, opts: opts || {}, ref: pick(REF), colonia, cp })); });
     visits.sort((a, b) => b.days - a.days);
     const orders = [], payments = [], movements = [];
     const counters = {};
@@ -1054,7 +1149,7 @@
       const tests = v.tests.filter(byId);
       const home = !!v.clin.homeDraw || rnd() < 0.15;
       const total = tests.reduce((s, t) => s + Number(byId(t).price || 0), 0) + (home ? Number(state.settings.homeDrawFee || 0) : 0);
-      const pending = v.days <= 2;
+      const pending = v.days <= 2 || !!v.opts.pending;
       const results = {};
       if (!pending) tests.forEach(t => (byId(t).params || []).forEach(p => { const val = v.over[p.key] != null ? v.over[p.key] : normalValue(p, v.sex); if (val !== '') results[p.key] = val; }));
       const clin = Object.assign({}, v.clin); delete clin.homeDraw;
@@ -1063,10 +1158,11 @@
         address: home ? 'Col. El Castillo, Xalapa' : '', fastingNote: home ? 'Ayuno 8 hrs' : '', tests, total, status: pending ? 'Pendiente' : 'Completado',
         results, payTracked: true, fastingHours: 8 + Math.floor(rnd() * 4),
         createdAt: `${date}T${String(8 + Math.floor(rnd() * 4)).padStart(2, '0')}:15:00`,
+        ...(v.opts.cancel ? { status: 'Cancelada', cancel: { reason: 'Se capturó dos veces', at: `${date}T12:00:00`, by: 'DEMO', prevStatus: 'Completado' } } : {}),
         ...(pending ? {} : { completedAt: `${date}T${String(13 + Math.floor(rnd() * 6)).padStart(2, '0')}:40:00`, validatedBy: state.settings.qcName }) }, clin));
       const partial = v.days < 25 && rnd() < 0.35;
-      const paid = partial ? Math.round(total * 0.5 / 10) * 10 : total;
-      payments.push({ id: 'pay_demo_' + idx, orderId: id, date, time: date + 'T10:30:00', amount: paid, method: pick(['Efectivo', 'Efectivo', 'Transferencia', 'Tarjeta']), device: 'DEMO' });
+      const paid = v.opts.unpaid ? 0 : partial ? Math.round(total * 0.5 / 10) * 10 : total;
+      if (paid > 0) payments.push({ id: 'pay_demo_' + idx, orderId: id, date, time: date + 'T10:30:00', amount: paid, method: pick(['Efectivo', 'Efectivo', 'Transferencia', 'Tarjeta']), device: 'DEMO' });
       tests.forEach((t, k) => { const c = byId(t).consumable; const it = state.inventory.find(i => i.id === c);
         if (it) movements.push({ id: `mov_demo_${idx}_${k}`, date: date + 'T10:00:00.000Z', itemId: it.id, itemName: it.name, qty: 1, type: 'salida', device: 'Demostración', reason: `Orden ${id} (demostración)` }); });
     });
@@ -2160,6 +2256,7 @@
     const v = p.visits.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
     const yrs = Math.floor((Date.parse(today()) - Date.parse(v.date || today())) / (365.25 * 86400000));
     const set = (id, val) => { if ($(id) && val != null && val !== '') $(id).value = val; };
+    F.resetPerson(); if ($('pos-pid')) { $('pos-pid').value = p.pid || ''; $('pos-pid').dataset.decided = '1'; }
     set('pos-name', v.patientName); set('pos-age', v.age ? Number(v.age) + Math.max(0, yrs) : ''); set('pos-sex', v.sex);
     set('pos-colonia', v.colonia); set('pos-cp', v.cp); set('pos-referral', v.referral); set('pos-blood', v.bloodType);
     $('pos-returning').innerHTML = `<p class="text-xs text-teal-800"><i class="fa-solid fa-circle-check"></i> Datos de la última visita (${esc(v.date || '')}). Revise la edad.</p>`;
@@ -2278,7 +2375,7 @@
   F.updateConsentBox = function () {
     const box = $('pos-consent'), note = $('pos-consent-note'); if (!box || !note) return;
     const name = ($('pos-name')?.value || '').trim();
-    const prior = name ? C.consentFor(state.orders, C.patientKey({ patientName: name, phone: $('pos-phone')?.value || '' })) : null;
+    const prior = name ? C.consentFor(state.orders, C.patientKey({ patientName: name, phone: $('pos-phone')?.value || '', pid: $('pos-pid')?.value || '' })) : null;
     if (prior) {
       box.checked = true; box.dataset.prior = '1';
       note.innerHTML = `<span class="text-emerald-700 font-semibold">Ya firmó el ${esc(String(prior.at).slice(0, 10).split('-').reverse().join('/'))}.</span> No hace falta otra firma.`;
@@ -2384,7 +2481,7 @@
   F.init = function () {
     F.updateBMI();
     F.checkClock();
-    ['pos-phone', 'pos-name'].forEach(id => $(id)?.addEventListener('input', F.updateConsentBox)); F.updateConsentBox();
+    ['pos-phone', 'pos-name'].forEach(id => $(id)?.addEventListener('input', () => { F.resetPerson(); F.updateConsentBox(); })); F.updateConsentBox();
     F.checkUpdate(false);
     if (pinOn()) lock(); else armIdle();
     renderSettingsExtras();

@@ -446,7 +446,7 @@
     return Array.from(map.values()).map(p => {
       p.visits.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || '').localeCompare(a.id || ''));
       const last = p.visits[0];
-      return Object.assign(p, { name: last.patientName, sex: last.sex, age: last.age, lastDate: last.date,
+      return Object.assign(p, { name: last.patientName, sex: last.sex, age: last.age, lastDate: last.date, pid: (p.visits.find(o => o.pid) || {}).pid || '',
         familyId: (p.visits.find(o => o.familyId) || {}).familyId || '',
         colonia: (p.visits.find(o => o.colonia) || {}).colonia || '',
         spent: p.visits.filter(o => !isCancelled(o)).reduce((s, o) => s + (Number(o.total) || 0), 0) });
@@ -523,7 +523,39 @@
   function round2(n) { return Math.round(n * 100) / 100; }
   // Name part keeps only letters, digits and spaces: the key goes inside onclick attributes.
   const nameKey = n => normName(n).replace(/[^a-z0-9ñ ]/g, '').replace(/\s+/g, ' ').trim();
-  const patientKey = o => { const ph = String(o.phone || '').replace(/\D/g, '').slice(-10); return (ph.length === 10 ? 'tel:' + ph + ':' : 'nom:') + nameKey(o.patientName); };
+  const baseKey = o => { const ph = String(o.phone || '').replace(/\D/g, '').slice(-10); return (ph.length === 10 ? 'tel:' + ph + ':' : 'nom:') + nameKey(o.patientName); };
+  /** Same name and phone can still be two people (no phone, or father and son sharing one): o.pid tells them apart. */
+  const patientKey = o => baseKey(o) + (o.pid ? '#' + String(o.pid).replace(/[^\w-]/g, '') : '');
+  /** 10-digit Mexican number from whatever was typed (+52, spaces, dashes), or '' if it is not one. */
+  function phoneDigits(v) {
+    let d = String(v == null ? '' : v).replace(/\D/g, '');
+    if (d.length === 13 && d.startsWith('521')) d = d.slice(3); else if (d.length === 12 && d.startsWith('52')) d = d.slice(2);
+    return d.length === 10 ? d : '';
+  }
+  /** '' = fine; 'vacio' | 'corto' (not 10 digits) | 'falso' (0000000000, 1234567890…). */
+  function phoneProblem(v) {
+    if (!String(v == null ? '' : v).replace(/\D/g, '')) return 'vacio';
+    const d = phoneDigits(v); if (!d) return 'corto';
+    return /^(\d)\1{9}$/.test(d) || d === '1234567890' || d === '0123456789' ? 'falso' : '';
+  }
+  const ageNum = a => { const n = typeof a === 'number' ? a : /^\s*\d{1,3}\s*$/.test(String(a == null ? '' : a)) ? Number(a) : NaN; return isFinite(n) && n >= 0 && n <= 130 ? n : null; };
+  function ageText(a) { const n = ageNum(a); return n === null ? 'Edad sin registrar' : n === 0 ? 'Menos de 1 año' : n === 1 ? '1 año' : `${n} años`; }
+  /** Visits grouped by estimated birth year. More than one group = probably two people in one history. */
+  function ageClusters(visits) {
+    const yr = d => { const t = Date.parse(String(d || '') + 'T12:00:00Z'); return isFinite(t) ? 1970 + t / 31557600000 : null; };
+    const pts = (visits || []).map(v => ({ v, b: ageNum(v.age) === null || yr(v.date) === null ? null : yr(v.date) - ageNum(v.age) })).filter(x => x.b !== null).sort((a, b) => a.b - b.b);
+    const out = [];
+    pts.forEach(x => { const last = out[out.length - 1]; if (last && x.b - last.start <= 2) last.visits.push(x.v); else out.push({ start: x.b, visits: [x.v] }); });
+    return out.map(c => c.visits);
+  }
+  /** Before saving an order: the existing patients it might belong to, when that is not obvious. [] = no question needed. */
+  function samePersonChoices(orders, cand) {
+    const bk = baseKey(cand);
+    const pts = groupPatients((orders || []).filter(o => !isCancelled(o) && baseKey(o) === bk));
+    if (pts.length > 1) return pts;
+    if (pts.length === 1 && ageClusters(pts[0].visits.concat([Object.assign({ date: cand.date }, cand)])).length > 1) return pts;
+    return [];
+  }
   const isCancelled = o => !!o && o.status === 'Cancelada';
   const weekday = d => new Date(d + 'T12:00:00Z').getUTCDay();
   function prevMonth(m) { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`; }
@@ -952,7 +984,7 @@
   const api = {
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
-    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, searchMatch, consentFor, cashClose, groupPatients,
+    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, searchMatch, consentFor, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
     studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
     findDuplicateOrders, forecastItem, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,
