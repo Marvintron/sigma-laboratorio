@@ -16,7 +16,7 @@
   // NOM / report settings added in v3.9. Read through these defaults instead of writing them into state:
   // writing them on load would re-stamp settings on every device and could overwrite a newer edit when syncing.
   F.NOM_DEFAULTS = { logo: 'original', promos: [], mapCity: 'Xalapa, Veracruz', avisoFuncionamiento: '', methodNote: 'según los métodos de este laboratorio',
-    legalFooter: 'Los resultados deben ser interpretados por su médico tratante.', printNomNotes: true, pediatricWarning: true, deltaPct: 30, signature: '' };
+    legalFooter: 'Los resultados deben ser interpretados por su médico tratante.', printNomNotes: true, printFlags: false, pediatricWarning: true, deltaPct: 30, signature: '' };
   F.S = () => Object.assign({}, F.NOM_DEFAULTS, state.settings);
   const fmtDT = F.fmtDT = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${localDateStr(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const today = () => localDateStr();
@@ -473,7 +473,8 @@
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(0); doc.text(pdfText(t.name).slice(0, 95), 16, y); y += 6;
       (t.params || []).forEach(p => {
         const val = (o.results || {})[p.key] || '';
-        const ev = C.evaluateResult(p, val, o.sex);
+        const ev0 = C.evaluateResult(p, val, o.sex);
+        const ev = S.printFlags ? ev0 : Object.assign({}, ev0, { flag: '' }); // flags are interpretation: only if she turns them on
         doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(30);
         // Long written results (e.g. Papanicolaou) wrap inside their column instead of running over the next one.
         if (ev.flag) doc.setFont('helvetica', 'bold');
@@ -937,12 +938,13 @@
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(30);
         doc.text(pdfText(r.label + (r.unit ? ` (${r.unit})` : '')).slice(0, 38), 15, y);
         cols.forEach((d, i) => { const pt = r.pts.filter(x => x.date === d).pop(); if (!pt) return;
-          if (pt.flag) { doc.setFont('helvetica', 'bold'); doc.setTextColor(190, 18, 60); } else { doc.setFont('helvetica', 'normal'); doc.setTextColor(30); }
-          doc.text(pdfText(pt.v + (pt.flag === 'high' ? ' A' : pt.flag === 'low' ? ' B' : pt.flag ? ' *' : '')).slice(0, 12), 75 + i * cw, y); });
+          const fl = F.S().printFlags ? pt.flag : '';
+          if (fl) { doc.setFont('helvetica', 'bold'); doc.setTextColor(190, 18, 60); } else { doc.setFont('helvetica', 'normal'); doc.setTextColor(30); }
+          doc.text(pdfText(pt.v + (fl === 'high' ? ' A' : fl === 'low' ? ' B' : fl ? ' *' : '')).slice(0, 12), 75 + i * cw, y); });
         doc.setFont('helvetica', 'normal'); doc.setTextColor(90); doc.text(pdfText(C.rangeFor(r.prm, p.sex).ref || '').slice(0, 18), 200, y, { align: 'right' });
         y += 5;
       });
-      doc.setFontSize(7.5); doc.setTextColor(120); doc.text('A = alto, B = bajo, * = fuera de referencia. Se muestran las últimas 6 visitas.', 15, y += 2);
+      doc.setFontSize(7.5); doc.setTextColor(120); doc.text(F.S().printFlags ? 'A = alto, B = bajo, * = fuera de referencia. Se muestran las últimas 6 visitas.' : 'Se muestran las últimas 6 visitas.', 15, y += 2);
       // ---- charts: numeric parameters with 2+ values
       const charts = [...rows.values()].filter(r => r.pts.filter(x => !isNaN(x.n)).length >= 2);
       if (charts.length) { y += 8; if (page(20)) {} doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(0); doc.text('Evolución', 15, y); y += 4; }
@@ -1079,7 +1081,7 @@
     const S = F.S(); if (!$('nom-aviso')) return;
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#nom-card')) return; // don't overwrite while typing
     $('nom-aviso').value = S.avisoFuncionamiento; $('nom-method').value = S.methodNote; $('nom-footer').value = S.legalFooter;
-    $('nom-delta').value = S.deltaPct; $('nom-notes').checked = !!S.printNomNotes; $('nom-pedi').checked = !!S.pediatricWarning;
+    $('nom-delta').value = S.deltaPct; $('nom-notes').checked = !!S.printNomNotes; $('nom-flags').checked = !!S.printFlags; $('nom-pedi').checked = !!S.pediatricWarning;
     showSig(sigPending !== null ? sigPending : S.signature);
   };
   function showSig(url) { const img = $('nom-sig-prev'); if (!img) return; img.src = url || ''; img.classList.toggle('hidden', !url); $('nom-sig-clear').classList.toggle('hidden', !url); }
@@ -1103,7 +1105,7 @@
     st.methodNote = $('nom-method').value.trim();
     st.legalFooter = $('nom-footer').value.trim();
     st.deltaPct = Math.max(1, Number($('nom-delta').value) || F.NOM_DEFAULTS.deltaPct);
-    st.printNomNotes = $('nom-notes').checked; st.pediatricWarning = $('nom-pedi').checked;
+    st.printNomNotes = $('nom-notes').checked; st.printFlags = $('nom-flags').checked; st.pediatricWarning = $('nom-pedi').checked;
     if (sigPending !== null) { st.signature = sigPending; sigPending = null; }
     saveState(); renderAll(); showToast('Datos sanitarios guardados. Salen en los próximos reportes.');
   };

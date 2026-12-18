@@ -909,6 +909,7 @@
               <div><label class="block text-xs font-semibold text-slate-700 mb-1">Avisar si un resultado cambia más de este % contra la visita anterior</label>
                 <input id="nom-delta" type="number" min="1" step="1" class="w-28 px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></div>
               <label class="flex items-center gap-2 text-xs text-slate-700"><input id="nom-notes" type="checkbox" class="rounded"> Imprimir notas de interpretación (NOM-015, NOM-037) bajo cada resultado</label>
+              <label class="flex items-start gap-2 text-xs text-slate-700"><input id="nom-flags" type="checkbox" class="rounded mt-0.5"> <span>Marcar en el reporte los resultados fuera de referencia (ALTO, BAJO, FUERA DE REF.) en el PDF, la impresión y el WhatsApp. <span class="text-slate-500">Apagado: el reporte da solo resultado e intervalo de referencia, y la interpretación queda al médico. En la pantalla de captura las marcas siempre se ven.</span></span></label>
               <label class="flex items-center gap-2 text-xs text-slate-700"><input id="nom-pedi" type="checkbox" class="rounded"> En menores de 18 años, avisar que los intervalos son de adulto</label>
               <div><label class="block text-xs font-semibold text-slate-700 mb-1">Firma digitalizada del Responsable Sanitario (NOM-007, 5.1.8)</label>
                 <div class="flex flex-wrap items-center gap-3"><input id="nom-sig-file" type="file" accept="image/*" onchange="Features.loadSignature(this)" class="text-xs">
@@ -1091,8 +1092,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.17.0"></script>
-  <script src="cloud.js?v=3.17.0"></script>
+  <script src="core.js?v=3.17.1"></script>
+  <script src="cloud.js?v=3.17.1"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -2451,7 +2452,8 @@
           const val = o.results[p.key];
           if (!val) return;
           const ev = C.evaluateResult(p, val, o.sex);
-          lines.push(`• ${p.label}: ${val} ${p.unit || ''}${ev.flag ? ` (${C.FLAG_LABEL[ev.flag]})` : ''}`.trimEnd());
+          const fl = Features.S().printFlags && ev.flag;
+          lines.push(`• ${p.label}: ${val} ${p.unit || ''}${fl ? ` (${C.FLAG_LABEL[ev.flag]})` : ''}`.trimEnd());
         });
       });
       const msg = `Hola *${o.patientName}*, sus resultados de *${state.settings.labName}* ya están listos.\nFolio: *${o.id}* | Fecha: ${o.date}${lines.join('\n')}\n\nLos valores marcados están fuera del rango de referencia; coméntelos con su médico.\nQuedo a sus órdenes.\n*${state.settings.qcName}*`;
@@ -2471,7 +2473,7 @@
         (t.params || []).forEach(p => {
           const val = o.results[p.key] || 'Pendiente';
           const ev = C.evaluateResult(p, val === 'Pendiente' ? '' : val, o.sex);
-          const flag = ev.flag ? ' ' + C.FLAG_LABEL[ev.flag] : '';
+          const flag = ev.flag && Features.S().printFlags ? ' ' + C.FLAG_LABEL[ev.flag] : '';
           rows += `<tr class="border-b border-slate-200 text-sm"><td class="px-3 py-2">${esc(p.label)}</td><td class="px-3 py-2 font-bold ${flag ? 'text-rose-700' : ''}">${esc(val)}${flag}</td><td class="px-3 py-2">${esc(p.unit)}</td><td class="px-3 py-2 text-slate-600">${esc(ev.ref)}</td></tr>`;
         });
       });
@@ -2818,7 +2820,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.17.0"></script>
+  <script src="features.js?v=3.17.1"></script>
 </body>
 
 </html>
