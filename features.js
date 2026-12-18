@@ -346,9 +346,10 @@
   }
 
   // ==================== LOGOS ====================
-  // Four logos on a 135 grid. mark = only the symbol in teal, for the PDF watermark.
+  // Logos on a 135 grid. mark = only the symbol (no tile), for the PDF watermark.
   const SIG = (d, color, w) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const PETAL = 'M10 -50H-8L3 -38L-8 -26H10';
+  const G = m => (m ? '' : '<rect x="0.5" y="0.5" width="134" height="134" rx="30" fill="#ffffff" stroke="#bbf7d0"/>');
   F.LOGOS = {
     original: { name: 'Original', svg: m => (m ? '' : '<rect width="135" height="135" rx="30" fill="#0f766e"/>') + SIG('M96 33.75H41.7l31.1 33.75-31.1 33.75H96', m ? '#0f766e' : '#ffffff', 12.1) },
     colibri: { name: 'Colibrí', svg: m => { const W = m ? '#0f766e' : '#ffffff', W2 = m ? '#2a9d8f' : '#9fe0d5';
@@ -361,7 +362,23 @@
         `<path d="M117 66c0 0-7 9-7 14a7 7 0 0 0 14 0c0-5-7-14-7-14z" fill="#ef4444"/></g>`; } },
     flor: { name: 'Flor', svg: m => (m ? '' : '<rect x="0.5" y="0.5" width="134" height="134" rx="30" fill="#fdf6ec" stroke="#e7d7c1"/>') +
       `<g transform="translate(67.5,67.5)">${[0, 60, 120, 180, 240, 300].map((a, i) => `<g transform="rotate(${a})">${SIG(PETAL, i % 2 ? '#e76f51' : '#0f766e', 5)}</g>`).join('')}<circle r="9" fill="#dc2626"/></g>` },
-    pulso: { name: 'Pulso', svg: m => (m ? '' : '<rect width="135" height="135" rx="30" fill="#0b3b38"/>') + SIG('M96 28H40l28 40-28 40h56', m ? '#0f766e' : '#ffffff', 12) + SIG('M68 68H80L86 50L94 86L100 68H124', m ? '#e05252' : '#f87171', 5) }
+    pulso: { name: 'Pulso', svg: m => (m ? '' : '<rect width="135" height="135" rx="30" fill="#0b3b38"/>') + SIG('M96 28H40l28 40-28 40h56', m ? '#0f766e' : '#ffffff', 12) + SIG('M68 68H80L86 50L94 86L100 68H124', m ? '#e05252' : '#f87171', 5) },
+    // Green family (all ages): white tile, Xalapa greens, a coffee-amber accent.
+    gota: { name: 'Gota Σ', svg: m => G(m) + '<path d="M67.5 12C67.5 12 28 58 28 83a39.5 39.5 0 0 0 79 0C107 58 67.5 12 67.5 12Z" fill="#16a34a"/><circle cx="47" cy="74" r="6" fill="#bbf7d0"/>' + SIG('M55 66H83M55 66L71 84L55 102H83', '#ffffff', 9) },
+    matraz: { name: 'Matraz', svg: m => G(m) + '<path d="M44 86H91L100 101Q104 113 90 113H45Q31 113 35 101Z" fill="#4ade80"/>' + SIG('M55 20H80M61 21V53L36 101Q31 113 45 113H90Q104 113 99 101L74 53V21', '#14532d', 8) +
+      '<circle cx="60" cy="72" r="5" fill="#f59e0b"/><circle cx="73" cy="62" r="3.5" fill="#16a34a"/>' + SIG('M61 93H75M61 93L68 100L61 107H75', '#ffffff', 5) },
+    molecula: { name: 'Molécula', svg: m => G(m) + SIG('M38 32H97M38 32L70 67L38 103H97', '#14532d', 7) +
+      '<circle cx="38" cy="32" r="12" fill="#16a34a"/><circle cx="97" cy="32" r="10" fill="#4ade80"/><circle cx="70" cy="67" r="13" fill="#f59e0b"/><circle cx="38" cy="103" r="12" fill="#16a34a"/><circle cx="97" cy="103" r="10" fill="#4ade80"/>' },
+    colibri2: { name: 'Colibrí bolita', svg: m => G(m) + '<path d="M36 90C20 98 15 112 22 118C33 111 40 100 36 90Z" fill="#15803d"/><circle cx="64" cy="76" r="32" fill="#16a34a"/><ellipse cx="59" cy="90" rx="19" ry="12" fill="#bbf7d0"/><path d="M92 68L114 63L93 77Z" fill="#14532d"/>' +
+      '<path d="M52 70C30 42 50 22 74 28C74 52 66 66 52 70Z" fill="#4ade80"/>' + SIG('M53 68C60 54 66 42 72 31', '#15803d', 3) + '<circle cx="79" cy="66" r="7" fill="#fff"/><circle cx="81" cy="66" r="3.5" fill="#14532d"/><circle cx="76" cy="80" r="4.5" fill="#f59e0b"/>' },
+    hoja: { name: 'Hoja Σ', svg: m => G(m) + SIG('M34 101L18 117', '#14532d', 7) + '<path d="M32 103C28 52 58 24 110 24C112 78 84 108 32 103Z" fill="#16a34a"/><path d="M98 34C96 36 93 38 90 40" fill="none" stroke="#bbf7d0" stroke-width="4" stroke-linecap="round"/>' +
+      SIG('M58 50H88M58 50L74 67L58 84H88', '#ffffff', 8.5) + '<circle cx="100" cy="98" r="7" fill="#f59e0b"/>' },
+    tubos: { name: 'Tubos', svg: m => G(m) + [[28, 82, '#bbf7d0'], [57, 62, '#4ade80'], [86, 42, '#16a34a']].map(([x, lv, c]) =>
+      `<path d="M${x + 3} ${lv}H${x + 19}V99a8 8 0 0 1-16 0Z" fill="${c}"/>` + SIG(`M${x - 3} 28H${x + 25}M${x} 29V99a11 11 0 0 0 22 0V29`, '#14532d', 6)).join('') + '<circle cx="68" cy="50" r="4" fill="#f59e0b"/><circle cx="64" cy="40" r="2.5" fill="#4ade80"/>' },
+    lupa: { name: 'Lupa', svg: m => G(m) + SIG('M84 84L110 110', '#14532d', 14) + '<circle cx="58" cy="58" r="34" fill="#f0fdf4" stroke="#14532d" stroke-width="9"/>' +
+      '<path d="M40 56C40 42 52 36 62 38C76 40 80 52 76 64C72 76 58 80 48 74C42 70 40 64 40 56Z" fill="#4ade80"/><circle cx="60" cy="57" r="8" fill="#16a34a"/><circle cx="48" cy="66" r="3.5" fill="#f59e0b"/><circle cx="70" cy="46" r="2.5" fill="#15803d"/>' },
+    atomo: { name: 'Átomo Σ', svg: m => G(m) + '<ellipse cx="67.5" cy="67.5" rx="54" ry="20" transform="rotate(-30 67.5 67.5)" fill="none" stroke="#4ade80" stroke-width="5"/><circle cx="67.5" cy="67.5" r="31" fill="#16a34a"/>' +
+      SIG('M55 52H81M55 52L70 67.5L55 83H81', '#ffffff', 8.5) + '<circle cx="114" cy="40.5" r="8" fill="#f59e0b"/><circle cx="21" cy="94.5" r="5" fill="#15803d"/>' }
   };
   const logoId = () => (F.LOGOS[F.S().logo] ? F.S().logo : 'original');
   F.logoSVG = (id, mark) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 135 135" width="512" height="512">${(F.LOGOS[id] || F.LOGOS.original).svg(!!mark)}</svg>`;
