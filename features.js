@@ -344,10 +344,14 @@
   const PETAL = 'M10 -50H-8L3 -38L-8 -26H10';
   F.LOGOS = {
     original: { name: 'Original', svg: m => (m ? '' : '<rect width="135" height="135" rx="30" fill="#0f766e"/>') + SIG('M96 33.75H41.7l31.1 33.75-31.1 33.75H96', m ? '#0f766e' : '#ffffff', 12.1) },
-    colibri: { name: 'Colibrí', svg: m => (m ? '' : '<rect width="135" height="135" rx="30" fill="#0f766e"/>') +
-      `<path d="M54 60C42 66 33 82 26 104L41 94C53 88 63 76 65 63Z" fill="${m ? '#0f766e' : '#ffffff'}"/><path d="M57 62L86 24L72 66Z" fill="${m ? '#2a9d8f' : '#7fd1c4'}"/>` +
-      `<circle cx="64" cy="55" r="10" fill="${m ? '#0f766e' : '#ffffff'}"/>${m ? '' : '<circle cx="66" cy="53" r="2" fill="#0f766e"/>'}` +
-      `<line x1="73" y1="57" x2="104" y2="66" stroke="${m ? '#0f766e' : '#ffffff'}" stroke-width="3" stroke-linecap="round"/><path d="M112 72c0 0-8 10-8 15a8 8 0 0 0 16 0c0-5-8-15-8-15z" fill="#ef4444"/>` },
+    colibri: { name: 'Colibrí', svg: m => { const W = m ? '#0f766e' : '#ffffff', W2 = m ? '#2a9d8f' : '#9fe0d5';
+      return (m ? '' : '<rect width="135" height="135" rx="30" fill="#0f766e"/>') + `<g transform="translate(3,5)">` +
+        `<path d="M58 54C52 38 40 26 22 22C30 34 40 46 52 60Z" fill="${W2}"/><path d="M64 52C64 34 70 20 84 12C82 28 78 42 70 58Z" fill="${W2}"/>` +
+        `<path d="M76 42C62 44 50 56 44 74C41 84 44 89 50 85C62 77 74 64 84 52Z" fill="${W}"/>` +
+        `<path d="M44 76L26 102L43 93Z" fill="${W}"/><path d="M49 80L39 108L54 89Z" fill="${W}"/>` +
+        `<circle cx="82" cy="46" r="9.5" fill="${W}"/><path d="M90 44L118 58L89 50Z" fill="${W}"/>` +
+        (m ? '' : '<circle cx="84.5" cy="44" r="1.9" fill="#0f766e"/>') +
+        `<path d="M117 66c0 0-7 9-7 14a7 7 0 0 0 14 0c0-5-7-14-7-14z" fill="#ef4444"/></g>`; } },
     flor: { name: 'Flor', svg: m => (m ? '' : '<rect x="0.5" y="0.5" width="134" height="134" rx="30" fill="#fdf6ec" stroke="#e7d7c1"/>') +
       `<g transform="translate(67.5,67.5)">${[0, 60, 120, 180, 240, 300].map((a, i) => `<g transform="rotate(${a})">${SIG(PETAL, i % 2 ? '#e76f51' : '#0f766e', 5)}</g>`).join('')}<circle r="9" fill="#dc2626"/></g>` },
     pulso: { name: 'Pulso', svg: m => (m ? '' : '<rect width="135" height="135" rx="30" fill="#0b3b38"/>') + SIG('M96 28H40l28 40-28 40h56', m ? '#0f766e' : '#ffffff', 12) + SIG('M68 68H80L86 50L94 86L100 68H124', m ? '#e05252' : '#f87171', 5) }
