@@ -1,0 +1,2526 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Sigma Lab">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>Sigma Laboratorio | El Castillo, Xalapa</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; }
+    .tab-btn.active { background-color: #0f766e; color: #ffffff; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.25); }
+    .tab-btn.active i { color: #ffffff; }
+    .print-only { display: none; }
+    .barcode-font {
+      font-family: 'Courier New', monospace;
+      letter-spacing: 0.25em;
+      background: repeating-linear-gradient(90deg, #0f172a 0px, #0f172a 2px, transparent 2px, transparent 4px, #0f172a 4px, #0f172a 5px, transparent 5px, transparent 8px);
+      height: 36px;
+      width: 180px;
+    }
+    @media print {
+      body { background: #ffffff !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-teal-100 selection:text-teal-900">
+
+  <!-- Toast Container (Never use alert/confirm) -->
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
+
+  <!-- Confirmation Modal (Custom replacement for confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Confirmar acción</h3>
+      </div>
+      <p id="confirm-message" class="text-sm text-slate-600 mb-6"></p>
+      <div class="flex justify-end gap-2.5">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+        <button id="confirm-accept-btn" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add New Test Modal -->
+  <div id="new-test-modal" class="fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-flask-vial text-brand-700"></i> Agregar Nuevo Estudio o Paquete
+        </h3>
+        <button onclick="closeNewTestModal()" class="text-slate-400 hover:text-slate-700 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="addNewTest(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre del estudio o paquete *</label>
+          <input id="nt-name" type="text" required placeholder="Ej. Perfil Hepático Completo" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Precio (MXN) *</label>
+            <input id="nt-price" type="number" min="1" step="1" required placeholder="350" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Categoría *</label>
+            <select id="nt-category" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-600 outline-none">
+              <option value="Hematología">Hematología</option>
+              <option value="Química Clínica">Química Clínica</option>
+              <option value="Urianálisis">Urianálisis</option>
+              <option value="Endocrinología">Endocrinología</option>
+              <option value="Inmunología">Inmunología</option>
+              <option value="Coprología">Coprología</option>
+              <option value="Paquetes">Paquetes</option>
+              <option value="Especiales">Especiales / Maquila</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Indicación / Ayuno *</label>
+          <input id="nt-fasting" type="text" required value="Ayuno 8 a 12 hrs" placeholder="Ej. Sin ayuno / Primera orina" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tubo / Insumo principal a descontar</label>
+          <select id="nt-consumable" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-600 outline-none">
+            <option value="tube_yellow">Tubo Amarillo (SST - Suero)</option>
+            <option value="tube_purple">Tubo Lila (EDTA - Sangre total)</option>
+            <option value="tube_red">Tubo Rojo (Seco)</option>
+            <option value="tube_blue">Tubo Azul (Citrato)</option>
+            <option value="container_urine">Frasco Estéril Orina / Copro</option>
+            <option value="none">Ninguno / Maquila externa</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeNewTestModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold text-white bg-brand-700 hover:bg-brand-800 transition">Guardar Estudio</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Inventory Item Modal -->
+  <div id="inventory-modal" class="fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+        <h3 id="inv-modal-title" class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-vials text-brand-700"></i> Nuevo Insumo / Reactivo
+        </h3>
+        <button type="button" onclick="closeInventoryModal()" class="text-slate-400 hover:text-slate-700 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="saveInventoryItem(event)" class="space-y-4">
+        <input id="inv-edit-id" type="hidden" value="">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre del insumo o reactivo *</label>
+          <input id="inv-name" type="text" required placeholder="Ej. Tubo Vacutainer Tapa Lila (EDTA)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Categoría *</label>
+            <select id="inv-category" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-600 outline-none">
+              <option value="Tubo">Tubo</option>
+              <option value="Aguja">Aguja / Mariposa</option>
+              <option value="Contenedor">Contenedor</option>
+              <option value="Reactivo">Reactivo</option>
+              <option value="Material">Material de Curación</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Unidad *</label>
+            <input id="inv-unit" type="text" required value="pza" placeholder="pza, ml, caja, fco" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Stock Actual *</label>
+            <input id="inv-stock" type="number" min="0" step="1" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Alerta Mínimo *</label>
+            <input id="inv-min" type="number" min="0" step="1" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Costo Unit. (MXN) *</label>
+            <input id="inv-cost" type="number" min="0" step="0.01" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Caducidad (lote más próximo)</label>
+            <input id="inv-expiry" type="date" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeInventoryModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold text-white bg-brand-700 hover:bg-brand-800 transition">Guardar Insumo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div class="flex min-h-screen no-print">
+
+    <!-- Responsive Sidebar -->
+    <aside id="sidebar" class="w-64 bg-slate-900 text-slate-300 flex flex-col fixed inset-y-0 left-0 z-30 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out">
+      <div class="p-5 border-b border-slate-800 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center text-white font-extrabold text-lg shadow-lg">
+          Σ
+        </div>
+        <div class="leading-tight min-w-0">
+          <h1 id="sidebar-lab-name" class="text-white font-bold text-sm truncate">Sigma Laboratorio</h1>
+          <p class="text-[11px] text-teal-400 font-medium">El Castillo, Xalapa</p>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="tab-btn active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-chart-pie w-5 text-center text-slate-400"></i>
+          <span>Resumen (Dashboard)</span>
+        </button>
+        <button onclick="switchTab('orders')" data-tab="orders" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-cash-register w-5 text-center text-slate-400"></i>
+          <span>Nueva Orden (POS)</span>
+        </button>
+        <button onclick="switchTab('results')" data-tab="results" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-file-medical w-5 text-center text-slate-400"></i>
+          <span>Órdenes y Resultados</span>
+          <span id="badge-pending" class="ml-auto text-[11px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+        </button>
+        <button onclick="switchTab('patients')" data-tab="patients" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-users w-5 text-center text-slate-400"></i>
+          <span>Pacientes</span>
+        </button>
+        <button onclick="switchTab('cash')" data-tab="cash" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-money-bill-wave w-5 text-center text-slate-400"></i>
+          <span>Caja y Cobranza</span>
+        </button>
+        <button onclick="switchTab('catalog')" data-tab="catalog" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-tags w-5 text-center text-slate-400"></i>
+          <span>Catálogo y Precios</span>
+        </button>
+        <button onclick="switchTab('homedraws')" data-tab="homedraws" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-house-medical w-5 text-center text-slate-400"></i>
+          <span>Agenda a Domicilio</span>
+          <span id="badge-homedraws" class="ml-auto text-[11px] bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+        </button>
+        <button onclick="switchTab('reminders')" data-tab="reminders" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-brands fa-whatsapp w-5 text-center text-slate-400"></i>
+          <span>Recordatorios (3 Meses)</span>
+        </button>
+        <button onclick="switchTab('inventory')" data-tab="inventory" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-vials w-5 text-center text-slate-400"></i>
+          <span>Inventario e Insumos</span>
+          <span id="badge-lowstock" class="ml-auto hidden text-[11px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+        </button>
+        <button onclick="switchTab('settings')" data-tab="settings" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-gear w-5 text-center text-slate-400"></i>
+          <span>Configuración y Datos</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-slate-800 text-[11px] text-slate-400 space-y-1">
+        <button id="install-btn" type="button" onclick="installApp()" class="hidden w-full mb-2 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-download mr-1"></i> Instalar app en este equipo</button>
+        <p id="sidebar-qc-name" class="font-semibold text-slate-200 truncate">Q.C. Jaqueline Acevedo Herrera</p>
+        <p id="cloud-status-badge" class="flex items-center gap-1.5 text-amber-400"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> Cargando datos...</p>
+      </div>
+    </aside>
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-20 hidden lg:hidden"></div>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 lg:ml-64 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="bg-white border-b border-slate-200 sticky top-0 z-10 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg hover:bg-slate-100 text-slate-600">
+            <i class="fa-solid fa-bars text-lg"></i>
+          </button>
+          <div>
+            <h2 id="page-title" class="text-lg sm:text-xl font-bold text-slate-900">Resumen del Laboratorio</h2>
+            <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">El Castillo, Xalapa, Veracruz · Gestión Clínica y Entrega por WhatsApp</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="switchTab('catalog')" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl transition">
+            <i class="fa-solid fa-tags text-brand-700"></i> Editar Precios
+          </button>
+          <button onclick="switchTab('orders')" class="bg-brand-700 hover:bg-brand-800 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i><span>Nueva Orden</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="p-4 sm:p-6 space-y-6 flex-1 max-w-7xl w-full mx-auto">
+
+        <!-- ==================== TAB 1: DASHBOARD ==================== -->
+        <section id="tab-dashboard" class="tab-panel space-y-6">
+          <!-- Period Filter Bar -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm">Periodo de Análisis</h3>
+              <p class="text-[11px] text-slate-500">Filtra tus ingresos, estudios y referencias por mes, año o todo el historial.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="bg-slate-100 p-1 rounded-xl flex items-center text-xs font-semibold">
+                <button id="dash-period-month" onclick="setDashPeriod('month')" class="px-3 py-1.5 rounded-lg transition text-slate-600">Mensual</button>
+                <button id="dash-period-year" onclick="setDashPeriod('year')" class="px-3 py-1.5 rounded-lg transition text-slate-600">Anual</button>
+                <button id="dash-period-all" onclick="setDashPeriod('all')" class="px-3 py-1.5 rounded-lg transition bg-brand-700 text-white shadow-sm">Todo</button>
+              </div>
+              <select id="dash-year-select" onchange="renderDashboard()" class="hidden px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white outline-none focus:ring-2 focus:ring-brand-600"></select>
+              <select id="dash-month-select" onchange="renderDashboard()" class="hidden px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white outline-none focus:ring-2 focus:ring-brand-600">
+                <option value="01">Enero</option>
+                <option value="02">Febrero</option>
+                <option value="03">Marzo</option>
+                <option value="04">Abril</option>
+                <option value="05">Mayo</option>
+                <option value="06">Junio</option>
+                <option value="07">Julio</option>
+                <option value="08">Agosto</option>
+                <option value="09">Septiembre</option>
+                <option value="10">Octubre</option>
+                <option value="11">Noviembre</option>
+                <option value="12">Diciembre</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex justify-between items-start">
+              <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Órdenes Registradas</p>
+                <p id="kpi-total-orders" class="text-3xl font-extrabold text-slate-900 mt-1">0</p>
+                <p id="kpi-pending-orders" class="text-xs text-amber-600 font-medium mt-1">0 pendientes de resultado</p>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-teal-50 text-brand-700 flex items-center justify-center text-lg"><i class="fa-solid fa-clipboard-list"></i></div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex justify-between items-start">
+              <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Ingresos Totales (MXN)</p>
+                <p id="kpi-revenue" class="text-3xl font-extrabold text-emerald-700 mt-1">$0</p>
+                <p id="kpi-avg-ticket" class="text-xs text-slate-500 mt-1">Ticket promedio: $0</p>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg"><i class="fa-solid fa-peso-sign"></i></div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex justify-between items-start">
+              <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Tomas a Domicilio</p>
+                <p id="kpi-home-count" class="text-3xl font-extrabold text-brand-700 mt-1">0</p>
+                <p id="kpi-home-fee-label" class="text-xs text-slate-500 mt-1">Cargo actual: $150 MXN</p>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg"><i class="fa-solid fa-house-medical"></i></div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex justify-between items-start">
+              <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Alertas de Stock Bajo</p>
+                <p id="kpi-lowstock" class="text-3xl font-extrabold text-rose-600 mt-1">0</p>
+                <p class="text-xs text-slate-500 mt-1">Insumos / tubos</p>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-900 mb-1">Médicos Referentes y Canales (Top)</h3>
+              <p class="text-xs text-slate-500 mb-4">Origen de los pacientes e ingresos generados</p>
+              <div id="dash-referrals" class="space-y-3"></div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-slate-900">Stock Bajo</h3>
+                <button onclick="switchTab('inventory')" class="text-xs font-semibold text-brand-700 hover:underline">Ver todo →</button>
+              </div>
+              <div id="dash-lowstock" class="space-y-2.5"></div>
+            </div>
+          </div>
+
+          <!-- New Visual Insights Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-900 mb-1">Ingresos por Mes (MXN)</h3>
+              <p class="text-xs text-slate-500 mb-4">Comparativa visual de ventas según el periodo seleccionado</p>
+              <div id="dash-monthly-chart" class="h-44 flex items-end gap-1.5 sm:gap-2 pt-4 px-1"></div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-5">
+              <div>
+                <h3 class="font-bold text-slate-900 mb-1">Domicilio vs. Laboratorio</h3>
+                <p class="text-xs text-slate-500 mb-3">Distribución del servicio</p>
+                <div id="dash-service-split" class="space-y-2"></div>
+              </div>
+              <div class="pt-3 border-t border-slate-100">
+              <h3 class="font-bold text-slate-900 text-sm mb-2">Estudios Más Solicitados</h3>
+              <div id="dash-top-tests" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                <h3 class="font-bold text-slate-900">Reporte por médico referente</h3>
+                <div class="flex gap-2"><input id="doctor-month" type="month" onchange="Features.renderDoctorReport()" class="px-2 py-1 rounded-lg border border-slate-300 text-xs">
+                <button onclick="Features.doctorCSV()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white"><i class="fa-solid fa-file-excel"></i> CSV</button></div>
+              </div>
+              <div id="doctor-report"></div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-900 mb-3">Caducidad de insumos (30 días)</h3>
+              <div id="dash-expiry" class="space-y-2"></div>
+            </div>
+          </div>
+        </section>
+
+      <!-- ==================== TAB 2: NUEVA ORDEN (POS) ==================== -->
+      <section id="tab-orders" class="tab-panel hidden space-y-6">
+        <form onsubmit="createOrder(event)" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Patient Info -->
+          <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
+            <div>
+              <h3 class="font-bold text-slate-900 text-lg">Datos del Paciente</h3>
+              <p class="text-xs text-slate-500">Registra la información básica para el folio y la entrega por WhatsApp.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo del paciente *</label>
+                <input id="pos-name" type="text" required placeholder="Ej. María Guadalupe López" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Edad (años) *</label>
+                <input id="pos-age" type="number" min="0" max="120" required placeholder="65" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Sexo *</label>
+                <select id="pos-sex" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600">
+                  <option value="Femenino">Femenino</option>
+                  <option value="Masculino">Masculino</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono / WhatsApp (10 dígitos) *</label>
+                <input id="pos-phone" type="tel" required placeholder="2281234567" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Médico Referente / Origen</label>
+                <input id="pos-referral" type="text" list="referral-suggestions" placeholder="Ej. Facebook El Castillo" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                <datalist id="referral-suggestions">
+                  <option value="Recomendación Familiar"></option>
+                  <option value="Facebook El Castillo"></option>
+                  <option value="Google Maps / WhatsApp Directo"></option>
+                  <option value="Dr. Roberto Méndez (General)"></option>
+                  <option value="Farmacia El Castillo"></option>
+                </datalist>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-teal-50/70 border border-teal-200 space-y-3">
+              <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                <input id="pos-homedraw" type="checkbox" onchange="toggleHomeDrawFields()" class="w-4 h-4 accent-teal-700 rounded">
+                <span class="text-sm font-bold text-teal-950">¿Requiere Toma a Domicilio? (<span id="pos-homedraw-fee-badge">+$150 MXN</span>)</span>
+              </label>
+              <div id="pos-homedraw-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <input id="pos-address" type="text" placeholder="Calle, número y referencia en El Castillo" class="w-full px-3 py-2 rounded-xl border border-teal-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600">
+                <input id="pos-fasting" type="text" placeholder="Nota de ayuno (Ej. Ayuno 10 hrs)" class="w-full px-3 py-2 rounded-xl border border-teal-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600">
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h4 class="font-bold text-slate-900 text-sm">Selecciona los Estudios y Paquetes</h4>
+                <input id="pos-catalog-search" type="text" oninput="renderPOSCatalog()" placeholder="Buscar estudio..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600 w-44">
+              </div>
+              <div id="pos-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+
+          <!-- Order Summary -->
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm h-fit sticky top-20 space-y-4">
+            <h3 class="font-bold text-slate-900 text-lg">Resumen de la Orden</h3>
+            <div id="pos-selected-summary" class="space-y-2 text-sm text-slate-600 min-h-[80px]">
+              <p class="text-xs text-slate-400">Aún no has seleccionado estudios.</p>
+            </div>
+            <div class="border-t border-slate-200 pt-4 space-y-2">
+              <div class="flex justify-between text-xs text-slate-500">
+                <span>Subtotal estudios</span>
+                <span id="pos-subtotal">$0</span>
+              </div>
+              <div id="pos-homedraw-row" class="hidden flex justify-between text-xs text-teal-700 font-semibold">
+                <span>Cargo toma a domicilio</span>
+                <span id="pos-homedraw-cost">$150</span>
+              </div>
+              <div class="flex justify-between items-center pt-2 border-t border-slate-100">
+                <span class="font-bold text-slate-900">Total a cobrar (MXN)</span>
+                <span id="pos-total" class="text-2xl font-extrabold text-brand-700">$0</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Pagado ahora (MXN)</label>
+                <input id="pos-paid" type="number" min="0" step="1" placeholder="Todo" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Forma de pago</label>
+                <select id="pos-paymethod" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option></select>
+              </div>
+              <p class="col-span-2 text-[11px] text-slate-500">Vacío = pagó todo. Escribe 0 o un anticipo si paga después; queda en "Caja y Cobranza".</p>
+            </div>
+            <button type="submit" class="w-full bg-brand-700 hover:bg-brand-800 text-white font-bold py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-check-circle"></i> Registrar Orden y Descontar Stock
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ==================== TAB 3: ÓRDENES Y RESULTADOS ==================== -->
+      <section id="tab-results" class="tab-panel hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col max-h-[75vh]">
+            <div class="p-4 border-b border-slate-100 space-y-2">
+              <h3 class="font-bold text-slate-900 text-sm">Lista de Órdenes</h3>
+              <input id="orders-search" type="text" oninput="renderOrdersList()" placeholder="Buscar por paciente o folio..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600">
+            </div>
+            <div id="results-order-list" class="divide-y divide-slate-100 overflow-y-auto flex-1"></div>
+          </div>
+          <div id="results-workspace" class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm min-h-[300px]">
+            <div class="h-full flex flex-col items-center justify-center text-center text-slate-400 py-12">
+              <i class="fa-solid fa-file-medical text-4xl mb-3 text-slate-300"></i>
+              <p class="font-semibold text-sm text-slate-600">Selecciona una orden de la izquierda</p>
+              <p class="text-xs mt-1">Podrás capturar resultados, imprimir en PDF o enviar directo por WhatsApp.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+        <!-- ==================== TAB 4: CATÁLOGO DE ESTUDIOS Y PRECIOS ==================== -->
+        <section id="tab-catalog" class="tab-panel hidden space-y-5">
+          <!-- Home Draw Fee Quick Editor -->
+          <div class="bg-gradient-to-r from-teal-900 to-slate-900 text-white rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="font-bold text-base flex items-center gap-2"><i class="fa-solid fa-house-medical text-teal-400"></i> Cargo por Toma a Domicilio (El Castillo)</h3>
+              <p class="text-xs text-slate-300 mt-0.5">Este monto se suma automáticamente cuando marcas "Toma a Domicilio" en Nueva Orden.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-teal-300">$</span>
+              <input id="catalog-homedraw-fee" type="number" min="0" step="10" class="w-24 px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white font-bold text-sm text-center outline-none focus:bg-white/20">
+              <span class="text-xs text-slate-300">MXN</span>
+              <button onclick="saveHomeDrawFee()" class="bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs px-4 py-2 rounded-xl transition">Guardar</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-slate-900 text-lg">Catálogo de Estudios y Precios (Editable)</h3>
+                <p class="text-xs text-slate-500">Modifica cualquier precio, nombre o ayuno directamente y presiona <strong>Guardar</strong>. Los cambios se reflejan al instante en Nueva Orden.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="catalog-filter" type="text" oninput="renderCatalogTable()" placeholder="Filtrar estudio..." class="px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600 w-44">
+                <button onclick="openNewTestModal()" class="bg-brand-700 hover:bg-brand-800 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl transition whitespace-nowrap flex items-center gap-1.5">
+                  <i class="fa-solid fa-plus"></i> Agregar Nuevo Estudio
+                </button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Estudio / Paquete</th>
+                    <th class="px-4 py-3 font-semibold">Categoría</th>
+                    <th class="px-4 py-3 font-semibold">Ayuno / Nota</th>
+                    <th class="px-4 py-3 font-semibold w-32">Precio (MXN)</th>
+                    <th class="px-4 py-3 font-semibold text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="catalog-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 5: AGENDA A DOMICILIO ==================== -->
+        <section id="tab-homedraws" class="tab-panel hidden space-y-5">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-900 text-lg mb-1">Agenda de Tomas a Domicilio · El Castillo</h3>
+            <p class="text-xs text-slate-500 mb-5">Filtra pacientes que solicitaron toma en casa con confirmación directa por WhatsApp.</p>
+            <div id="homedraws-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 6: RECORDATORIOS (3 MESES) ==================== -->
+        <section id="tab-reminders" class="tab-panel hidden space-y-5">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-900 text-lg mb-1">Recordatorios de Seguimiento (Control 3 Meses)</h3>
+            <p class="text-xs text-slate-500 mb-5">Envía un mensaje amable de WhatsApp a pacientes crónicos o adultos mayores para su chequeo de rutina.</p>
+            <div id="reminders-list" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 7: INVENTARIO ==================== -->
+        <section id="tab-inventory" class="tab-panel hidden space-y-6">
+          <!-- Header & Primary Actions -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-slate-900 text-lg">Inventario de Reactivos e Insumos</h3>
+                <p class="text-xs text-slate-500">Edita cantidades, costos unitarios y registra entradas/salidas. Cada orden descuenta y registra el consumo automáticamente.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="openInventoryModal()" class="bg-brand-700 hover:bg-brand-800 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+                  <i class="fa-solid fa-plus"></i> Nuevo Insumo / Reactivo
+                </button>
+                <button onclick="resetInventoryDefaults()" class="text-xs text-slate-500 hover:text-brand-700 font-semibold px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 transition">
+                  <i class="fa-solid fa-rotate-left mr-1"></i> Restaurar demo
+                </button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Artículo</th>
+                    <th class="px-4 py-3 font-semibold">Categoría</th>
+                    <th class="px-4 py-3 font-semibold">Stock Actual</th>
+                    <th class="px-4 py-3 font-semibold">Mínimo</th>
+                    <th class="px-4 py-3 font-semibold">Costo Unit.</th>
+                    <th class="px-4 py-3 font-semibold">Estado</th>
+                    <th class="px-4 py-3 font-semibold text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="inventory-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Consumption Calculator & Forecast Panel -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 bg-gradient-to-r from-teal-900 to-slate-900 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <h3 class="font-bold text-base sm:text-lg flex items-center gap-2">
+                  <i class="fa-solid fa-calculator text-teal-400"></i> Calculadora de Consumo y Proyección
+                </h3>
+                <p class="text-xs text-slate-300 mt-0.5">Analiza cuánto has consumido y proyecta tu próxima compra con margen de seguridad.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <div class="bg-white/10 p-1 rounded-xl flex items-center">
+                  <button id="calc-btn-7" onclick="setForecastDays(7)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-white">Semanal (7 días)</button>
+                  <button id="calc-btn-30" onclick="setForecastDays(30)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-teal-500 text-slate-950">Mensual (30 días)</button>
+                </div>
+                <select id="calc-buffer" onchange="renderInventoryForecast()" class="bg-white/10 border border-white/20 text-white text-xs font-semibold px-3 py-2 rounded-xl outline-none">
+                  <option value="0" class="text-slate-900">Margen +0%</option>
+                  <option value="15" class="text-slate-900">Margen +15%</option>
+                  <option value="20" selected class="text-slate-900">Margen +20%</option>
+                  <option value="30" class="text-slate-900">Margen +30%</option>
+                </select>
+                <div class="bg-emerald-500/20 border border-emerald-400/30 px-4 py-1.5 rounded-xl text-right">
+                  <p class="text-[10px] text-emerald-200 uppercase font-semibold">Presupuesto Est. Compra</p>
+                  <p id="calc-total-budget" class="text-base font-extrabold text-emerald-300">$0 MXN</p>
+                </div>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Insumo / Reactivo</th>
+                    <th class="px-4 py-3 font-semibold text-center">Consumo Periodo</th>
+                    <th class="px-4 py-3 font-semibold text-center">Prom. Diario</th>
+                    <th class="px-4 py-3 font-semibold text-center">Stock Actual</th>
+                    <th class="px-4 py-3 font-semibold text-center">Proyección Próx. Periodo</th>
+                    <th class="px-4 py-3 font-semibold text-center">A Comprar Sugerido</th>
+                    <th class="px-4 py-3 font-semibold text-right">Costo Est. (MXN)</th>
+                  </tr>
+                </thead>
+                <tbody id="forecast-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Movement History Log -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">Historial de Movimientos (Entradas y Salidas)</h3>
+                <p class="text-xs text-slate-500">Registro automático por orden de laboratorio, reposiciones y uso manual/control de calidad.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="mov-search" type="text" oninput="renderMovementHistory()" placeholder="Buscar insumo o motivo..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600 w-44">
+                <select id="mov-type-filter" onchange="renderMovementHistory()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white outline-none">
+                  <option value="all">Todos</option>
+                  <option value="salida">Solo Salidas</option>
+                  <option value="entrada">Solo Entradas</option>
+                </select>
+                <button onclick="exportInventoryCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-file-excel"></i> Exportar CSV
+                </button>
+              </div>
+            </div>
+            <div class="overflow-x-auto max-h-96 overflow-y-auto">
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider sticky top-0">
+                  <tr>
+                    <th class="px-4 py-2.5 font-semibold">Fecha y Hora</th>
+                    <th class="px-4 py-2.5 font-semibold">Insumo / Reactivo</th>
+                    <th class="px-4 py-2.5 font-semibold">Tipo</th>
+                    <th class="px-4 py-2.5 font-semibold text-center">Cantidad</th>
+                    <th class="px-4 py-2.5 font-semibold">Dispositivo</th>
+                    <th class="px-4 py-2.5 font-semibold">Motivo / Referencia</th>
+                  </tr>
+                </thead>
+                <tbody id="movements-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 8: CONFIGURACIÓN Y DATOS ==================== -->
+        <section id="tab-settings" class="tab-panel hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Lab Settings -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-900 text-lg mb-4">Datos del Laboratorio (Para Reportes PDF)</h3>
+              <form onsubmit="saveLabSettings(event)" class="space-y-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre del Laboratorio</label>
+                  <input id="set-labname" type="text" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Responsable Sanitario</label>
+                  <input id="set-qcname" type="text" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Cédula Profesional</label>
+                    <input id="set-cedula" type="text" placeholder="Ej. 12345678" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">WhatsApp del Lab</label>
+                    <input id="set-phone" type="tel" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Dirección en El Castillo, Xalapa</label>
+                  <input id="set-address" type="text" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Cargo por Toma a Domicilio (MXN)</label>
+                  <input id="set-homedrawfee" type="number" min="0" step="10" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                </div>
+                <button type="submit" class="bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm px-5 py-2.5 rounded-xl transition">Guardar Configuración</button>
+              </form>
+            </div>
+
+            <!-- Backups & Exit Demo Mode -->
+            <div class="space-y-6">
+              <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                  <i class="fa-solid fa-mobile-screen-button text-brand-700"></i> Este equipo y sincronización
+                </h3>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-2">
+                  <p class="text-slate-600">Todo se guarda <strong>en este equipo</strong> al instante, aunque no haya internet (<span id="settings-storage-mode">IndexedDB</span>).</p>
+                  <div class="flex flex-wrap items-end gap-2">
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-700 mb-1">Código de este equipo (va en el folio)</label>
+                      <input id="set-devicecode" maxlength="6" class="w-28 px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-mono uppercase outline-none focus:ring-2 focus:ring-brand-600">
+                    </div>
+                    <button type="button" onclick="saveDeviceCode()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg">Guardar código</button>
+                  </div>
+                  <p class="text-[11px] text-slate-500">Próximo folio: <span id="settings-next-folio" class="font-mono font-semibold text-slate-800"></span>. Usa un código distinto en la PC y en el celular (ej. PC y CEL) para que nunca se repitan folios.</p>
+                </div>
+
+                <div class="border-t border-slate-100 pt-3 space-y-2">
+                  <p class="text-sm font-semibold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-cloud text-brand-700"></i> Nube (opcional, Firebase gratis)</p>
+                  <p id="sync-status-text" class="text-xs text-slate-600">Nube no configurada.</p>
+                  <p id="sync-pending" class="text-[11px] text-slate-500"></p>
+                  <details class="text-xs">
+                    <summary class="cursor-pointer font-semibold text-brand-700">1. Configuración del proyecto Firebase</summary>
+                    <p class="text-[11px] text-slate-500 my-1">Pega el objeto <code>firebaseConfig</code> de tu proyecto (Consola Firebase → Configuración del proyecto → Tus apps → Web). Ver <code>wiki/cloud-setup.md</code>.</p>
+                    <textarea id="cloud-config" rows="5" class="w-full font-mono text-[11px] px-2 py-1.5 rounded-lg border border-slate-300" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+                    <button type="button" onclick="IkalCloud.saveConfig()" class="mt-1 bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Guardar configuración</button>
+                  </details>
+                  <div id="cloud-auth" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input id="cloud-email" type="email" autocomplete="username" placeholder="Correo de la cuenta del laboratorio" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm">
+                    <input id="cloud-pass" type="password" autocomplete="current-password" placeholder="Contraseña" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm">
+                    <button type="button" onclick="IkalCloud.signIn()" class="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Iniciar sesión</button>
+                    <button type="button" onclick="IkalCloud.signUp()" class="bg-white border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg">Crear cuenta (solo la primera vez)</button>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="IkalCloud.syncNow()" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-rotate"></i> Sincronizar ahora</button>
+                    <button type="button" onclick="IkalCloud.signOut()" class="bg-white border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg">Cerrar sesión</button>
+                  </div>
+                </div>
+              </div>
+              <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                <h3 class="font-bold text-slate-900 text-lg flex items-center gap-2">
+                  <i class="fa-brands fa-google-drive text-brand-700"></i> Respaldos en Google Drive (JSON y Excel CSV)
+                </h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  Guarda tu archivo <strong>JSON</strong> en una carpeta de <strong>Google Drive</strong> para llevar todos tus pacientes, precios e inventario entre tu computadora y tu celular sin costo.
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button onclick="exportJSON()" class="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-download"></i> Guardar Respaldo (JSON)
+                  </button>
+                  <label class="cursor-pointer bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-upload"></i> Restaurar (reemplazar todo)
+                    <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+                  </label>
+                  <label class="cursor-pointer bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm sm:col-span-2">
+                    <i class="fa-solid fa-code-merge"></i> Combinar Respaldo (JSON) — Fusión Segura
+                    <input type="file" accept=".json" onchange="mergeJSON(event)" class="hidden">
+                  </label>
+                  <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-file-excel"></i> Exportar Excel (CSV)
+                  </button>
+                  <label class="cursor-pointer bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-file-import"></i> Importar CSV
+                    <input type="file" accept=".csv" onchange="importCSV(event)" class="hidden">
+                  </label>
+                </div>
+                <div class="bg-teal-50/70 border border-teal-200 rounded-xl p-3 text-[11px] text-teal-900 space-y-1">
+                  <p class="font-bold"><i class="fa-solid fa-circle-info mr-1"></i> ¿Cómo usarlo con Google Drive?</p>
+                  <p>1. Crea una carpeta llamada <strong>Sigma Laboratorio Respaldos</strong> en tu Google Drive.</p>
+                  <p>2. Al terminar el día, presiona <strong>Guardar Respaldo (JSON)</strong> y súbelo ahí.</p>
+                  <p>3. En el otro equipo presiona <strong>Combinar Respaldo (JSON)</strong> y elige el archivo más reciente. Combinar nunca borra lo que ya tienes; puedes combinar el mismo archivo varias veces sin duplicar.</p>
+                  <p>4. <strong>Cargar Respaldo</strong> reemplaza todo: úsalo solo para recuperar un equipo nuevo o dañado.</p>
+                </div>
+                <div class="pt-2 border-t border-slate-100">
+                  <button onclick="runTwoYearMergeTest()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-vial-circle-check"></i> Probar sincronización PC + Celular (1,500 órdenes, sobre una copia)
+                  </button>
+                  <div id="merge-test-report" class="hidden mt-3 bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 text-xs text-indigo-950 space-y-1.5"></div>
+                </div>
+              </div>
+
+              <div id="folder-box" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
+                <h3 class="font-bold text-slate-900 text-base flex items-center gap-2"><i class="fa-solid fa-folder-tree text-brand-700"></i> Sincronizar sin nube (Google Drive)</h3>
+                <p class="text-xs text-slate-600"><strong>En la PC:</strong> conecta la carpeta de Google Drive para escritorio (ej. <em>G:\Mi unidad\Sigma Laboratorio Respaldos</em>). La app guarda ahí su archivo y combina sola los archivos del celular cada 3 minutos.</p>
+                <p id="folder-name" class="text-xs font-semibold text-slate-800"></p>
+                <p id="folder-status" class="text-xs text-slate-600"></p>
+                <p id="folder-unsupported" class="hidden text-xs text-amber-700">Este navegador no permite carpetas (solo Chrome/Edge en PC). En el celular usa el botón de abajo.</p>
+                <div id="folder-actions" class="flex flex-wrap gap-2">
+                  <button type="button" onclick="Features.pickFolder()" class="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-folder-open"></i> Elegir carpeta</button>
+                  <button type="button" id="folder-sync-btn" onclick="Features.folderSync(true)" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-rotate"></i> Sincronizar carpeta</button>
+                  <button type="button" id="folder-forget-btn" onclick="Features.forgetFolder()" class="bg-white border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg">Desconectar</button>
+                </div>
+                <div class="border-t border-slate-100 pt-3">
+                  <p class="text-xs text-slate-600 mb-2"><strong>En el celular:</strong> toca "Enviar mis datos" → Drive → carpeta <em>Sigma Laboratorio Respaldos</em>. Para recibir lo de la PC: "Combinar Respaldo" y elige <em>Sigma_Laboratorio_PC.json</em> en Drive.</p>
+                  <button type="button" onclick="Features.shareBackup()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-share-nodes"></i> Enviar mis datos (Drive / WhatsApp)</button>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
+                <h3 class="font-bold text-slate-900 text-base flex items-center gap-2"><i class="fa-solid fa-lock text-brand-700"></i> PIN de este equipo</h3>
+                <p class="text-xs text-slate-600">Pide un PIN al abrir la app y después de un rato sin uso. Recomendado en el celular. Cada equipo tiene su propio PIN.</p>
+                <p id="pin-state" class="text-xs"></p>
+                <div class="grid grid-cols-3 gap-2">
+                  <input id="pin-new" type="password" inputmode="numeric" maxlength="8" placeholder="PIN nuevo" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm">
+                  <input id="pin-repeat" type="password" inputmode="numeric" maxlength="8" placeholder="Repetir" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm">
+                  <select id="pin-minutes" class="px-2 py-1.5 rounded-lg border border-slate-300 text-sm"><option value="5">5 min</option><option value="10" selected>10 min</option><option value="30">30 min</option></select>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="Features.savePin()" class="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Activar / cambiar PIN</button>
+                  <button type="button" id="pin-locknow" onclick="Features.lockNow()" class="hidden bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Bloquear ahora</button>
+                  <button type="button" id="pin-remove" onclick="Features.removePin()" class="hidden bg-white border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg">Quitar PIN</button>
+                </div>
+              </div>
+
+              <div class="bg-rose-50 rounded-2xl p-6 border border-rose-200 space-y-3">
+                <h3 class="font-bold text-rose-900 text-base flex items-center gap-2">
+                  <i class="fa-solid fa-rocket text-rose-600"></i> Salir del Modo Demo / Empezar de Cero
+                </h3>
+                <p class="text-xs text-rose-800 leading-relaxed">
+                  Al presionar este botón se borrarán únicamente las <strong>órdenes de prueba</strong> para que comiences con folios nuevos de este equipo. Tu catálogo de estudios, precios personalizados e inventario se mantienen intactos.
+                </p>
+                <button type="button" onclick="confirmClearDemo()" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer">
+                  <i class="fa-solid fa-trash-can"></i> Limpiar Datos de Prueba (Salir del Modo Demo)
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PACIENTES ==================== -->
+        <section id="tab-patients" class="tab-panel hidden">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col max-h-[75vh]">
+              <div class="p-3 border-b border-slate-100"><input id="patients-search" type="text" oninput="Features.renderAll()" placeholder="Buscar por nombre o teléfono..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600"></div>
+              <div id="patients-list" class="divide-y divide-slate-100 overflow-y-auto"></div>
+            </div>
+            <div id="patient-detail" class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5"><p class="text-sm text-slate-400">Elige un paciente para ver su historial, tendencias y saldo.</p></div>
+          </div>
+        </section>
+
+        <!-- ==================== CAJA ==================== -->
+        <section id="tab-cash" class="tab-panel hidden space-y-4">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center gap-3">
+            <h3 class="font-bold text-slate-900">Corte de caja</h3>
+            <input id="cash-day" type="date" onchange="Features.renderAll()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm">
+            <p class="text-xs text-slate-500">Los pagos de la PC y del celular se suman al sincronizar.</p>
+          </div>
+          <div id="cash-content"></div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Official Printable Lab Report -->
+  <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
+
+  <script src="core.js?v=3.3.0"></script>
+  <script src="cloud.js?v=3.3.0"></script>
+
+  <script>
+    // ==================== DEFAULT DATA ====================
+    const DEFAULT_SETTINGS = {
+      labName: 'Sigma Laboratorio',
+      qcName: 'Q.C. Jaqueline Acevedo Herrera',
+      cedula: 'En trámite / Céd. Prof.',
+      phone: '2281234567',
+      address: 'El Castillo, Xalapa, Veracruz',
+      homeDrawFee: 150
+    };
+
+    const DEFAULT_CATALOG = [
+      { id: 'bh', name: 'Biometría Hemática Completa (BH)', category: 'Hematología', fasting: 'Sin ayuno estricto', price: 200, consumable: 'tube_purple', params: [
+        { key: 'hb', label: 'Hemoglobina', unit: 'g/dL', min: 12.0, max: 17.5, ref: '12.0 – 17.5', byS: { F: { min: 12.0, max: 15.5, ref: '12.0 – 15.5' }, M: { min: 13.5, max: 17.5, ref: '13.5 – 17.5' } } },
+        { key: 'hto', label: 'Hematocrito', unit: '%', min: 36.0, max: 52.0, ref: '36.0 – 52.0', byS: { F: { min: 36.0, max: 46.0, ref: '36 – 46' }, M: { min: 41.0, max: 53.0, ref: '41 – 53' } } },
+        { key: 'leu', label: 'Leucocitos', unit: 'x10³/µL', min: 4.5, max: 11.0, ref: '4.5 – 11.0' },
+        { key: 'plaq', label: 'Plaquetas', unit: 'x10³/µL', min: 150, max: 450, ref: '150 – 450' }
+      ]},
+      { id: 'qs6', name: 'Química Sanguínea 6 Elementos (QS6)', category: 'Química Clínica', fasting: 'Ayuno 8 a 12 hrs', price: 280, consumable: 'tube_yellow', params: [
+        { key: 'gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' },
+        { key: 'urea', label: 'Urea', unit: 'mg/dL', min: 15, max: 45, ref: '15 – 45' },
+        { key: 'creat', label: 'Creatinina', unit: 'mg/dL', min: 0.6, max: 1.3, ref: '0.6 – 1.3' },
+        { key: 'urico', label: 'Ácido Úrico', unit: 'mg/dL', min: 2.5, max: 7.0, ref: '2.5 – 7.0' },
+        { key: 'col', label: 'Colesterol Total', unit: 'mg/dL', min: 100, max: 200, ref: '< 200' },
+        { key: 'trig', label: 'Triglicéridos', unit: 'mg/dL', min: 40, max: 150, ref: '< 150' }
+      ]},
+      { id: 'qs24', name: 'Química Sanguínea 24 Elementos (QS24)', category: 'Química Clínica', fasting: 'Ayuno 10 a 12 hrs', price: 550, consumable: 'tube_yellow', params: [
+        { key: 'gluc24', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' },
+        { key: 'col24', label: 'Colesterol Total', unit: 'mg/dL', min: 100, max: 200, ref: '< 200' },
+        { key: 'tgo', label: 'AST / TGO', unit: 'U/L', min: 5, max: 40, ref: '5 – 40' },
+        { key: 'tgp', label: 'ALT / TGP', unit: 'U/L', min: 5, max: 45, ref: '5 – 45' }
+      ]},
+      { id: 'qs30', name: 'Química Sanguínea 30 Elementos (QS30)', category: 'Química Clínica', fasting: 'Ayuno 10 a 12 hrs', price: 690, consumable: 'tube_yellow', params: [
+        { key: 'gluc30', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' },
+        { key: 'na', label: 'Sodio', unit: 'mEq/L', min: 135, max: 145, ref: '135 – 145' },
+        { key: 'k', label: 'Potasio', unit: 'mEq/L', min: 3.5, max: 5.1, ref: '3.5 – 5.1' }
+      ]},
+      { id: 'ego', name: 'Examen General de Orina (EGO)', category: 'Urianálisis', fasting: 'Primera orina de la mañana', price: 110, consumable: 'container_urine', params: [
+        { key: 'ph', label: 'pH Orina', unit: '', min: 5.0, max: 8.0, ref: '5.0 – 8.0' },
+        { key: 'dens', label: 'Densidad', unit: '', min: 1.005, max: 1.030, ref: '1.005 – 1.030' },
+        { key: 'leu_o', label: 'Leucocitos / campo', unit: 'x campo', min: 0, max: 5, ref: '0 – 5' }
+      ]},
+      { id: 'lipidos', name: 'Perfil de Lípidos (Colesterol, HDL, LDL, Triglicéridos)', category: 'Química Clínica', fasting: 'Ayuno 12 hrs estricto', price: 320, consumable: 'tube_yellow', params: [
+        { key: 'col_l', label: 'Colesterol Total', unit: 'mg/dL', min: 100, max: 200, ref: '< 200' },
+        { key: 'hdl', label: 'Colesterol HDL', unit: 'mg/dL', min: 40, max: 90, ref: '> 40' },
+        { key: 'ldl', label: 'Colesterol LDL', unit: 'mg/dL', min: 50, max: 130, ref: '< 130' },
+        { key: 'trig_l', label: 'Triglicéridos', unit: 'mg/dL', min: 40, max: 150, ref: '< 150' }
+      ]},
+      { id: 'hba1c', name: 'Hemoglobina Glucosilada (HbA1c)', category: 'Endocrinología', fasting: 'No requiere ayuno', price: 280, consumable: 'tube_purple', params: [
+        { key: 'hba1c', label: 'HbA1c', unit: '%', min: 4.0, max: 5.6, ref: '4.0 – 5.6' }
+      ]},
+      { id: 'tiroideo', name: 'Perfil Tiroideo (TSH, T3, T4 libre)', category: 'Endocrinología', fasting: 'Ayuno 8 hrs', price: 590, consumable: 'tube_red', params: [
+        { key: 'tsh', label: 'TSH', unit: 'µIU/mL', min: 0.4, max: 4.5, ref: '0.4 – 4.5' },
+        { key: 't3', label: 'T3 Total', unit: 'ng/dL', min: 80, max: 200, ref: '80 – 200' },
+        { key: 't4l', label: 'T4 Libre', unit: 'ng/dL', min: 0.8, max: 1.8, ref: '0.8 – 1.8' }
+      ]},
+      { id: 'febriles', name: 'Reacciones Febriles', category: 'Inmunología', fasting: 'No requiere ayuno', price: 160, consumable: 'tube_red', params: [
+        { key: 'tifico_o', label: 'Tífico O (1:X)', unit: 'dil', min: 0, max: 80, ref: 'Negativo (<1:80)' },
+        { key: 'tifico_h', label: 'Tífico H (1:X)', unit: 'dil', min: 0, max: 80, ref: 'Negativo (<1:80)' }
+      ]},
+      { id: 'copro', name: 'Coproparasitoscópico (1 muestra)', category: 'Coprología', fasting: 'Muestra reciente', price: 130, consumable: 'container_urine', params: [
+        { key: 'parasitos', label: 'Quistes / Trofozoitos (0=Neg)', unit: 'x campo', min: 0, max: 0, ref: '0 (Negativo)' }
+      ]},
+      { id: 'grupo_rh', name: 'Grupo Sanguíneo y Factor Rh', category: 'Hematología', fasting: 'No requiere ayuno', price: 120, consumable: 'tube_purple', params: [
+        { key: 'rh_res', label: 'Grupo y Rh', unit: '', ref: 'A / B / AB / O (+/-)', options: ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] }
+      ]},
+      { id: 'hcg', name: 'Prueba de Embarazo en Sangre (HCG Cuantitativa)', category: 'Endocrinología', fasting: 'No requiere ayuno', price: 260, consumable: 'tube_red', params: [
+        { key: 'hcg', label: 'Beta-HCG', unit: 'mUI/mL', min: 0, max: 5, ref: '< 5 (No embarazo)' }
+      ]},
+      { id: 'psa', name: 'Antígeno Prostático Específico (PSA)', category: 'Inmunología', fasting: 'Ayuno 8 hrs, abstinencia 48h', price: 340, consumable: 'tube_yellow', params: [
+        { key: 'psa', label: 'PSA Total', unit: 'ng/mL', min: 0, max: 4.0, ref: '0.0 – 4.0' }
+      ]},
+      { id: 'urico', name: 'Ácido Úrico', category: 'Química Clínica', fasting: 'Ayuno 8 hrs', price: 110, consumable: 'tube_yellow', params: [
+        { key: 'ac_urico', label: 'Ácido Úrico', unit: 'mg/dL', min: 2.5, max: 7.0, ref: '2.5 – 7.0' }
+      ]},
+      { id: 'pkg_adulto', name: 'Paquete Chequeo Adulto Mayor (BH + QS6 + EGO)', category: 'Paquetes', fasting: 'Ayuno 8 a 12 hrs', price: 550, consumable: 'tube_yellow', params: [
+        { key: 'pkg_hb', label: 'Hemoglobina', unit: 'g/dL', min: 12.0, max: 17.5, ref: '12.0 – 17.5' },
+        { key: 'pkg_gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' },
+        { key: 'pkg_col', label: 'Colesterol Total', unit: 'mg/dL', min: 100, max: 200, ref: '< 200' }
+      ]},
+      { id: 'pkg_diab', name: 'Paquete Control Diabético (Glucosa + HbA1c + EGO + Microalbúmina)', category: 'Paquetes', fasting: 'Ayuno 8 a 12 hrs', price: 620, consumable: 'tube_purple', params: [
+        { key: 'pd_gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' },
+        { key: 'pd_a1c', label: 'HbA1c', unit: '%', min: 4.0, max: 5.6, ref: '4.0 – 5.6' },
+        { key: 'pd_malb', label: 'Microalbúmina', unit: 'mg/L', min: 0, max: 20, ref: '< 20' }
+      ]},
+      { id: 'pkg_esc', name: 'Paquete Certificado Médico / Escolar (Grupo Rh + BH + EGO)', category: 'Paquetes', fasting: 'No requiere ayuno estricto', price: 390, consumable: 'tube_purple', params: [
+        { key: 'pe_hb', label: 'Hemoglobina', unit: 'g/dL', min: 11.5, max: 16.5, ref: '11.5 – 16.5' },
+        { key: 'pe_leu', label: 'Leucocitos', unit: 'x10³/µL', min: 4.5, max: 11.0, ref: '4.5 – 11.0' }
+      ]}
+    ];
+
+    // Studies added in v3.1. Prices are suggestions and reference ranges are typical adult values:
+    // the Q.C. must confirm both against her own reagents/methods (NOM-007-SSA3-2011) before use.
+    // Installs that already exist get these automatically (addMissingDefaults) unless she deleted them.
+    const Q = (key, label, normal, options, extra) => Object.assign({ key, label, unit: '', ref: [].concat(normal || '')[0], normal, options: options || [].concat(normal || []) }, extra || {});
+    const POS_NEG = ['Negativo', 'Positivo'];
+    const NOREAC = ['No reactivo', 'Reactivo'];
+    DEFAULT_CATALOG.push(
+      { id: 'glucosa', name: 'Glucosa en Ayuno', category: 'Química Clínica', fasting: 'Ayuno 8 hrs', price: 70, consumable: 'tube_yellow', params: [
+        { key: 'gluc_a', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99' }
+      ]},
+      { id: 'curva_glucosa', name: 'Curva de Tolerancia a la Glucosa (75 g, 2 hrs)', category: 'Química Clínica', fasting: 'Ayuno 8 a 12 hrs; permanecer 2 hrs en el laboratorio', price: 350, consumable: 'tube_yellow', params: [
+        { key: 'ctg_0', label: 'Glucosa basal', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99' },
+        { key: 'ctg_120', label: 'Glucosa a las 2 hrs', unit: 'mg/dL', min: 0, max: 139, ref: '< 140' }
+      ]},
+      { id: 'colesterol', name: 'Colesterol Total', category: 'Química Clínica', fasting: 'Ayuno 12 hrs', price: 80, consumable: 'tube_yellow', params: [
+        { key: 'col_t', label: 'Colesterol Total', unit: 'mg/dL', min: 0, max: 199, ref: '< 200' }
+      ]},
+      { id: 'trigliceridos', name: 'Triglicéridos', category: 'Química Clínica', fasting: 'Ayuno 12 hrs', price: 80, consumable: 'tube_yellow', params: [
+        { key: 'trig_t', label: 'Triglicéridos', unit: 'mg/dL', min: 0, max: 149, ref: '< 150' }
+      ]},
+      { id: 'pfh', name: 'Pruebas de Función Hepática (PFH)', category: 'Química Clínica', fasting: 'Ayuno 8 hrs', price: 450, consumable: 'tube_yellow', params: [
+        { key: 'bt', label: 'Bilirrubina Total', unit: 'mg/dL', min: 0.2, max: 1.2, ref: '0.2 – 1.2' },
+        { key: 'bd', label: 'Bilirrubina Directa', unit: 'mg/dL', min: 0, max: 0.3, ref: '0.0 – 0.3' },
+        { key: 'tgo_h', label: 'AST / TGO', unit: 'U/L', min: 5, max: 40, ref: '5 – 40' },
+        { key: 'tgp_h', label: 'ALT / TGP', unit: 'U/L', min: 5, max: 45, ref: '5 – 45' },
+        { key: 'fa', label: 'Fosfatasa Alcalina', unit: 'U/L', min: 40, max: 129, ref: '40 – 129' },
+        { key: 'ggt', label: 'GGT', unit: 'U/L', min: 6, max: 71, ref: '6 – 71', byS: { F: { min: 6, max: 42, ref: '6 – 42' }, M: { min: 10, max: 71, ref: '10 – 71' } } },
+        { key: 'prot_t', label: 'Proteínas Totales', unit: 'g/dL', min: 6.4, max: 8.3, ref: '6.4 – 8.3' },
+        { key: 'alb', label: 'Albúmina', unit: 'g/dL', min: 3.5, max: 5.2, ref: '3.5 – 5.2' }
+      ]},
+      { id: 'electrolitos', name: 'Electrolitos Séricos (Na, K, Cl)', category: 'Química Clínica', fasting: 'No requiere ayuno', price: 350, consumable: 'tube_yellow', params: [
+        { key: 'na_e', label: 'Sodio', unit: 'mEq/L', min: 135, max: 145, ref: '135 – 145' },
+        { key: 'k_e', label: 'Potasio', unit: 'mEq/L', min: 3.5, max: 5.1, ref: '3.5 – 5.1' },
+        { key: 'cl_e', label: 'Cloro', unit: 'mEq/L', min: 98, max: 107, ref: '98 – 107' }
+      ]},
+      { id: 'tp_ttp', name: 'Tiempos de Coagulación (TP, INR, TTPa)', category: 'Hematología', fasting: 'Ayuno 4 hrs; avisar si toma anticoagulantes', price: 280, consumable: 'tube_blue', params: [
+        { key: 'tp', label: 'Tiempo de Protrombina (TP)', unit: 's', min: 11, max: 13.5, ref: '11.0 – 13.5' },
+        { key: 'inr', label: 'INR', unit: '', min: 0.8, max: 1.2, ref: '0.8 – 1.2 (sin anticoagulante)' },
+        { key: 'ttpa', label: 'Tiempo de Tromboplastina Parcial (TTPa)', unit: 's', min: 25, max: 35, ref: '25 – 35' }
+      ]},
+      { id: 'vsg', name: 'Velocidad de Sedimentación Globular (VSG)', category: 'Hematología', fasting: 'No requiere ayuno', price: 90, consumable: 'tube_purple', params: [
+        { key: 'vsg', label: 'VSG', unit: 'mm/h', min: 0, max: 20, ref: '0 – 20', byS: { F: { min: 0, max: 20, ref: '0 – 20' }, M: { min: 0, max: 15, ref: '0 – 15' } } }
+      ]},
+      { id: 'ferritina', name: 'Ferritina', category: 'Hematología', fasting: 'Ayuno 8 hrs', price: 380, consumable: 'tube_red', params: [
+        { key: 'ferr', label: 'Ferritina', unit: 'ng/mL', min: 15, max: 400, ref: '15 – 400', byS: { F: { min: 15, max: 150, ref: '15 – 150' }, M: { min: 30, max: 400, ref: '30 – 400' } } }
+      ]},
+      { id: 'pcr', name: 'Proteína C Reactiva (PCR)', category: 'Inmunología', fasting: 'No requiere ayuno', price: 200, consumable: 'tube_red', params: [
+        { key: 'pcr', label: 'PCR', unit: 'mg/L', min: 0, max: 5, ref: '< 5' }
+      ]},
+      { id: 'fr', name: 'Factor Reumatoide (FR)', category: 'Inmunología', fasting: 'No requiere ayuno', price: 180, consumable: 'tube_red', params: [
+        { key: 'fr', label: 'Factor Reumatoide', unit: 'UI/mL', min: 0, max: 14, ref: '< 14' }
+      ]},
+      { id: 'aso', name: 'Antiestreptolisinas (ASO)', category: 'Inmunología', fasting: 'No requiere ayuno', price: 180, consumable: 'tube_red', params: [
+        { key: 'aso', label: 'ASO', unit: 'UI/mL', min: 0, max: 200, ref: '< 200' }
+      ]},
+      { id: 'dengue', name: 'Dengue NS1 + IgM/IgG (Prueba Rápida)', category: 'Inmunología', fasting: 'No requiere ayuno', price: 550, consumable: 'tube_red', params: [
+        Q('den_ns1', 'Antígeno NS1', 'Negativo', POS_NEG), Q('den_igm', 'Anticuerpos IgM', 'Negativo', POS_NEG), Q('den_igg', 'Anticuerpos IgG', 'Negativo', POS_NEG)
+      ]},
+      { id: 'vdrl', name: 'VDRL (Sífilis)', category: 'Inmunología', fasting: 'No requiere ayuno', price: 120, consumable: 'tube_red', params: [Q('vdrl', 'VDRL', 'No reactivo', NOREAC)] },
+      { id: 'vih', name: 'VIH 1/2 (Prueba Rápida)', category: 'Inmunología', fasting: 'Requiere consentimiento informado del paciente', price: 250, consumable: 'tube_red', params: [Q('vih', 'VIH 1/2', 'No reactivo', NOREAC)] },
+      { id: 'hbsag', name: 'Hepatitis B (Antígeno de Superficie HBsAg)', category: 'Inmunología', fasting: 'No requiere ayuno', price: 280, consumable: 'tube_red', params: [Q('hbsag', 'HBsAg', 'No reactivo', NOREAC)] },
+      { id: 'embarazo_orina', name: 'Prueba de Embarazo en Orina (Cualitativa)', category: 'Endocrinología', fasting: 'Primera orina de la mañana', price: 100, consumable: 'container_urine', params: [Q('hcg_o', 'hCG en orina', 'Negativo', POS_NEG)] },
+      { id: 'vitd', name: 'Vitamina D (25-OH)', category: 'Endocrinología', fasting: 'No requiere ayuno', price: 750, consumable: 'tube_red', params: [
+        { key: 'vitd', label: '25-OH Vitamina D', unit: 'ng/mL', min: 30, max: 100, ref: '30 – 100 (suficiencia)' }
+      ]},
+      { id: 'b12', name: 'Vitamina B12', category: 'Endocrinología', fasting: 'Ayuno 8 hrs', price: 550, consumable: 'tube_red', params: [
+        { key: 'b12', label: 'Vitamina B12', unit: 'pg/mL', min: 200, max: 900, ref: '200 – 900' }
+      ]},
+      { id: 'insulina', name: 'Insulina Basal', category: 'Endocrinología', fasting: 'Ayuno 8 a 12 hrs', price: 380, consumable: 'tube_red', params: [
+        { key: 'ins', label: 'Insulina', unit: 'µUI/mL', min: 2.6, max: 24.9, ref: '2.6 – 24.9' }
+      ]},
+      { id: 'urocultivo', name: 'Urocultivo', category: 'Microbiología', fasting: 'Primera orina, chorro medio, con aseo previo', price: 350, consumable: 'container_urine', params: [
+        Q('uc_res', 'Desarrollo bacteriano', ['Sin desarrollo', '< 10,000 UFC/mL'], ['Sin desarrollo', '< 10,000 UFC/mL', '10,000 – 100,000 UFC/mL', '> 100,000 UFC/mL']),
+        { key: 'uc_org', label: 'Microorganismo aislado', unit: '', ref: '—', options: ['E. coli', 'Klebsiella spp.', 'Proteus spp.', 'Enterococcus spp.', 'Staphylococcus saprophyticus'] }
+      ]},
+      { id: 'sangre_oculta', name: 'Sangre Oculta en Heces', category: 'Coprología', fasting: 'Evitar carnes rojas 3 días antes', price: 150, consumable: 'container_urine', params: [Q('soh', 'Sangre oculta', 'Negativo', POS_NEG)] },
+      { id: 'hpylori', name: 'Helicobacter pylori (Antígeno en Heces)', category: 'Coprología', fasting: 'Muestra reciente; suspender omeprazol 2 semanas si el médico lo autoriza', price: 380, consumable: 'container_urine', params: [Q('hpy', 'Antígeno H. pylori', 'Negativo', POS_NEG)] },
+      { id: 'pkg_prenatal', name: 'Paquete Prenatal (BH + Grupo Rh + Glucosa + EGO + VDRL + VIH)', category: 'Paquetes', fasting: 'Ayuno 8 hrs', price: 790, consumable: 'tube_purple', params: [
+        { key: 'pp_hb', label: 'Hemoglobina', unit: 'g/dL', min: 11.0, max: 15.5, ref: '≥ 11.0 (embarazo)' },
+        { key: 'pp_gluc', label: 'Glucosa en ayuno', unit: 'mg/dL', min: 60, max: 91, ref: '< 92 (embarazo)' },
+        { key: 'pp_grupo', label: 'Grupo y Rh', unit: '', ref: 'A / B / AB / O (+/-)', options: ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] },
+        Q('pp_vdrl', 'VDRL', 'No reactivo', NOREAC), Q('pp_vih', 'VIH 1/2', 'No reactivo', NOREAC)
+      ]}
+    );
+
+    const DEFAULT_INVENTORY = [
+      { id: 'tube_purple', name: 'Tubo Vacutainer Tapa Lila (EDTA)', category: 'Tubo', stock: 35, min: 15, unit: 'pza', unitCost: 4.5 },
+      { id: 'tube_yellow', name: 'Tubo Vacutainer Tapa Amarilla (SST)', category: 'Tubo', stock: 12, min: 15, unit: 'pza', unitCost: 6.0 },
+      { id: 'tube_red', name: 'Tubo Vacutainer Tapa Roja (Seco)', category: 'Tubo', stock: 25, min: 10, unit: 'pza', unitCost: 4.0 },
+      { id: 'tube_blue', name: 'Tubo Vacutainer Tapa Azul (Citrato)', category: 'Tubo', stock: 18, min: 10, unit: 'pza', unitCost: 4.8 },
+      { id: 'needle_butterfly', name: 'Aguja Mariposa 23G/25G (Adulto Mayor)', category: 'Aguja', stock: 10, min: 15, unit: 'pza', unitCost: 11.0 },
+      { id: 'container_urine', name: 'Frasco Estéril Orina / Copro', category: 'Contenedor', stock: 42, min: 20, unit: 'pza', unitCost: 3.5 }
+    ];
+
+    function daysAgoISO(days) {
+      const d = new Date();
+      d.setDate(d.getDate() - days);
+      return d.toISOString();
+    }
+
+    const DEFAULT_MOVEMENTS = [
+      { id: 'mov_1', date: daysAgoISO(2), itemId: 'tube_yellow', itemName: 'Tubo Vacutainer Tapa Amarilla (SST)', qty: 6, type: 'salida', reason: 'Órdenes del día (QS6 / Adulto Mayor)' },
+      { id: 'mov_2', date: daysAgoISO(3), itemId: 'needle_butterfly', itemName: 'Aguja Mariposa 23G/25G (Adulto Mayor)', qty: 4, type: 'salida', reason: 'Tomas a domicilio El Castillo' },
+      { id: 'mov_3', date: daysAgoISO(5), itemId: 'tube_purple', itemName: 'Tubo Vacutainer Tapa Lila (EDTA)', qty: 5, type: 'salida', reason: 'Órdenes BH / HbA1c' },
+      { id: 'mov_4', date: daysAgoISO(6), itemId: 'container_urine', itemName: 'Frasco Estéril Orina / Copro', qty: 7, type: 'salida', reason: 'Estudios EGO / Copro' },
+      { id: 'mov_5', date: daysAgoISO(9), itemId: 'tube_yellow', itemName: 'Tubo Vacutainer Tapa Amarilla (SST)', qty: 12, type: 'salida', reason: 'Órdenes Química Sanguínea' },
+      { id: 'mov_6', date: daysAgoISO(12), itemId: 'needle_butterfly', itemName: 'Aguja Mariposa 23G/25G (Adulto Mayor)', qty: 9, type: 'salida', reason: 'Tomas a domicilio semanales' },
+      { id: 'mov_7', date: daysAgoISO(14), itemId: 'tube_red', itemName: 'Tubo Vacutainer Tapa Roja (Seco)', qty: 8, type: 'salida', reason: 'Perfil Tiroideo / Febriles' },
+      { id: 'mov_8', date: daysAgoISO(16), itemId: 'tube_purple', itemName: 'Tubo Vacutainer Tapa Lila (EDTA)', qty: 50, type: 'entrada', reason: 'Compra / Reposición Proveedor' },
+      { id: 'mov_9', date: daysAgoISO(19), itemId: 'tube_purple', itemName: 'Tubo Vacutainer Tapa Lila (EDTA)', qty: 14, type: 'salida', reason: 'Consumo semanal Hematología' },
+      { id: 'mov_10', date: daysAgoISO(22), itemId: 'tube_yellow', itemName: 'Tubo Vacutainer Tapa Amarilla (SST)', qty: 15, type: 'salida', reason: 'Paquetes Adulto Mayor' },
+      { id: 'mov_11', date: daysAgoISO(25), itemId: 'container_urine', itemName: 'Frasco Estéril Orina / Copro', qty: 18, type: 'salida', reason: 'Jornada de Salud El Castillo' },
+      { id: 'mov_12', date: daysAgoISO(27), itemId: 'tube_blue', itemName: 'Tubo Vacutainer Tapa Azul (Citrato)', qty: 4, type: 'salida', reason: 'Control de calidad / TP' }
+    ];
+
+    // Local calendar date (Xalapa is UTC-6: toISOString() would date evening orders as tomorrow)
+    function localDateStr(d = new Date()) { const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
+    const todayStr = localDateStr();
+
+    const DEFAULT_ORDERS = [
+      {
+        id: 'SIG-2026-DEMO-001',
+        date: todayStr,
+        patientName: 'Rosa Elena Vásquez',
+        age: 72,
+        sex: 'Femenino',
+        phone: '2281457890',
+        referral: 'Recomendación Familiar',
+        homeDraw: true,
+        address: 'Calle Benito Juárez #45, El Castillo',
+        fastingNote: 'Ayuno 10 hrs',
+        tests: ['pkg_adulto'],
+        total: 700,
+        status: 'Completado',
+        results: { pkg_hb: '11.4', pkg_gluc: '134', pkg_col: '210' }
+      },
+      {
+        id: 'SIG-2026-DEMO-002',
+        date: '2026-09-10',
+        patientName: 'José Antonio Hernández',
+        age: 64,
+        sex: 'Masculino',
+        phone: '2282903344',
+        referral: 'Dr. Roberto Méndez (General)',
+        homeDraw: true,
+        address: 'Av. El Castillo #12, cerca de La Laguna',
+        fastingNote: 'Ayuno confirmado 8 hrs',
+        tests: ['pkg_diab'],
+        total: 770,
+        status: 'Pendiente',
+        results: {}
+      },
+      {
+        id: 'SIG-2026-DEMO-003',
+        date: todayStr,
+        patientName: 'Lucía Ramírez Castillo',
+        age: 35,
+        sex: 'Femenino',
+        phone: '2288112233',
+        referral: 'Facebook El Castillo',
+        homeDraw: false,
+        address: '',
+        fastingNote: '',
+        tests: ['bh', 'tiroideo'],
+        total: 790,
+        status: 'Pendiente',
+        results: {}
+      }
+    ];
+
+    // ==================== STATE & STORAGE ====================
+    const STORAGE_KEY = 'ikal_lis_v2_pro';
+    let state = {
+      settings: {},
+      catalog: [],
+      inventory: [],
+      movements: [],
+      orders: [],
+      payments: [],
+      selectedOrderId: null,
+      posSelectedIds: []
+    };
+    let forecastDays = 30;
+    let dashPeriod = 'all';
+
+    function getDeviceLabel() {
+      const ua = navigator.userAgent || '';
+      if (/tablet|ipad/i.test(ua)) return 'Tablet';
+      if (/mobile|android|iphone/i.test(ua)) return 'Celular / Móvil';
+      return 'Computadora (PC)';
+    }
+
+    function setDashPeriod(period) {
+      dashPeriod = period;
+      ['month', 'year', 'all'].forEach(p => {
+        const btn = document.getElementById(`dash-period-${p}`);
+        if (!btn) return;
+        btn.className = p === period
+          ? 'px-3 py-1.5 rounded-lg transition bg-brand-700 text-white shadow-sm'
+          : 'px-3 py-1.5 rounded-lg transition text-slate-600 hover:text-slate-900';
+      });
+      const ySel = document.getElementById('dash-year-select');
+      const mSel = document.getElementById('dash-month-select');
+      if (ySel) ySel.classList.toggle('hidden', period === 'all');
+      if (mSel) mSel.classList.toggle('hidden', period !== 'month');
+      renderDashboard();
+    }
+
+    // ==================== PERSISTENCE (IndexedDB) + CHANGE TRACKING ====================
+    // Every save: recompute stock from the ledger, stamp changed records (core.js),
+    // write to this device's IndexedDB, queue the changes for the cloud outbox.
+    const C = window.IkalCore;
+    const esc = C.escapeHtml;
+    let syncIndex = null;
+    const outbox = new Map();
+    let meta = { deviceId: '', deviceCode: '' };
+    let persistTimer = null;
+    let storageMode = 'IndexedDB';
+
+    const idb = (() => {
+      let dbp = null;
+      const open = () => dbp || (dbp = new Promise((res, rej) => {
+        const r = indexedDB.open('ikal_lis', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      }));
+      const tx = (mode, fn) => open().then(db => new Promise((res, rej) => {
+        const t = db.transaction('kv', mode); const out = fn(t.objectStore('kv'));
+        t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+      }));
+      return {
+        get: k => tx('readonly', s => s.get(k)),
+        set: (k, v) => tx('readwrite', s => { s.put(v, k); }),
+      };
+    })();
+
+    async function kvGet(k) {
+      try { return await idb.get(k); } catch (e) { storageMode = 'localStorage'; const v = localStorage.getItem('ikal_' + k); return v ? JSON.parse(v) : undefined; }
+    }
+    async function kvSet(k, v) {
+      if (storageMode === 'IndexedDB') { try { return await idb.set(k, v); } catch (e) { storageMode = 'localStorage'; } }
+      localStorage.setItem('ikal_' + k, JSON.stringify(v));
+    }
+
+    function makeDeviceCode() {
+      const base = /tablet|ipad/i.test(navigator.userAgent) ? 'TAB' : /mobile|android|iphone/i.test(navigator.userAgent) ? 'CEL' : 'PC';
+      const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      return base + abc[Math.floor(Math.random() * abc.length)] + abc[Math.floor(Math.random() * abc.length)];
+    }
+
+    async function persistNow() {
+      clearTimeout(persistTimer); persistTimer = null;
+      try {
+        await kvSet('state', window.getSerializableState());
+        await kvSet('outbox', Array.from(outbox.values()));
+      } catch (e) {
+        console.error('Persist error', e);
+        showToast('No se pudo guardar en este dispositivo. Exporta un respaldo JSON.', 'error');
+      }
+    }
+    function schedulePersist() { clearTimeout(persistTimer); persistTimer = setTimeout(persistNow, 250); }
+    window.addEventListener('pagehide', () => { if (persistTimer) persistNow(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && persistTimer) persistNow(); });
+
+    function saveState() {
+      C.recomputeStock(state);
+      const r = C.stamp(state, syncIndex, meta.deviceId);
+      syncIndex = r.index;
+      r.changed.forEach(k => outbox.set(k.col + '|' + k.id, k));
+      schedulePersist();
+      if (r.changed.length && window.IkalCloud) window.IkalCloud.schedulePush();
+      if (r.changed.length && window.Features) Features.afterSave();
+      updatePendingBadge();
+    }
+
+    window.getSerializableState = function() {
+      return {
+        schema: C.SCHEMA_VERSION,
+        settings: state.settings,
+        catalog: state.catalog,
+        inventory: state.inventory,
+        movements: state.movements,
+        orders: state.orders,
+        payments: state.payments,
+        tombstones: state.tombstones
+      };
+    };
+
+    /** Replace data with a merged/restored state without stamping it as a local edit. */
+    function applyState(next, changed, queueForCloud) {
+      ['schema', 'settings', 'catalog', 'inventory', 'movements', 'orders', 'payments', 'tombstones'].forEach(k => { state[k] = next[k]; });
+      if (state.selectedOrderId && !state.orders.some(o => o.id === state.selectedOrderId)) state.selectedOrderId = null;
+      syncIndex = C.buildIndex(state);
+      if (queueForCloud) (changed || []).forEach(k => outbox.set(k.col + '|' + k.id, k));
+      schedulePersist();
+      if (queueForCloud && window.IkalCloud) window.IkalCloud.schedulePush();
+      renderAll();
+      if (state.selectedOrderId && document.getElementById('tab-results') && !document.getElementById('tab-results').classList.contains('hidden')) {
+        if (!document.activeElement || !document.activeElement.classList.contains('res-inp')) renderResultsWorkspace();
+      }
+      updatePendingBadge();
+    }
+
+    // Bridge used by cloud.js (kept small on purpose).
+    window.IkalApp = {
+      meta: () => meta,
+      pendingKeys: () => Array.from(outbox.values()),
+      extract: keys => C.extract(state, keys),
+      ack: rows => {
+        rows.forEach(r => {
+          const cur = C.extract(state, [{ col: r.col, id: r.id }])[0];
+          if (!cur || cur.u === r.u) outbox.delete(r.col + '|' + r.id);
+        });
+        schedulePersist(); updatePendingBadge();
+      },
+      applyRows: rows => {
+        if (!rows.length) return;
+        const r = C.merge(window.getSerializableState(), C.fromRows(rows));
+        // If our merged copy has more than the cloud copy (e.g. results entered on both
+        // devices), give it a newer version and upload it so every device converges.
+        const reup = [];
+        rows.forEach(row => {
+          if (row.deleted || row.col === 'settings') return;
+          const rec = r.state[row.col].find(x => x.id === row.id);
+          if (rec && C.bodyOf(rec) !== C.bodyOf(row.data)) {
+            rec._u = Math.max(Date.now(), (row.u || 0) + 1); rec._d = meta.deviceId;
+            reup.push({ col: row.col, id: row.id });
+          }
+        });
+        if (r.changed.length || reup.length) applyState(r.state, r.changed, false);
+        if (reup.length) { reup.forEach(k => outbox.set(k.col + '|' + k.id, k)); schedulePersist(); window.IkalCloud && window.IkalCloud.schedulePush(); }
+      },
+      status: (kind, text) => setSyncBadge(kind, text),
+      queueAll: () => {
+        const keys = [{ col: 'settings', id: 'settings' }];
+        C.COLLECTIONS.forEach(c => {
+          state[c].forEach(r => keys.push({ col: c, id: r.id }));
+          Object.keys(state.tombstones[c] || {}).forEach(id => keys.push({ col: c, id }));
+        });
+        keys.forEach(k => outbox.set(k.col + '|' + k.id, k)); schedulePersist(); updatePendingBadge();
+      }
+    };
+
+    function setSyncBadge(kind, text) {
+      const badge = document.getElementById('cloud-status-badge');
+      if (!badge) return;
+      const color = { ok: 'emerald', busy: 'sky', local: 'amber', error: 'rose' }[kind] || 'amber';
+      badge.className = `flex items-center gap-1.5 text-${color}-400`;
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-${color}-400 ${kind === 'busy' ? 'animate-pulse' : ''}"></span> <span></span>`;
+      badge.lastElementChild.textContent = text;
+      const st = document.getElementById('sync-status-text');
+      if (st) st.textContent = text;
+    }
+
+    function updatePendingBadge() {
+      const el = document.getElementById('sync-pending');
+      if (!el) return;
+      if (!localStorage.getItem('ikal_fb_config')) { el.textContent = 'Sin nube: usa "Guardar Respaldo" y "Combinar" con Google Drive.'; return; }
+      el.textContent = outbox.size ? `${outbox.size} cambio(s) esperando subir a la nube` : 'Todo está en la nube.';
+    }
+
+    async function loadState() {
+      meta = (await kvGet('meta')) || {};
+      if (!meta.deviceId) meta.deviceId = C.randomId('dev');
+      if (!meta.deviceCode) meta.deviceCode = makeDeviceCode();
+      await kvSet('meta', meta);
+
+      let saved = await kvGet('state');
+      if (!saved) {
+        const legacy = localStorage.getItem(STORAGE_KEY);
+        if (legacy) { try { saved = JSON.parse(legacy); } catch (e) {} }
+      }
+      const isNew = !saved;
+      if (isNew) {
+        saved = {
+          settings: C.clone(DEFAULT_SETTINGS), catalog: C.clone(DEFAULT_CATALOG), inventory: C.clone(DEFAULT_INVENTORY),
+          movements: C.clone(DEFAULT_MOVEMENTS), orders: C.clone(DEFAULT_ORDERS), payments: []
+        };
+      }
+      const s = C.migrate(saved);
+      ['schema', 'settings', 'catalog', 'inventory', 'movements', 'orders', 'payments', 'tombstones'].forEach(k => { state[k] = s[k]; });
+      state.posSelectedIds = [];
+      syncIndex = C.buildIndex(state);
+      const addedStudies = C.addMissingDefaults(state, DEFAULT_CATALOG);
+      const upgradedStudies = C.upgradeDefaultParams(state, DEFAULT_CATALOG);
+      // v3.1: the lab's name is Sigma Laboratorio. Replace only the old default, never a name she typed.
+      const renamedLab = state.settings.labName === 'Laboratorio Clínico Ikal';
+      if (renamedLab) state.settings.labName = DEFAULT_SETTINGS.labName;
+      ((await kvGet('outbox')) || []).forEach(k => outbox.set(k.col + '|' + k.id, k));
+      if ((renamedLab || upgradedStudies.length) && !addedStudies.length) { saveState(); await persistNow(); }
+      if (addedStudies.length) { saveState(); await persistNow(); setTimeout(() => showToast(`${addedStudies.length} estudios nuevos en el catálogo. Revisa precios y rangos.`), 800); }
+      else if (isNew || !saved.schema) await persistNow();
+
+      if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) {} }
+      setSyncBadge('local', `Guardado en este equipo (${meta.deviceCode})`);
+    }
+
+    function saveDeviceCode() {
+      const v = (document.getElementById('set-devicecode').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      if (!v) { showToast('Escribe un código de 2 a 6 letras/números.', 'warning'); return; }
+      meta.deviceCode = v; kvSet('meta', meta);
+      setSyncBadge('local', `Guardado en este equipo (${v})`);
+      fillSettingsForm();
+      showToast(`Este equipo usará folios ${C.nextFolio(state.orders, v, new Date().getFullYear())} en adelante.`);
+    }
+
+
+    // ==================== UI HELPERS ====================
+    function showToast(msg, type = 'success') {
+      const c = document.getElementById('toast-container');
+      const bg = type === 'error' ? 'bg-rose-600' : type === 'warning' ? 'bg-amber-600' : 'bg-slate-900';
+      const icon = type === 'error' ? 'fa-circle-xmark' : type === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-check text-teal-400';
+      const el = document.createElement('div');
+      el.className = `${bg} text-white px-4 py-3 rounded-xl shadow-xl text-sm font-medium flex items-center gap-2.5 transition-opacity duration-300`;
+      el.innerHTML = `<i class="fa-solid ${icon}"></i><span></span>`;
+      el.querySelector('span').textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3200);
+    }
+
+    let confirmCallback = null;
+    function openConfirmModal(title, message, onAccept) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onAccept;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('confirm-accept-btn').onclick = () => {
+        if (confirmCallback) confirmCallback();
+        closeConfirmModal();
+      };
+    }
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+      document.getElementById('sidebar-overlay').classList.toggle('hidden');
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${name}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelector(`.tab-btn[data-tab="${name}"]`).classList.add('active');
+
+      const titles = {
+        dashboard: 'Resumen del Laboratorio',
+        orders: 'Nueva Orden (POS)',
+        results: 'Órdenes y Resultados',
+        catalog: 'Catálogo de Estudios y Precios',
+        homedraws: 'Agenda a Domicilio',
+        reminders: 'Recordatorios de Seguimiento (3 Meses)',
+        inventory: 'Inventario de Reactivos e Insumos',
+        settings: 'Configuración y Datos',
+        patients: 'Pacientes',
+        cash: 'Caja y Cobranza'
+      };
+      document.getElementById('page-title').textContent = titles[name] || 'Sigma Laboratorio';
+
+      if (window.innerWidth < 1024) {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+        document.getElementById('sidebar-overlay').classList.add('hidden');
+      }
+      renderAll();
+    }
+
+    function formatMXN(v) {
+      return '$' + Number(v || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 });
+    }
+
+    function renderAll() {
+      document.getElementById('sidebar-lab-name').textContent = state.settings.labName;
+      document.getElementById('sidebar-qc-name').textContent = state.settings.qcName;
+
+      // Badges
+      const pending = state.orders.filter(o => o.status === 'Pendiente').length;
+      document.getElementById('badge-pending').textContent = pending;
+      document.getElementById('badge-homedraws').textContent = state.orders.filter(o => o.homeDraw).length;
+      const low = state.inventory.filter(i => i.stock <= i.min).length;
+      const lBadge = document.getElementById('badge-lowstock');
+      lBadge.textContent = low;
+      lBadge.classList.toggle('hidden', low === 0);
+
+      renderDashboard();
+      renderPOSCatalog();
+      renderOrdersList();
+      renderCatalogTable();
+      renderHomeDraws();
+      renderReminders();
+      renderInventory();
+      fillSettingsForm();
+      if (window.Features) Features.renderAll();
+    }
+
+    // ==================== DASHBOARD ====================
+    function renderDashboard() {
+      // Populate year dropdown dynamically from orders
+      const ySel = document.getElementById('dash-year-select');
+      const mSel = document.getElementById('dash-month-select');
+      if (ySel) {
+        const years = Array.from(new Set(state.orders.map(o => (o.date || '').slice(0, 4)).filter(Boolean))).sort().reverse();
+        const curYear = ySel.value || String(new Date().getFullYear());
+        if (!years.length) years.push(curYear);
+        ySel.innerHTML = years.map(y => `<option value="${y}" ${y === curYear ? 'selected' : ''}>${y}</option>`).join('');
+      }
+      if (mSel && !mSel.dataset.init) {
+        mSel.value = String(new Date().getMonth() + 1).padStart(2, '0');
+        mSel.dataset.init = '1';
+      }
+
+      const selYear = ySel ? ySel.value : String(new Date().getFullYear());
+      const selMonth = mSel ? mSel.value : String(new Date().getMonth() + 1).padStart(2, '0');
+
+      const orders = state.orders.filter(o => {
+        if (dashPeriod === 'year') return (o.date || '').startsWith(selYear);
+        if (dashPeriod === 'month') return (o.date || '').startsWith(`${selYear}-${selMonth}`);
+        return true;
+      });
+
+      const rev = orders.reduce((s, o) => s + Number(o.total || 0), 0);
+      const pending = orders.filter(o => o.status === 'Pendiente').length;
+      const homeCount = orders.filter(o => o.homeDraw).length;
+      const lowItems = state.inventory.filter(i => i.stock <= i.min);
+
+      document.getElementById('kpi-total-orders').textContent = orders.length;
+      document.getElementById('kpi-pending-orders').textContent = `${pending} pendientes de resultado`;
+      document.getElementById('kpi-revenue').textContent = formatMXN(rev);
+      document.getElementById('kpi-avg-ticket').textContent = `Ticket promedio: ${formatMXN(orders.length ? rev / orders.length : 0)}`;
+      document.getElementById('kpi-home-count').textContent = homeCount;
+      document.getElementById('kpi-home-fee-label').textContent = `Cargo actual: ${formatMXN(state.settings.homeDrawFee)} MXN`;
+      document.getElementById('kpi-lowstock').textContent = lowItems.length;
+
+      // Referrals
+      const refMap = {};
+      orders.forEach(o => {
+        if (!refMap[o.referral]) refMap[o.referral] = { count: 0, rev: 0 };
+        refMap[o.referral].count++;
+        refMap[o.referral].rev += Number(o.total || 0);
+      });
+      const refRows = Object.entries(refMap).sort((a, b) => b[1].rev - a[1].rev);
+      document.getElementById('dash-referrals').innerHTML = refRows.map(([k, v]) => {
+        const pct = Math.round((v.count / (orders.length || 1)) * 100);
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-medium mb-1">
+              <span class="text-slate-700">${esc(k)}</span>
+              <span class="text-slate-500">${v.count} pac. · <strong class="text-emerald-700">${formatMXN(v.rev)}</strong> (${pct}%)</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2">
+              <div class="bg-brand-700 h-2 rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      }).join('') || '<p class="text-xs text-slate-400">Sin órdenes registradas aún.</p>';
+
+      document.getElementById('dash-lowstock').innerHTML = lowItems.map(i => `
+        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 flex justify-between items-center">
+          <div class="min-w-0 pr-2">
+            <p class="text-xs font-bold text-rose-900 truncate">${esc(i.name)}</p>
+            <p class="text-[11px] text-rose-700">Stock: <strong>${i.stock}</strong> / Mín: ${i.min}</p>
+          </div>
+          <button onclick="restockItem('${i.id}', 20)" class="text-[11px] bg-white border border-rose-300 text-rose-700 hover:bg-rose-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition">+20</button>
+        </div>
+      `).join('') || '<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">Inventario en niveles óptimos.</div>';
+
+      // Monthly Revenue Bar Chart
+      const chartEl = document.getElementById('dash-monthly-chart');
+      if (chartEl) {
+        const monthMap = {};
+        const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+        orders.forEach(o => {
+          const ym = (o.date || '').slice(0, 7);
+          if (ym) monthMap[ym] = (monthMap[ym] || 0) + Number(o.total || 0);
+        });
+        const sortedMonths = Object.keys(monthMap).sort().slice(-12);
+        const maxVal = Math.max(...sortedMonths.map(k => monthMap[k]), 1);
+        chartEl.innerHTML = sortedMonths.length ? sortedMonths.map(k => {
+          const hPct = Math.max(8, Math.round((monthMap[k] / maxVal) * 100));
+          const mIdx = parseInt(k.slice(5, 7), 10) - 1;
+          const label = `${monthNames[mIdx] || k.slice(5, 7)} '${k.slice(2, 4)}`;
+          return `
+            <div class="flex-1 flex flex-col items-center justify-end h-full min-w-[24px] group">
+              <span class="text-[9px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition mb-1">${formatMXN(monthMap[k])}</span>
+              <div class="w-full max-w-[38px] bg-gradient-to-t from-brand-700 to-teal-400 rounded-t-lg transition-all duration-300" style="height:${hPct}%" title="${label}: ${formatMXN(monthMap[k])}"></div>
+              <span class="text-[9px] text-slate-500 font-medium mt-1.5 whitespace-nowrap">${label}</span>
+            </div>`;
+        }).join('') : '<p class="text-xs text-slate-400 m-auto">Sin datos suficientes para graficar este periodo.</p>';
+      }
+
+      // Service Split (Domicilio vs En Lab)
+      const splitEl = document.getElementById('dash-service-split');
+      if (splitEl) {
+        const labCount = orders.length - homeCount;
+        const homePct = orders.length ? Math.round((homeCount / orders.length) * 100) : 0;
+        const labPct = orders.length ? 100 - homePct : 0;
+        splitEl.innerHTML = `
+          <div class="w-full h-3 rounded-full overflow-hidden flex bg-slate-100">
+            <div class="bg-brand-700 h-full" style="width:${homePct}%"></div>
+            <div class="bg-sky-400 h-full" style="width:${labPct}%"></div>
+          </div>
+          <div class="flex justify-between text-[11px] font-semibold">
+            <span class="text-brand-800"><i class="fa-solid fa-house-medical mr-1"></i> Domicilio: ${homeCount} (${homePct}%)</span>
+            <span class="text-sky-700"><i class="fa-solid fa-flask mr-1"></i> En Lab: ${labCount} (${labPct}%)</span>
+          </div>`;
+      }
+
+      // Top Requested Tests
+      const topTestsEl = document.getElementById('dash-top-tests');
+      if (topTestsEl) {
+        const tCount = {};
+        orders.forEach(o => (o.tests || []).forEach(tid => { tCount[tid] = (tCount[tid] || 0) + 1; }));
+        const top = Object.entries(tCount).sort((a, b) => b[1] - a[1]).slice(0, 4);
+        topTestsEl.innerHTML = top.map(([tid, cnt]) => {
+          const cat = state.catalog.find(c => c.id === tid);
+          const name = cat ? cat.name : tid;
+          return `<div class="flex justify-between items-center text-xs"><span class="text-slate-700 truncate pr-2">${name}</span><span class="font-bold bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md">${cnt}</span></div>`;
+        }).join('') || '<p class="text-xs text-slate-400">Sin estudios aún.</p>';
+      }
+    }
+    // ==================== INVENTARIO Y PROYECCIÓN ====================
+    function renderInventory() {
+      const tbody = document.getElementById('inventory-table-body');
+      if (!tbody) return;
+      tbody.innerHTML = state.inventory.map(item => {
+        const isLow = item.stock <= item.min;
+        const statusBadge = isLow
+          ? '<span class="bg-rose-100 text-rose-700 font-bold text-[10px] px-2 py-0.5 rounded-full">Stock Bajo</span>'
+          : '<span class="bg-emerald-100 text-emerald-700 font-bold text-[10px] px-2 py-0.5 rounded-full">Óptimo</span>';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3 font-semibold text-slate-900">${esc(item.name)}${Features.expiryBadge(item)}</td>
+            <td class="px-4 py-3 text-xs text-slate-500">${esc(item.category)}</td>
+            <td class="px-4 py-3 font-bold ${isLow ? 'text-rose-600' : 'text-slate-900'}">${item.stock} ${esc(item.unit)}</td>
+            <td class="px-4 py-3 text-xs text-slate-500">${item.min}</td>
+            <td class="px-4 py-3 text-xs font-medium text-slate-700">${formatMXN(item.unitCost)}</td>
+            <td class="px-4 py-3">${statusBadge}</td>
+            <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+              <button onclick="openInventoryModal('${item.id}')" title="Editar insumo, precio o stock" class="text-[11px] bg-slate-100 text-slate-700 hover:bg-brand-700 hover:text-white font-bold px-2.5 py-1 rounded-lg transition"><i class="fa-solid fa-pen"></i></button>
+              <button onclick="restockItem('${item.id}', 10)" class="text-[11px] bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition">+10</button>
+              <button onclick="useItem('${item.id}', 1)" class="text-[11px] bg-amber-50 text-amber-700 hover:bg-amber-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition">-1</button>
+              <button onclick="deleteInventoryItem('${item.id}')" title="Eliminar" class="text-[11px] bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition"><i class="fa-solid fa-trash"></i></button>
+            </td>
+          </tr>`;
+      }).join('');
+      renderInventoryForecast();
+      renderMovementHistory();
+    }
+
+    function openInventoryModal(editId = null) {
+      const modal = document.getElementById('inventory-modal');
+      const title = document.getElementById('inv-modal-title');
+      if (!modal) return;
+      if (editId) {
+        const item = state.inventory.find(i => i.id === editId);
+        if (!item) return;
+        title.innerHTML = '<i class="fa-solid fa-pen text-brand-700"></i> Editar Insumo / Reactivo';
+        document.getElementById('inv-edit-id').value = item.id;
+        document.getElementById('inv-name').value = item.name;
+        document.getElementById('inv-category').value = item.category;
+        document.getElementById('inv-unit').value = item.unit;
+        document.getElementById('inv-stock').value = item.stock;
+        document.getElementById('inv-min').value = item.min;
+        document.getElementById('inv-cost').value = item.unitCost;
+        document.getElementById('inv-expiry').value = item.expiry || '';
+      } else {
+        title.innerHTML = '<i class="fa-solid fa-vials text-brand-700"></i> Nuevo Insumo / Reactivo';
+        document.getElementById('inv-edit-id').value = '';
+        document.getElementById('inv-name').value = '';
+        document.getElementById('inv-category').value = 'Tubo';
+        document.getElementById('inv-unit').value = 'pza';
+        document.getElementById('inv-stock').value = 0;
+        document.getElementById('inv-min').value = 10;
+        document.getElementById('inv-cost').value = 0;
+        document.getElementById('inv-expiry').value = '';
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeInventoryModal() {
+      const modal = document.getElementById('inventory-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveInventoryItem(e) {
+      e.preventDefault();
+      const editId = document.getElementById('inv-edit-id').value;
+      const name = document.getElementById('inv-name').value.trim();
+      const category = document.getElementById('inv-category').value;
+      const unit = document.getElementById('inv-unit').value.trim() || 'pza';
+      const stock = Math.max(0, Number(document.getElementById('inv-stock').value) || 0);
+      const min = Math.max(0, Number(document.getElementById('inv-min').value) || 0);
+      const unitCost = Math.max(0, Number(document.getElementById('inv-cost').value) || 0);
+
+      if (editId) {
+        const item = state.inventory.find(i => i.id === editId);
+        if (item) {
+          const diff = stock - item.stock;
+          item.name = name;
+          item.category = category;
+          item.unit = unit;
+          item.stock = stock;
+          item.min = min;
+          item.unitCost = unitCost;
+          item.expiry = document.getElementById('inv-expiry').value || '';
+          if (diff !== 0) {
+            logInventoryMovement(item.id, name, Math.abs(diff), diff > 0 ? 'entrada' : 'salida', 'Ajuste manual (Edición)');
+          }
+          showToast(`"${name}" actualizado correctamente.`);
+        }
+      } else {
+        const newId = 'inv_' + Date.now();
+        state.inventory.push({ id: newId, name, category, unit, stock, min, unitCost, expiry: document.getElementById('inv-expiry').value || '' });
+        if (stock > 0) {
+          logInventoryMovement(newId, name, stock, 'entrada', 'Alta de inventario inicial');
+        }
+        showToast(`"${name}" agregado al inventario.`);
+      }
+      saveState();
+      closeInventoryModal();
+      renderAll();
+    }
+
+    function deleteInventoryItem(id) {
+      const item = state.inventory.find(i => i.id === id);
+      if (!item) return;
+      openConfirmModal(
+        'Eliminar Insumo',
+        `¿Seguro que deseas eliminar "${esc(item.name)}" del inventario?`,
+        () => {
+          state.inventory = state.inventory.filter(i => i.id !== id);
+          saveState();
+          renderAll();
+          showToast(`"${item.name}" eliminado del inventario.`);
+        }
+      );
+    }
+
+    function restockItem(id, qty) {
+      const item = state.inventory.find(i => i.id === id);
+      if (!item) return;
+      item.stock += Number(qty);
+      logInventoryMovement(item.id, item.name, qty, 'entrada', 'Reposición rápida');
+      saveState();
+      renderAll();
+      showToast(`+${qty} ${item.unit} agregados a ${item.name}.`);
+    }
+
+    function useItem(id, qty) {
+      const item = state.inventory.find(i => i.id === id);
+      if (!item) return;
+      item.stock -= Number(qty);
+      logInventoryMovement(item.id, item.name, qty, 'salida', 'Uso manual / Control de calidad');
+      saveState();
+      renderAll();
+      showToast(`-${qty} ${item.unit} descontados de ${item.name}.`);
+    }
+
+    function setForecastDays(days) {
+      forecastDays = days;
+      const b7 = document.getElementById('calc-btn-7');
+      const b30 = document.getElementById('calc-btn-30');
+      if (b7 && b30) {
+        b7.className = days === 7 ? 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-teal-500 text-slate-950' : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-white';
+        b30.className = days === 30 ? 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-teal-500 text-slate-950' : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-white';
+      }
+      renderInventoryForecast();
+    }
+
+    function renderPOSCatalog() {
+      const el = document.getElementById('pos-catalog-grid');
+      if (!el) return;
+      const feeBadge = document.getElementById('pos-homedraw-fee-badge');
+      if (feeBadge) feeBadge.textContent = `+${formatMXN(state.settings.homeDrawFee)} MXN`;
+      const q = (document.getElementById('pos-catalog-search')?.value || '').toLowerCase();
+      const items = state.catalog.filter(t =>
+        (t.name || '').toLowerCase().includes(q) || (t.category || '').toLowerCase().includes(q)
+      );
+      el.innerHTML = items.map(t => {
+        const selected = state.posSelectedIds.includes(t.id);
+        return `
+          <button type="button" onclick="togglePOSTest('${t.id}')" class="text-left border rounded-xl p-3 flex justify-between items-center gap-2 transition ${selected ? 'border-brand-700 bg-teal-50 ring-2 ring-brand-600/30' : 'border-slate-200 bg-white hover:border-slate-300'}">
+            <div class="min-w-0">
+              <p class="font-semibold text-xs text-slate-900 truncate">${esc(t.name)}</p>
+              <p class="text-[11px] text-slate-500">${esc(t.category)} · ${esc(t.fasting)}</p>
+            </div>
+            <span class="font-bold text-xs whitespace-nowrap ${selected ? 'text-brand-800' : 'text-slate-700'}">${formatMXN(t.price)}</span>
+          </button>`;
+      }).join('');
+      updatePOSTotal();
+    }
+
+    function togglePOSTest(id) {
+      const idx = state.posSelectedIds.indexOf(id);
+      if (idx === -1) state.posSelectedIds.push(id);
+      else state.posSelectedIds.splice(idx, 1);
+      renderPOSCatalog();
+    }
+
+    function toggleHomeDrawFields() {
+      const checked = document.getElementById('pos-homedraw')?.checked;
+      document.getElementById('pos-homedraw-fields')?.classList.toggle('hidden', !checked);
+      updatePOSTotal();
+    }
+
+    function updatePOSTotal() {
+      const summaryEl = document.getElementById('pos-selected-summary');
+      const subEl = document.getElementById('pos-subtotal');
+      const homeRow = document.getElementById('pos-homedraw-row');
+      const homeCostEl = document.getElementById('pos-homedraw-cost');
+      const totEl = document.getElementById('pos-total');
+      if (!summaryEl || !totEl) return;
+
+      const selectedTests = state.posSelectedIds.map(id => state.catalog.find(t => t.id === id)).filter(Boolean);
+      const subtotal = selectedTests.reduce((s, t) => s + Number(t.price || 0), 0);
+      const homeDraw = Boolean(document.getElementById('pos-homedraw')?.checked);
+      const fee = homeDraw ? Number(state.settings.homeDrawFee || 0) : 0;
+
+      summaryEl.innerHTML = selectedTests.length
+        ? selectedTests.map(t => `<div class="flex justify-between items-center text-xs"><span class="truncate pr-2 text-slate-700 font-medium">• ${esc(t.name)}</span><span class="font-bold text-slate-900">${formatMXN(t.price)}</span></div>`).join('')
+        : '<p class="text-xs text-slate-400">Aún no has seleccionado estudios.</p>';
+
+      if (subEl) subEl.textContent = formatMXN(subtotal);
+      if (homeRow) homeRow.classList.toggle('hidden', !homeDraw);
+      if (homeCostEl) homeCostEl.textContent = formatMXN(fee);
+      totEl.textContent = formatMXN(subtotal + fee);
+    }
+
+    function createOrder(e) {
+      e.preventDefault();
+      if (!state.posSelectedIds.length) {
+        showToast('Selecciona al menos un estudio para registrar la orden.', 'warning');
+        return;
+      }
+      const patientName = document.getElementById('pos-name').value.trim();
+      const age = parseInt(document.getElementById('pos-age').value, 10) || 0;
+      const sex = document.getElementById('pos-sex').value;
+      const phone = document.getElementById('pos-phone').value.trim();
+      const referral = document.getElementById('pos-referral').value.trim() || 'Directo / Mostrador';
+      const homeDraw = document.getElementById('pos-homedraw').checked;
+      const address = homeDraw ? document.getElementById('pos-address').value.trim() : '';
+      const fastingNote = homeDraw ? document.getElementById('pos-fasting').value.trim() : '';
+
+      const selectedTests = state.posSelectedIds.map(id => state.catalog.find(t => t.id === id)).filter(Boolean);
+      const subtotal = selectedTests.reduce((s, t) => s + Number(t.price || 0), 0);
+      const total = subtotal + (homeDraw ? Number(state.settings.homeDrawFee || 0) : 0);
+
+      const year = new Date().getFullYear();
+      const id = C.nextFolio(state.orders, meta.deviceCode, year);
+
+      const order = {
+        id,
+        date: localDateStr(),
+        patientName,
+        age,
+        sex,
+        phone,
+        referral,
+        homeDraw,
+        address,
+        fastingNote,
+        tests: [...state.posSelectedIds],
+        total,
+        status: 'Pendiente',
+        results: {}
+      };
+
+      // Auto-deduct consumables from inventory and log movements
+      selectedTests.forEach(t => {
+        if (t.consumable && t.consumable !== 'none') {
+          const item = state.inventory.find(i => i.id === t.consumable);
+          if (item) {
+            item.stock -= 1; // final value recomputed from the ledger in saveState()
+            logInventoryMovement(item.id, item.name, 1, 'salida', `Orden ${id} (${esc(t.name)})`);
+          }
+        }
+      });
+
+      Features.onCreateOrder(order);
+      state.orders.unshift(order);
+      state.selectedOrderId = id;
+      state.posSelectedIds = [];
+      e.target.reset();
+      document.getElementById('pos-homedraw-fields')?.classList.add('hidden');
+      saveState();
+      renderAll();
+      showToast(`Orden ${id} registrada para ${patientName}.`);
+      switchTab('results');
+      renderResultsWorkspace();
+    }
+
+    function renderCatalogTable() {
+      const feeInp = document.getElementById('catalog-homedraw-fee');
+      if (feeInp) feeInp.value = state.settings.homeDrawFee;
+      const tbody = document.getElementById('catalog-table-body');
+      if (!tbody) return;
+      const q = (document.getElementById('catalog-filter')?.value || '').toLowerCase();
+      const rows = state.catalog.filter(t =>
+        (t.name || '').toLowerCase().includes(q) || (t.category || '').toLowerCase().includes(q)
+      );
+      tbody.innerHTML = rows.map(t => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5"><input type="text" id="cat-name-${t.id}" value="${esc(t.name)}" class="w-full px-2 py-1 rounded-lg border border-transparent hover:border-slate-300 focus:border-brand-600 text-sm font-semibold outline-none"></td>
+          <td class="px-4 py-2.5 text-xs text-slate-600">${esc(t.category)}</td>
+          <td class="px-4 py-2.5"><input type="text" id="cat-fast-${t.id}" value="${esc(t.fasting)}" class="w-full px-2 py-1 rounded-lg border border-transparent hover:border-slate-300 focus:border-brand-600 text-xs text-slate-600 outline-none"></td>
+          <td class="px-4 py-2.5"><input type="number" id="cat-price-${t.id}" value="${t.price}" class="w-24 px-2 py-1 rounded-lg border border-slate-300 text-sm font-bold text-right outline-none focus:ring-2 focus:ring-brand-600"></td>
+          <td class="px-4 py-2.5 text-right whitespace-nowrap">
+            <button onclick="Features.rangeEditor('${t.id}')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1 rounded-lg transition mr-1"><i class="fa-solid fa-sliders"></i> Rangos</button>
+            <button onclick="saveCatalogItem('${t.id}')" class="text-xs bg-brand-700 hover:bg-brand-800 text-white font-semibold px-3 py-1 rounded-lg transition">Guardar</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function saveCatalogItem(id) {
+      const t = state.catalog.find(x => x.id === id);
+      if (!t) return;
+      t.name = document.getElementById(`cat-name-${id}`).value.trim() || t.name;
+      t.fasting = document.getElementById(`cat-fast-${id}`).value.trim();
+      t.price = Math.max(0, Number(document.getElementById(`cat-price-${id}`).value) || 0);
+      saveState();
+      renderAll();
+      showToast(`"${t.name}" actualizado (${formatMXN(t.price)}).`);
+    }
+
+    function saveHomeDrawFee() {
+      const val = Math.max(0, Number(document.getElementById('catalog-homedraw-fee')?.value) || 0);
+      state.settings.homeDrawFee = val;
+      saveState();
+      renderAll();
+      showToast(`Cargo por Toma a Domicilio actualizado a ${formatMXN(val)} MXN.`);
+    }
+
+    function openNewTestModal() {
+      const m = document.getElementById('new-test-modal');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+    }
+    function closeNewTestModal() {
+      const m = document.getElementById('new-test-modal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    }
+    function addNewTest(e) {
+      e.preventDefault();
+      const name = document.getElementById('nt-name').value.trim();
+      const price = Number(document.getElementById('nt-price').value) || 0;
+      const category = document.getElementById('nt-category').value;
+      const fasting = document.getElementById('nt-fasting').value.trim();
+      const consumable = document.getElementById('nt-consumable').value;
+      state.catalog.push({ id: 'custom_' + Date.now(), name, price, category, fasting, consumable, params: [] });
+      saveState();
+      closeNewTestModal();
+      renderAll();
+      showToast(`Estudio "${name}" agregado al catálogo.`);
+    }
+
+    function logInventoryMovement(itemId, itemName, qty, type, reason, deviceOverride = null) {
+      if (!state.movements) state.movements = [];
+      state.movements.unshift({
+        id: 'mov_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        date: new Date().toISOString(),
+        itemId,
+        itemName,
+        qty: Number(qty),
+        type,
+        device: deviceOverride || getDeviceLabel(),
+        reason
+      });
+    }
+
+    function renderInventoryForecast() {
+      const bufferPct = Number(document.getElementById('calc-buffer')?.value || 0);
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - forecastDays);
+      let totalBudget = 0;
+
+      const rows = state.inventory.map(item => {
+        const consumed = (state.movements || [])
+          .filter(m => m.itemId === item.id && m.type === 'salida' && new Date(m.date) >= cutoff)
+          .reduce((sum, m) => sum + Number(m.qty || 0), 0);
+
+        const dailyAvg = consumed / forecastDays;
+        const projected = Math.ceil(consumed * (1 + bufferPct / 100));
+        const toBuy = Math.max(0, projected - item.stock);
+        const estCost = toBuy * Number(item.unitCost || 0);
+        totalBudget += estCost;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 font-semibold text-slate-900">${esc(item.name)}</td>
+            <td class="px-4 py-2.5 text-center font-medium text-slate-700">${consumed} ${esc(item.unit)}</td>
+            <td class="px-4 py-2.5 text-center text-xs text-slate-500">${dailyAvg.toFixed(1)} / día</td>
+            <td class="px-4 py-2.5 text-center font-bold ${item.stock <= item.min ? 'text-rose-600' : 'text-slate-800'}">${item.stock}</td>
+            <td class="px-4 py-2.5 text-center font-semibold text-brand-700">${projected}</td>
+            <td class="px-4 py-2.5 text-center">
+              ${toBuy > 0 ? `<span class="bg-amber-100 text-amber-800 font-bold text-xs px-2.5 py-0.5 rounded-full">Comprar ${toBuy}</span>` : '<span class="text-xs text-emerald-600 font-semibold">Cubierto</span>'}
+            </td>
+            <td class="px-4 py-2.5 text-right font-bold ${estCost > 0 ? 'text-slate-900' : 'text-slate-400'}">${formatMXN(estCost)}</td>
+          </tr>`;
+      }).join('');
+
+      document.getElementById('forecast-table-body').innerHTML = rows;
+      document.getElementById('calc-total-budget').textContent = `${formatMXN(totalBudget)} MXN`;
+    }
+
+    function renderMovementHistory() {
+      const q = (document.getElementById('mov-search')?.value || '').toLowerCase();
+      const typeFilter = document.getElementById('mov-type-filter')?.value || 'all';
+      const list = (state.movements || []).filter(m => {
+        const matchText = (m.itemName || '').toLowerCase().includes(q) || (m.reason || '').toLowerCase().includes(q);
+        const matchType = typeFilter === 'all' || m.type === typeFilter;
+        return matchText && matchType;
+      });
+      document.getElementById('movements-table-body').innerHTML = list.map(m => {
+        const dtObj = new Date(m.date);
+        const dt = dtObj.toLocaleDateString('es-MX', { year: 'numeric', month: 'short', day: 'numeric' });
+        const tm = dtObj.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+        const dev = m.device || 'Computadora (PC)';
+        const devIcon = dev.includes('Celular') ? 'fa-mobile-screen-button text-teal-600' : dev.includes('Tablet') ? 'fa-tablet-screen-button text-indigo-600' : 'fa-desktop text-slate-500';
+        const signed = m.type === 'entrada' ? Number(m.qty) : m.type === 'salida' ? -Number(m.qty) : Number(m.qty);
+        const badge = m.type === 'entrada'
+          ? '<span class="bg-emerald-100 text-emerald-700 font-bold text-[10px] px-2 py-0.5 rounded-full">Entrada</span>'
+          : m.type === 'ajuste'
+            ? '<span class="bg-slate-200 text-slate-700 font-bold text-[10px] px-2 py-0.5 rounded-full">Ajuste</span>'
+            : '<span class="bg-amber-100 text-amber-700 font-bold text-[10px] px-2 py-0.5 rounded-full">Salida</span>';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 text-xs text-slate-700 whitespace-nowrap font-medium">${dt} <span class="text-slate-400 font-normal">· ${tm}</span></td>
+            <td class="px-4 py-2.5 font-medium text-slate-900">${esc(m.itemName)}</td>
+            <td class="px-4 py-2.5">${badge}</td>
+            <td class="px-4 py-2.5 text-center font-bold ${signed >= 0 ? 'text-emerald-700' : 'text-amber-700'}">${signed >= 0 ? '+' : ''}${signed}</td>
+            <td class="px-4 py-2.5 text-xs text-slate-600 whitespace-nowrap"><span class="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-0.5 rounded-lg font-medium"><i class="fa-solid ${devIcon}"></i> ${esc(dev)}</span></td>
+            <td class="px-4 py-2.5 text-xs text-slate-600">${esc(m.reason)}</td>
+          </tr>`;
+      }).join('') || '<tr><td colspan="6" class="text-center py-6 text-xs text-slate-400">Sin movimientos registrados.</td></tr>';
+    }
+
+    function exportInventoryCSV() {
+      const h = ['Fecha', 'Hora', 'Insumo', 'Tipo', 'Cantidad', 'Dispositivo', 'Motivo'];
+      const rows = (state.movements || []).map(m => {
+        const dtObj = new Date(m.date);
+        const tm = dtObj.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+        return [
+          m.date.split('T')[0],
+          tm,
+          `"${(m.itemName || '').replace(/"/g, '""')}"`,
+          m.type,
+          m.qty,
+          `"${(m.device || 'Computadora (PC)').replace(/"/g, '""')}"`,
+          `"${(m.reason || '').replace(/"/g, '""')}"`
+        ].join(',');
+      });
+      const blob = new Blob([[h.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Sigma_Laboratorio_Inventario_Movimientos_${todayStr}.csv`;
+      a.click();
+      showToast('Reporte de movimientos de inventario exportado (CSV).');
+    }
+
+    function resetInventoryDefaults() {
+      const fresh = C.migrate({ inventory: C.clone(DEFAULT_INVENTORY), movements: C.clone(DEFAULT_MOVEMENTS) });
+      state.inventory = fresh.inventory;
+      state.movements = fresh.movements;
+      saveState();
+      showToast('Inventario e historial demo restaurados.');
+      renderAll();
+    }
+
+    // ==================== ÓRDENES Y RESULTADOS ====================
+    function renderOrdersList() {
+      const el = document.getElementById('results-order-list');
+      if (!el) return;
+      const q = (document.getElementById('orders-search')?.value || '').toLowerCase();
+      const list = state.orders.filter(o => o.patientName.toLowerCase().includes(q) || o.id.toLowerCase().includes(q));
+      el.innerHTML = list.map(o => `
+        <button onclick="state.selectedOrderId='${o.id}'; renderOrdersList(); renderResultsWorkspace();" class="w-full text-left p-4 hover:bg-slate-50 transition ${state.selectedOrderId === o.id ? 'bg-teal-50/70 border-l-4 border-brand-700' : ''}">
+          <div class="flex justify-between items-center mb-1">
+            <span class="font-mono text-xs font-bold text-brand-700">${o.id}</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${o.status === 'Completado' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${o.status}</span>
+          </div>
+          <p class="font-semibold text-sm text-slate-900 truncate">${esc(o.patientName)}</p>
+          <p class="text-xs text-slate-500 mt-0.5">${formatMXN(o.total)} · ${o.date}${Features.balanceBadge(o)}</p>
+        </button>
+      `).join('') || '<p class="text-center py-8 text-xs text-slate-400">No hay órdenes.</p>';
+    }
+
+    function renderResultsWorkspace() {
+      const ws = document.getElementById('results-workspace');
+      const order = state.orders.find(o => o.id === state.selectedOrderId);
+      if (!order) return;
+
+      const sections = order.tests.map(tid => {
+        const t = state.catalog.find(x => x.id === tid);
+        if (!t) return '';
+        const params = t.params || [];
+        return `
+          <div class="border border-slate-200 rounded-xl overflow-hidden mb-4">
+            <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 font-bold text-sm text-slate-800">${esc(t.name)}</div>
+            <div class="divide-y divide-slate-100">
+              ${params.map(p => {
+                const val = order.results[p.key] ?? '';
+                const ev = C.evaluateResult(p, val, order.sex);
+                const isOut = !!ev.flag;
+                const flagColor = ev.flag === 'low' ? 'text-sky-600' : ev.flag === 'abnormal' ? 'text-amber-600' : 'text-rose-600';
+                const flag = isOut ? `<span class="text-[11px] font-bold ${flagColor}">${C.FLAG_LABEL[ev.flag]}</span>` : '';
+                const dl = (p.options || []).length ? `<datalist id="dl-${esc(p.key)}">${p.options.map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>` : '';
+                return `
+                  <div class="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="sm:w-2/5">
+                      <p class="text-sm font-medium text-slate-800">${esc(p.label)}</p>
+                      <p class="text-[11px] text-slate-400">Ref${p.byS ? ` (${esc(order.sex)})` : ''}: ${esc(ev.ref)} ${esc(p.unit)}</p>
+                    </div>
+                    <div class="flex items-center gap-2 sm:w-1/2">
+                      <input type="text" data-param="${esc(p.key)}" ${dl ? `list="dl-${esc(p.key)}" placeholder="Elegir o escribir…"` : ''} value="${esc(val)}" class="res-inp w-full px-3 py-1.5 rounded-lg border text-sm font-semibold outline-none ${isOut ? 'border-rose-400 bg-rose-50 text-rose-700' : 'border-slate-300 focus:ring-2 focus:ring-brand-600'}">${dl}
+                      <span class="text-xs text-slate-500 w-16">${esc(p.unit)}</span>
+                      <span class="w-24">${flag}</span>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }).join('');
+
+      ws.dataset.orderId = order.id;
+      ws.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
+          <div>
+            <span class="font-mono text-xs font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${order.id}</span>
+            <h3 class="text-xl font-bold text-slate-900 mt-1">${esc(order.patientName)}</h3>
+            <p class="text-xs text-slate-500">${order.age} años · ${esc(order.sex)} · WhatsApp: ${esc(order.phone)}</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="saveResults('${order.id}', false)" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-xl">Guardar</button>
+            <button onclick="saveResults('${order.id}', true)" class="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl">Completar</button>
+          </div>
+        </div>
+        ${sections}
+        <div class="pt-4 border-t border-slate-100 flex flex-wrap gap-3 justify-end">
+          ${Features.resultsButtons(order)}
+          <button onclick="printReport('${order.id}')" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-semibold px-4 py-2.5 rounded-xl flex items-center gap-2"><i class="fa-solid fa-print"></i> Imprimir / PDF</button>
+          <button onclick="sendWhatsAppResult('${order.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl flex items-center gap-2"><i class="fa-brands fa-whatsapp text-lg"></i> Enviar por WhatsApp</button>
+        </div>
+      `;
+    }
+
+    function saveResults(orderId, markDone) {
+      const o = state.orders.find(x => x.id === orderId);
+      if (!o) return;
+      // Only copy the boxes on screen if the screen is showing THIS order (avoids writing one patient's results into another's).
+      const ws = document.getElementById('results-workspace');
+      if (state.selectedOrderId === orderId && ws && ws.dataset.orderId === orderId) {
+        document.querySelectorAll('#results-workspace .res-inp').forEach(inp => { o.results[inp.dataset.param] = inp.value.trim(); });
+      }
+      if (markDone) o.status = 'Completado';
+      saveState();
+      showToast(markDone ? `Orden ${o.id} marcada como COMPLETADA.` : 'Resultados guardados.');
+      renderAll();
+      renderResultsWorkspace();
+    }
+
+    function sendWhatsAppResult(orderId) {
+      const o = state.orders.find(x => x.id === orderId);
+      if (!o) return;
+      saveResults(orderId, o.status === 'Completado');
+      let lines = [];
+      o.tests.forEach(tid => {
+        const t = state.catalog.find(x => x.id === tid);
+        if (!t) return;
+        lines.push(`\n*${t.name}:*`);
+        (t.params || []).forEach(p => {
+          const val = o.results[p.key];
+          if (!val) return;
+          const ev = C.evaluateResult(p, val, o.sex);
+          lines.push(`• ${p.label}: ${val} ${p.unit || ''}${ev.flag ? ` (${C.FLAG_LABEL[ev.flag]})` : ''}`.trimEnd());
+        });
+      });
+      const msg = `Hola *${o.patientName}*, sus resultados de *${state.settings.labName}* ya están listos.\nFolio: *${o.id}* | Fecha: ${o.date}${lines.join('\n')}\n\nLos valores marcados están fuera del rango de referencia; coméntelos con su médico.\nQuedo a sus órdenes.\n*${state.settings.qcName}*`;
+      const ph = o.phone.replace(/\D/g, '');
+      window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function printReport(orderId) {
+      const o = state.orders.find(x => x.id === orderId);
+      if (!o) return;
+      saveResults(orderId, o.status === 'Completado');
+      let rows = '';
+      o.tests.forEach(tid => {
+        const t = state.catalog.find(x => x.id === tid);
+        if (!t) return;
+        rows += `<tr class="bg-slate-100"><td colspan="4" class="px-3 py-2 font-bold text-sm">${esc(t.name)}</td></tr>`;
+        (t.params || []).forEach(p => {
+          const val = o.results[p.key] || 'Pendiente';
+          const ev = C.evaluateResult(p, val === 'Pendiente' ? '' : val, o.sex);
+          const flag = ev.flag ? ' ' + C.FLAG_LABEL[ev.flag] : '';
+          rows += `<tr class="border-b border-slate-200 text-sm"><td class="px-3 py-2">${esc(p.label)}</td><td class="px-3 py-2 font-bold ${flag ? 'text-rose-700' : ''}">${esc(val)}${flag}</td><td class="px-3 py-2">${esc(p.unit)}</td><td class="px-3 py-2 text-slate-600">${esc(ev.ref)}</td></tr>`;
+        });
+      });
+      document.getElementById('print-area').innerHTML = `
+        <div class="border-b-2 border-brand-700 pb-4 mb-6 flex justify-between items-start">
+          <div>
+            <h1 class="text-2xl font-extrabold text-brand-800">${esc(state.settings.labName)}</h1>
+            <p class="text-sm font-semibold">${esc(state.settings.qcName)} · Céd. Prof.: ${esc(state.settings.cedula)}</p>
+            <p class="text-xs text-slate-500">${esc(state.settings.address)} · Tel/WA: ${esc(state.settings.phone)}</p>
+          </div>
+          <div class="text-right">
+            <div class="barcode-font ml-auto mb-1"></div>
+            <p class="font-mono font-bold text-sm">${o.id}</p>
+            <p class="text-xs text-slate-500">Fecha: ${o.date}</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl mb-6 text-sm">
+          <div><strong>Paciente:</strong> ${esc(o.patientName)}</div>
+          <div><strong>Edad / Sexo:</strong> ${o.age} años / ${esc(o.sex)}</div>
+          <div><strong>Teléfono:</strong> ${esc(o.phone)}</div>
+          <div><strong>Médico / Origen:</strong> ${esc(o.referral)}</div>
+        </div>
+        <table class="w-full text-left border-collapse mb-8">
+          <thead><tr class="border-b-2 border-slate-800 text-xs uppercase"><th class="px-3 py-2">Estudio</th><th class="px-3 py-2">Resultado</th><th class="px-3 py-2">Unidades</th><th class="px-3 py-2">Referencia</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <div class="text-center border-t border-slate-300 pt-3 w-72 mx-auto mt-16">
+          <p class="font-bold text-sm">${esc(state.settings.qcName)}</p>
+          <p class="text-xs text-slate-500">Responsable Sanitario · Céd. Prof. ${esc(state.settings.cedula)}</p>
+        </div>`;
+      window.print();
+    }
+
+    // ==================== AGENDA A DOMICILIO ====================
+    function renderHomeDraws() {
+      const list = state.orders.filter(o => o.homeDraw);
+      const el = document.getElementById('homedraws-list');
+      el.innerHTML = list.map(o => {
+        const ph = o.phone.replace(/\D/g, '');
+        const msg = `Hola *${o.patientName}*, le confirmamos su *toma de muestras a domicilio* de *${state.settings.labName}*. Por favor mantener ayuno indicado.`;
+        return `
+          <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="font-mono text-xs font-bold text-brand-700">${o.id}</span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${o.status === 'Completado' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${o.status}</span>
+            </div>
+            <p class="font-bold text-slate-900">${esc(o.patientName)} (${o.age} años)</p>
+            <p class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> ${esc(o.address || 'El Castillo, Xalapa')}</p>
+            <p class="text-xs text-teal-700 font-medium"><i class="fa-solid fa-clock mr-1"></i> ${esc(o.fastingNote || 'Ayuno por confirmar')}</p>
+            <div class="pt-2 flex gap-2">
+              <a href="https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}" target="_blank" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 rounded-xl text-center transition"><i class="fa-brands fa-whatsapp mr-1"></i> Confirmar por WA</a>
+              <button onclick="state.selectedOrderId='${o.id}'; switchTab('results'); renderResultsWorkspace();" class="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold hover:bg-slate-100">Resultados</button>
+            </div>
+          </div>`;
+      }).join('') || '<p class="text-sm text-slate-400">No hay tomas a domicilio programadas.</p>';
+    }
+
+    // ==================== RECORDATORIOS 3 MESES ====================
+    function renderReminders() {
+      const el = document.getElementById('reminders-list');
+      const lastByPatient = new Map();
+      state.orders.forEach(o => {
+        const key = (o.phone || '').replace(/\D/g, '') || o.patientName.toLowerCase();
+        const cur = lastByPatient.get(key);
+        if (!cur || (o.date || '') > (cur.date || '')) lastByPatient.set(key, o);
+      });
+      const now = new Date(todayStr + 'T12:00:00');
+      const due = Array.from(lastByPatient.values())
+        .map(o => Object.assign({}, o, { _days: Math.round((now - new Date((o.date || todayStr) + 'T12:00:00')) / 86400000) }))
+        .filter(o => o._days >= 80 && o._days <= 120)
+        .sort((a, b) => b._days - a._days);
+      el.innerHTML = due.map(o => {
+        const ph = (o.phone || '').replace(/\D/g, '');
+        const msg = `Hola *${o.patientName}*, le saluda *${state.settings.qcName}* de *${state.settings.labName}*. Ya han pasado aproximadamente 3 meses desde su último estudio (${o.date}). Si su médico le solicitó control, estoy disponible para ir a domicilio en El Castillo.`;
+        return `
+          <div class="border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p class="font-bold text-slate-900 text-sm">${esc(o.patientName)} · <span class="text-slate-500 font-normal">${o.age} años</span></p>
+              <p class="text-xs text-slate-500">Última orden: ${o.date} (hace ${o._days} días, ${o.id}) · WhatsApp: ${esc(o.phone)}</p>
+            </div>
+            <a href="https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5 w-fit">
+              <i class="fa-brands fa-whatsapp text-sm"></i> Enviar Recordatorio
+            </a>
+          </div>`;
+      }).join('') || '<p class="text-sm text-slate-400">Ningún paciente cumple 3 meses (80 a 120 días) desde su último estudio.</p>';
+    }
+
+    // ==================== CONFIGURACIÓN Y RESPALDOS ====================
+    function fillSettingsForm() {
+      document.getElementById('set-labname').value = state.settings.labName;
+      document.getElementById('set-qcname').value = state.settings.qcName;
+      document.getElementById('set-cedula').value = state.settings.cedula;
+      document.getElementById('set-phone').value = state.settings.phone;
+      document.getElementById('set-address').value = state.settings.address;
+      document.getElementById('set-homedrawfee').value = state.settings.homeDrawFee;
+      const dc = document.getElementById('set-devicecode');
+      if (dc && document.activeElement !== dc) dc.value = meta.deviceCode || '';
+      const nf = document.getElementById('settings-next-folio');
+      if (nf) nf.textContent = C.nextFolio(state.orders, meta.deviceCode, new Date().getFullYear());
+      const sm = document.getElementById('settings-storage-mode');
+      if (sm) sm.textContent = storageMode;
+      const cc = document.getElementById('cloud-config');
+      if (cc && !cc.value) cc.value = localStorage.getItem('ikal_fb_config') || '';
+      updatePendingBadge();
+    }
+
+    function saveLabSettings(e) {
+      e.preventDefault();
+      state.settings.labName = document.getElementById('set-labname').value.trim();
+      state.settings.qcName = document.getElementById('set-qcname').value.trim();
+      state.settings.cedula = document.getElementById('set-cedula').value.trim();
+      state.settings.phone = document.getElementById('set-phone').value.trim();
+      state.settings.address = document.getElementById('set-address').value.trim();
+      state.settings.homeDrawFee = Math.max(0, Number(document.getElementById('set-homedrawfee').value) || 0);
+      saveState();
+      showToast('Configuración del laboratorio guardada.');
+      renderAll();
+    }
+
+    function confirmClearDemo() {
+      openConfirmModal(
+        'Salir del Modo Demo',
+        'Se eliminarán todas las órdenes de ejemplo para empezar desde cero con folios nuevos de este equipo (SIG-…). Tu Catálogo de Estudios y Precios se mantendrá intacto.',
+        () => {
+          state.orders = [];
+          state.selectedOrderId = null;
+          saveState();
+          showToast('Modo Demo desactivado. ¡Lista para tu primer paciente real!');
+          renderAll();
+        }
+      );
+    }
+
+    function downloadBlob(content, type, filename) {
+      const blob = new Blob([content], { type });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    function stampForFile() {
+      const d = new Date(); const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+    }
+
+    // ==================== INSTALL + BACKUP REMINDER ====================
+    let installPrompt = null;
+    const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault(); installPrompt = e;
+      document.getElementById('install-btn')?.classList.remove('hidden');
+    });
+    window.addEventListener('appinstalled', () => { document.getElementById('install-btn')?.classList.add('hidden'); showToast('App instalada. Ábrela desde tu escritorio o pantalla de inicio.'); });
+    async function installApp() {
+      if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; document.getElementById('install-btn')?.classList.add('hidden'); return; }
+      if (isIOS()) showToast('En iPhone: botón Compartir (cuadro con flecha) → "Agregar a pantalla de inicio".', 'warning');
+    }
+    function showInstallHintIfNeeded() {
+      if (!isStandalone() && isIOS() && location.protocol === 'https:') document.getElementById('install-btn')?.classList.remove('hidden');
+    }
+    function backupReminder() {
+      if (localStorage.getItem('ikal_fb_config') || !state.orders.length) return;
+      const days = meta.lastExport ? Math.floor((Date.now() - meta.lastExport) / 86400000) : null;
+      if (days === null || days >= 3) {
+        setTimeout(() => showToast(days === null ? 'Aún no has guardado un respaldo en este equipo. Configuración → Guardar Respaldo.' : `Último respaldo hace ${days} días. Guarda uno nuevo en Google Drive.`, 'warning'), 1500);
+      }
+    }
+
+    function exportJSON() {
+      const data = Object.assign({ exportedAt: new Date().toISOString(), exportedBy: meta.deviceCode }, window.getSerializableState());
+      downloadBlob(JSON.stringify(data), 'application/json', `Sigma_Laboratorio_Respaldo_${meta.deviceCode}_${stampForFile()}.json`);
+      meta.lastExport = Date.now(); kvSet('meta', meta);
+      showToast('Respaldo JSON descargado. Súbelo a tu carpeta de Google Drive.');
+    }
+
+    function readJSONFile(e, cb) {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        let parsed;
+        try { parsed = JSON.parse(ev.target.result); } catch (err) { showToast('El archivo no es un JSON válido.', 'error'); return; }
+        if (!parsed || !Array.isArray(parsed.orders) || !Array.isArray(parsed.catalog)) { showToast('Este JSON no es un respaldo de Sigma Laboratorio.', 'error'); return; }
+        cb(parsed);
+      };
+      r.readAsText(f);
+    }
+
+    // Full replace: only for disaster recovery. Asks first, and keeps a safety copy.
+    function importJSON(e) {
+      readJSONFile(e, parsed => {
+        openConfirmModal('Restaurar respaldo (reemplazar todo)',
+          `Se reemplazarán TODOS los datos de este equipo (${state.orders.length} órdenes) por los del archivo (${parsed.orders.length} órdenes). Para juntar datos de la PC y el celular usa "Combinar". Antes de reemplazar se descargará una copia de seguridad automática.`,
+          () => {
+            exportJSON();
+            const s = C.migrate(parsed);
+            applyState(s, [], false);
+            window.IkalApp.queueAll();
+            showToast('Respaldo restaurado.');
+          });
+      });
+    }
+
+    function mergeJSON(e) {
+      readJSONFile(e, incoming => {
+        const r = C.merge(window.getSerializableState(), incoming);
+        applyState(r.state, r.changed, true);
+        const o = r.stats.byCol.orders || { added: 0, updated: 0, deleted: 0 };
+        const m = r.stats.byCol.movements || { added: 0 };
+        showToast(`Fusión segura: +${o.added} órdenes, ${o.updated} actualizadas, ${r.stats.deleted} eliminadas, +${m.added} movimientos${r.stats.renamed ? `, ${r.stats.renamed} folios duplicados conservados` : ''}.`);
+      });
+    }
+
+    // Kept for compatibility with older code paths/tests.
+    function mergeStateObjects(incoming) {
+      const r = C.merge(window.getSerializableState(), incoming);
+      applyState(r.state, r.changed, true);
+      const o = r.stats.byCol.orders || { added: 0, updated: 0 };
+      return { addedOrders: o.added, updatedOrders: o.updated, addedMovements: (r.stats.byCol.movements || { added: 0 }).added, addedTests: (r.stats.byCol.catalog || { added: 0 }).added };
+    }
+
+    // Stress test runs on a COPY of the data: your real patients are never touched.
+    function runTwoYearMergeTest() {
+      const t0 = performance.now();
+      const pc = { id: 'dev-test-pc', s: C.migrate(window.getSerializableState()) };
+      const ph = { id: 'dev-test-cel', s: C.migrate(window.getSerializableState()) };
+      [pc, ph].forEach(d => { d.idx = C.buildIndex(d.s); });
+      const names = ['María', 'José', 'Guadalupe', 'Juan', 'Rosa', 'Carlos', 'Elena', 'Pedro', 'Sofía', 'Alberto'];
+      const testIds = state.catalog.map(t => t.id);
+      const addOrders = (d, code, n, now) => {
+        for (let i = 0; i < n; i++) {
+          const year = 2024 + (i % 3);
+          d.s.orders.push({ id: C.nextFolio(d.s.orders, code, year), date: `${year}-${String(1 + i % 12).padStart(2, '0')}-15`,
+            patientName: `${names[i % names.length]} Prueba ${i}`, age: 20 + i % 60, sex: i % 2 ? 'Masculino' : 'Femenino', phone: '2280000000',
+            referral: 'Prueba', homeDraw: i % 3 === 0, address: '', fastingNote: '', tests: [testIds[i % testIds.length]], total: 300, status: 'Pendiente', results: {} });
+          d.s.movements.push({ id: C.randomId('mov'), date: new Date(now).toISOString(), itemId: 'tube_yellow', itemName: 'Tubo', qty: 1, type: 'salida', reason: 'Prueba' });
+        }
+        d.idx = C.stamp(d.s, d.idx, d.id, now).index;
+      };
+      addOrders(pc, 'TESTPC', 750, Date.now());
+      addOrders(ph, 'TESTCE', 750, Date.now() + 1);
+      // The phone finishes results for 100 PC orders it received earlier
+      const a = C.merge(ph.s, pc.s).state; a.orders.filter(o => o.id.includes('TESTPC')).slice(0, 100).forEach(o => { o.status = 'Completado'; o.results = { x: '1' }; });
+      C.stamp(a, C.buildIndex(C.merge(ph.s, pc.s).state), ph.id, Date.now() + 5);
+      const m1 = C.merge(pc.s, a).state, m2 = C.merge(a, pc.s).state, again = C.merge(m1, a);
+      const before = state.orders.length;
+      const ok = m1.orders.length === before + 1500 && JSON.stringify(m1.orders.map(o => o.id).sort()) === JSON.stringify(m2.orders.map(o => o.id).sort())
+        && again.stats.added === 0 && m1.orders.filter(o => o.id.includes('TESTPC') && o.status === 'Completado').length === 100;
+      const kb = (new Blob([JSON.stringify(m1)]).size / 1024).toFixed(0);
+      const ms = (performance.now() - t0).toFixed(0);
+      const report = document.getElementById('merge-test-report');
+      report.classList.remove('hidden');
+      report.innerHTML = `
+        <p class="font-bold ${ok ? 'text-emerald-700' : 'text-rose-700'}">${ok ? '✔' : '✖'} Simulación PC + Celular (1,500 órdenes, 3 años) en ${ms} ms</p>
+        <p>• Órdenes tras combinar: <strong>${m1.orders.length}</strong> (esperado ${before + 1500})</p>
+        <p>• Mismo resultado sin importar el orden de combinación: <strong>${ok ? 'Sí' : 'No'}</strong></p>
+        <p>• Duplicados al combinar dos veces: <strong>${again.stats.added}</strong></p>
+        <p>• Tamaño del respaldo con 1,500 órdenes: <strong>${kb} KB</strong></p>
+        <p class="text-[11px] text-indigo-700 pt-1">Se ejecutó sobre una copia. Tus datos reales no se modificaron.</p>`;
+    }
+
+    function exportCSV() {
+      const h = ['Folio', 'Fecha', 'Paciente', 'Edad', 'Sexo', 'Telefono', 'ReferidoPor', 'Domicilio', 'TotalMXN', 'Estado', 'Estudios', 'Direccion'];
+      const rows = state.orders.map(o => [o.id, o.date, o.patientName, o.age, o.sex, o.phone, o.referral, o.homeDraw ? 'Si' : 'No', o.total, o.status,
+        (o.tests || []).map(id => (state.catalog.find(t => t.id === id) || { name: id }).name).join(' | '), o.address || '']);
+      downloadBlob(C.toCSV([h, ...rows]), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Ordenes_${stampForFile()}.csv`);
+      showToast('Archivo Excel (CSV) exportado.');
+    }
+
+    function importCSV(e) {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        const rows = C.parseCSV(ev.target.result);
+        if (rows.length < 2) { showToast('El CSV está vacío.', 'warning'); return; }
+        const head = rows[0].map(x => x.trim().toLowerCase());
+        const col = (row, name, i) => { const j = head.indexOf(name); return (j >= 0 ? row[j] : row[i]) ?? ''; };
+        const existing = new Set(state.orders.map(o => o.id));
+        let added = 0, skipped = 0;
+        rows.slice(1).forEach((row, i) => {
+          const id = col(row, 'folio', 0).trim() || C.nextFolio(state.orders, meta.deviceCode + 'I', new Date().getFullYear());
+          if (existing.has(id)) { skipped++; return; }
+          const testNames = col(row, 'estudios', 10).split('|').map(s => s.trim()).filter(Boolean);
+          const tests = testNames.map(n => (state.catalog.find(t => t.name === n || t.id === n) || {}).id).filter(Boolean);
+          state.orders.push({
+            id, date: col(row, 'fecha', 1).trim() || todayStr, patientName: col(row, 'paciente', 2).trim(),
+            age: parseInt(col(row, 'edad', 3), 10) || 0, sex: col(row, 'sexo', 4).trim() || 'Femenino', phone: col(row, 'telefono', 5).trim(),
+            referral: col(row, 'referidopor', 6).trim() || 'Importado CSV', homeDraw: col(row, 'domicilio', 7).trim().toLowerCase() === 'si',
+            address: col(row, 'direccion', 11).trim(), fastingNote: '', tests, total: parseFloat(String(col(row, 'totalmxn', 8)).replace(/[$,\s]/g, '')) || 0,
+            status: col(row, 'estado', 9).trim() || 'Completado', results: {}
+          });
+          existing.add(id); added++;
+        });
+        state.orders.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        saveState();
+        renderAll();
+        showToast(`${added} órdenes importadas desde CSV${skipped ? ` (${skipped} ya existían)` : ''}.`);
+      };
+      r.readAsText(f);
+    }
+
+    // ==================== INIT ====================
+    window.addEventListener('DOMContentLoaded', async () => {
+      await loadState();
+      renderAll();
+      showInstallHintIfNeeded();
+      backupReminder();
+      Features.init();
+      if (window.IkalCloud) window.IkalCloud.start();
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW', err));
+      }
+    });
+  </script>
+  <script src="features.js?v=3.3.0"></script>
+</body>
+
+</html>

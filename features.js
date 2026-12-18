@@ -1,0 +1,550 @@
+/*
+ * Sigma Laboratorio — v3.3 features (loaded after the main script; uses its globals:
+ * state, saveState, applyState, renderAll, esc, C, showToast, formatMXN, meta, kvSet, idb, localDateStr…).
+ *   Payments + caja · Pacientes (historial y tendencias) · Editor de rangos · Caducidad de insumos
+ *   PDF para WhatsApp · Reporte por médico · PIN de bloqueo · Carpeta de sincronización (PC)
+ */
+(function () {
+  'use strict';
+  const F = window.Features = {};
+  const $ = id => document.getElementById(id);
+  const money = v => formatMXN(Number(v) || 0);
+  const METHODS = ['Efectivo', 'Transferencia', 'Tarjeta'];
+  const INP = 'w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600';
+  const LBL = 'block text-xs font-semibold text-slate-700 mb-1 mt-2';
+  const BTN = 'text-xs font-semibold px-3 py-2 rounded-lg transition';
+  const today = () => localDateStr();
+
+  // ==================== generic modal ====================
+  function formModal(title, bodyHtml, onSave, saveLabel, wide) {
+    let m = $('feature-modal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'feature-modal';
+      m.className = 'fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-4 no-print';
+      document.body.appendChild(m);
+    }
+    m.innerHTML = `
+      <div class="bg-white rounded-2xl shadow-2xl w-full ${wide ? 'max-w-5xl' : 'max-w-md'} max-h-[90vh] flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-100 font-bold text-slate-900">${esc(title)}</div>
+        <div class="px-5 py-3 overflow-y-auto flex-1" id="fm-body">${bodyHtml}</div>
+        <div class="px-5 py-3 border-t border-slate-100 flex justify-end gap-2">
+          <button type="button" id="fm-cancel" class="${BTN} bg-slate-100 text-slate-700">Cancelar</button>
+          <button type="button" id="fm-save" class="${BTN} bg-brand-700 hover:bg-brand-800 text-white">${esc(saveLabel || 'Guardar')}</button>
+        </div>
+      </div>`;
+    const close = () => { m.classList.add('hidden'); m.classList.remove('flex'); };
+    m.querySelector('#fm-cancel').onclick = close;
+    m.querySelector('#fm-save').onclick = async () => { if ((await onSave()) !== false) close(); };
+    m.classList.remove('hidden'); m.classList.add('flex');
+    return m;
+  }
+
+  // ==================== 1. PAYMENTS + CAJA ====================
+  F.balance = o => C.balanceOf(o, state.payments);
+  F.paidOf = o => (state.payments || []).filter(p => p.orderId === o.id).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+
+  function addPayment(orderId, amount, method) {
+    state.payments.push({ id: C.randomId('pay'), orderId, date: today(), time: new Date().toISOString(),
+      amount: Math.round(Number(amount) * 100) / 100, method, device: meta.deviceCode });
+  }
+
+  /** Called by createOrder() before the order is saved. */
+  F.onCreateOrder = function (order) {
+    order.payTracked = true;
+    const raw = String($('pos-paid')?.value ?? '').trim();
+    const amt = raw === '' ? order.total : Math.max(0, Math.min(order.total, Number(raw) || 0));
+    if (amt > 0) addPayment(order.id, amt, $('pos-paymethod')?.value || 'Efectivo');
+    if ($('pos-paid')) $('pos-paid').value = '';
+  };
+
+  F.payDialog = function (orderId) {
+    const o = state.orders.find(x => x.id === orderId); if (!o) return;
+    const bal = F.balance(o);
+    formModal(`Registrar pago · ${o.id}`, `
+      <p class="text-sm text-slate-700">${esc(o.patientName)} · Total ${money(o.total)} · Pagado ${money(F.paidOf(o))}</p>
+      <p class="text-sm font-bold text-rose-700 mt-1">Saldo: ${money(bal)}</p>
+      <label class="${LBL}">Monto recibido (MXN)</label><input id="fm-amount" type="number" min="1" step="1" value="${bal}" class="${INP}">
+      <label class="${LBL}">Forma de pago</label><select id="fm-method" class="${INP}">${METHODS.map(m => `<option>${m}</option>`).join('')}</select>`,
+      () => {
+        const a = Number($('fm-amount').value) || 0;
+        if (a <= 0) { showToast('Escribe un monto mayor a 0.', 'warning'); return false; }
+        addPayment(o.id, a, $('fm-method').value);
+        saveState(); renderAll(); if (state.selectedOrderId === o.id) renderResultsWorkspace();
+        showToast(`Pago de ${money(a)} registrado.`);
+      }, 'Registrar pago');
+  };
+
+  F.balanceBadge = function (o) {
+    const b = F.balance(o);
+    return b > 0 ? `<span class="text-[10px] font-bold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full ml-1">Debe ${money(b)}</span>` : '';
+  };
+
+  function renderCash() {
+    const el = $('cash-content'); if (!el) return;
+    const day = $('cash-day')?.value || today();
+    const close = C.cashClose(state.payments, day);
+    const pays = state.payments.filter(p => p.date === day).sort((a, b) => (b.time || '').localeCompare(a.time || ''));
+    const owed = state.orders.map(o => ({ o, b: F.balance(o) })).filter(x => x.b > 0).sort((a, b) => (a.o.date || '').localeCompare(b.o.date || ''));
+    const totalOwed = owed.reduce((s, x) => s + x.b, 0);
+    const name = id => (state.orders.find(o => o.id === id) || {}).patientName || '—';
+    el.innerHTML = `
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200"><p class="text-xs text-slate-500">Cobrado el ${esc(day)}</p><p class="text-2xl font-extrabold text-emerald-700">${money(close.total)}</p><p class="text-[11px] text-slate-400">${close.count} pago(s)</p></div>
+        ${METHODS.map(m => `<div class="bg-white rounded-2xl p-4 border border-slate-200"><p class="text-xs text-slate-500">${m}</p><p class="text-xl font-bold text-slate-900">${money(close.byMethod[m] || 0)}</p></div>`).join('')}
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center"><h3 class="font-bold text-sm">Pagos del día</h3>
+            <div class="flex gap-2"><button onclick="Features.cashCSV()" class="${BTN} bg-emerald-600 text-white"><i class="fa-solid fa-file-excel"></i> CSV</button>
+            <button onclick="Features.cashWhatsApp()" class="${BTN} bg-slate-800 text-white"><i class="fa-brands fa-whatsapp"></i> Enviarme el corte</button></div></div>
+          <table class="w-full text-sm"><tbody>${pays.map(p => `<tr class="border-b border-slate-100"><td class="px-4 py-2 text-xs text-slate-500">${new Date(p.time || p.date).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</td><td class="px-2 py-2 font-mono text-xs hidden sm:table-cell">${esc(p.orderId)}</td><td class="px-2 py-2">${esc(name(p.orderId))}</td><td class="px-2 py-2 text-xs">${esc(p.method)}</td><td class="px-4 py-2 text-right font-bold">${money(p.amount)}</td></tr>`).join('') || '<tr><td class="px-4 py-6 text-center text-xs text-slate-400">Sin pagos este día.</td></tr>'}</tbody></table>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-100 flex justify-between"><h3 class="font-bold text-sm">Por cobrar</h3><span class="text-sm font-bold text-rose-700">${money(totalOwed)}</span></div>
+          <div class="divide-y divide-slate-100">${owed.map(x => `<div class="px-4 py-2 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-sm font-semibold truncate">${esc(x.o.patientName)}</p><p class="text-[11px] text-slate-500 font-mono">${esc(x.o.id)} · ${esc(x.o.date)}</p></div><div class="flex items-center gap-2"><span class="text-sm font-bold text-rose-700">${money(x.b)}</span><button onclick="Features.payDialog('${esc(x.o.id)}')" class="${BTN} bg-brand-700 text-white">Cobrar</button></div></div>`).join('') || '<p class="px-4 py-6 text-center text-xs text-slate-400">Nadie debe. 🎉</p>'}</div>
+        </div>
+      </div>`;
+  }
+  F.cashCSV = function () {
+    const day = $('cash-day')?.value || today();
+    const rows = state.payments.filter(p => p.date === day).map(p => [p.date, p.time ? new Date(p.time).toLocaleTimeString('es-MX') : '', p.orderId, (state.orders.find(o => o.id === p.orderId) || {}).patientName || '', p.method, p.amount, p.device || '']);
+    downloadBlob(C.toCSV([['Fecha', 'Hora', 'Folio', 'Paciente', 'Forma de pago', 'Monto', 'Equipo'], ...rows]), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Corte_${day}.csv`);
+  };
+  F.cashWhatsApp = function () {
+    const day = $('cash-day')?.value || today();
+    const c = C.cashClose(state.payments, day);
+    const msg = `*Corte de caja ${day}* — ${state.settings.labName}\nTotal: ${money(c.total)} (${c.count} pagos)\n` + METHODS.map(m => `• ${m}: ${money(c.byMethod[m] || 0)}`).join('\n');
+    const ph = String(state.settings.phone || '').replace(/\D/g, '');
+    window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}`, '_blank');
+  };
+
+  // ==================== 2. PACIENTES ====================
+  let selectedPatient = null;
+  function renderPatients() {
+    const list = $('patients-list'); if (!list) return;
+    const q = ($('patients-search')?.value || '').toLowerCase();
+    const pts = C.groupPatients(state.orders).filter(p => !q || (p.name || '').toLowerCase().includes(q) || p.phone.includes(q));
+    list.innerHTML = pts.slice(0, 300).map(p => {
+      const owed = p.visits.reduce((s, o) => s + F.balance(o), 0);
+      return `<button onclick="Features.showPatient('${esc(p.key)}')" class="w-full text-left p-3 hover:bg-slate-50 ${selectedPatient === p.key ? 'bg-teal-50/70 border-l-4 border-brand-700' : ''}">
+        <p class="font-semibold text-sm text-slate-900 truncate">${esc(p.name)}${owed > 0 ? ` <span class="text-[10px] font-bold text-rose-700">debe ${money(owed)}</span>` : ''}</p>
+        <p class="text-[11px] text-slate-500">${p.visits.length} visita(s) · última ${esc(p.lastDate)} · ${esc(p.phone || 'sin tel.')}</p></button>`;
+    }).join('') || '<p class="p-6 text-center text-xs text-slate-400">Sin pacientes.</p>';
+    if (selectedPatient) F.showPatient(selectedPatient, true);
+  }
+
+  function sparkline(values) {
+    if (values.length < 2) return '';
+    const w = 120, h = 28, min = Math.min(...values), max = Math.max(...values), span = (max - min) || 1;
+    const pts = values.map((v, i) => `${(i / (values.length - 1) * w).toFixed(1)},${(h - 3 - (v - min) / span * (h - 6)).toFixed(1)}`).join(' ');
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="inline-block"><polyline points="${pts}" fill="none" stroke="#0f766e" stroke-width="2"/></svg>`;
+  }
+
+  F.showPatient = function (key, quiet) {
+    selectedPatient = key;
+    const p = C.groupPatients(state.orders).find(x => x.key === key);
+    const el = $('patient-detail'); if (!p || !el) return;
+    if (!quiet) renderPatients();
+    const owed = p.visits.reduce((s, o) => s + F.balance(o), 0);
+    // Trends: every result key with numeric values in 2+ visits
+    const series = {};
+    p.visits.slice().reverse().forEach(o => (o.tests || []).forEach(tid => {
+      const t = state.catalog.find(x => x.id === tid); if (!t) return;
+      (t.params || []).forEach(prm => {
+        const v = (o.results || {})[prm.key]; const n = parseFloat(String(v || '').replace(',', '.'));
+        if (v === undefined || v === '' || isNaN(n)) return;
+        const label = `${prm.label}${prm.unit ? ' (' + prm.unit + ')' : ''}`;
+        (series[label] = series[label] || []).push({ date: o.date, v: n, raw: v, flag: C.evaluateResult(prm, v, o.sex).flag });
+      });
+    }));
+    const trendRows = Object.entries(series).filter(([, s]) => s.length >= 2).map(([label, s]) => `
+      <tr class="border-b border-slate-100"><td class="px-3 py-2 text-sm font-medium">${esc(label)}</td>
+      <td class="px-3 py-2">${sparkline(s.map(x => x.v))}</td>
+      <td class="px-3 py-2 text-xs">${s.map(x => `<span class="${x.flag ? 'text-rose-700 font-bold' : ''}">${esc(x.raw)}</span> <span class="text-slate-400">${esc(x.date.slice(2))}</span>`).join(' → ')}</td></tr>`).join('');
+    el.innerHTML = `
+      <div class="flex flex-wrap justify-between gap-3 pb-3 border-b border-slate-100">
+        <div><h3 class="text-xl font-bold text-slate-900">${esc(p.name)}</h3>
+          <p class="text-xs text-slate-500">${esc(p.age)} años · ${esc(p.sex)} · WhatsApp ${esc(p.phone || '—')}</p>
+          <p class="text-xs text-slate-500">${p.visits.length} visita(s) · Total ${money(p.spent)}${owed > 0 ? ` · <strong class="text-rose-700">Debe ${money(owed)}</strong>` : ''}</p></div>
+        <div class="flex gap-2 items-start"><button onclick="Features.newOrderFor('${esc(p.key)}')" class="${BTN} bg-brand-700 text-white"><i class="fa-solid fa-plus"></i> Nueva orden</button></div>
+      </div>
+      <h4 class="font-bold text-sm mt-4 mb-2">Tendencias</h4>
+      ${trendRows ? `<table class="w-full">${trendRows}</table>` : '<p class="text-xs text-slate-400">Se muestran cuando un mismo estudio tiene resultados en 2 o más visitas.</p>'}
+      <h4 class="font-bold text-sm mt-4 mb-2">Visitas</h4>
+      <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl">${p.visits.map(o => `
+        <button onclick="state.selectedOrderId='${esc(o.id)}'; switchTab('results'); renderOrdersList(); renderResultsWorkspace();" class="w-full text-left px-3 py-2 hover:bg-slate-50 flex justify-between gap-2">
+          <span><span class="font-mono text-xs text-brand-700 font-bold">${esc(o.id)}</span> <span class="text-xs text-slate-500">${esc(o.date)}</span><br><span class="text-xs">${esc((o.tests || []).map(id => (state.catalog.find(t => t.id === id) || { name: id }).name).join(', '))}</span></span>
+          <span class="text-right text-xs whitespace-nowrap">${money(o.total)}<br>${esc(o.status)}${F.balanceBadge(o)}</span></button>`).join('')}</div>`;
+  };
+
+  F.newOrderFor = function (key) {
+    const p = C.groupPatients(state.orders).find(x => x.key === key); if (!p) return;
+    const last = p.visits[0];
+    switchTab('orders');
+    $('pos-name').value = last.patientName || ''; $('pos-age').value = last.age || '';
+    $('pos-sex').value = last.sex || 'Femenino'; $('pos-phone').value = last.phone || '';
+    if ($('pos-referral')) $('pos-referral').value = last.referral || '';
+    showToast('Datos del paciente cargados. Elige los estudios.');
+  };
+
+  // ==================== 3. EDITOR DE RANGOS ====================
+  F.rangeEditor = function (testId) {
+    const t = state.catalog.find(x => x.id === testId); if (!t) return;
+    const cell = 'w-full px-1.5 py-1 rounded border border-slate-300 text-xs';
+    const row = p => `<tr class="border-b border-slate-100" data-key="${esc(p.key || '')}">
+      <td class="p-1"><input class="${cell}" data-f="label" value="${esc(p.label || '')}"></td>
+      <td class="p-1 w-16"><input class="${cell}" data-f="unit" value="${esc(p.unit || '')}"></td>
+      <td class="p-1 w-16"><input class="${cell}" data-f="min" type="number" step="any" value="${p.min ?? ''}"></td>
+      <td class="p-1 w-16"><input class="${cell}" data-f="max" type="number" step="any" value="${p.max ?? ''}"></td>
+      <td class="p-1"><input class="${cell}" data-f="ref" value="${esc(p.ref || '')}"></td>
+      <td class="p-1 w-14"><input class="${cell}" data-f="fmin" type="number" step="any" value="${p.byS?.F?.min ?? ''}"></td>
+      <td class="p-1 w-14"><input class="${cell}" data-f="fmax" type="number" step="any" value="${p.byS?.F?.max ?? ''}"></td>
+      <td class="p-1 w-14"><input class="${cell}" data-f="mmin" type="number" step="any" value="${p.byS?.M?.min ?? ''}"></td>
+      <td class="p-1 w-14"><input class="${cell}" data-f="mmax" type="number" step="any" value="${p.byS?.M?.max ?? ''}"></td>
+      <td class="p-1"><input class="${cell}" data-f="normal" placeholder="ej. Negativo" value="${esc([].concat(p.normal ?? []).join(' | '))}"></td>
+      <td class="p-1"><input class="${cell}" data-f="options" placeholder="A | B | C" value="${esc((p.options || []).join(' | '))}"></td>
+      <td class="p-1"><button type="button" class="text-rose-600 text-xs px-1" onclick="this.closest('tr').remove()" title="Quitar"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+    formModal(`Rangos de referencia · ${t.name}`, `
+      <p class="text-[11px] text-slate-500 mb-2">Mín/Máx generales se usan si el sexo no aplica. F/M = rangos por sexo (opcional). "Normal" y "Opciones" son para resultados de texto (sepáralos con |). Los resultados ya capturados no cambian.</p>
+      <div class="overflow-x-auto"><table class="w-full text-left min-w-[900px]"><thead class="text-[10px] uppercase text-slate-500"><tr>
+        <th class="p-1">Parámetro</th><th class="p-1">Unidad</th><th class="p-1">Mín</th><th class="p-1">Máx</th><th class="p-1">Texto ref.</th><th class="p-1">F mín</th><th class="p-1">F máx</th><th class="p-1">M mín</th><th class="p-1">M máx</th><th class="p-1">Normal</th><th class="p-1">Opciones</th><th></th></tr></thead>
+        <tbody id="re-body">${(t.params || []).map(row).join('')}</tbody></table></div>
+      <button type="button" id="re-add" class="mt-2 ${BTN} bg-slate-100 text-slate-700"><i class="fa-solid fa-plus"></i> Agregar parámetro</button>`,
+      () => {
+        const num = v => (v === '' || v == null ? undefined : Number(v));
+        const params = [];
+        for (const tr of document.querySelectorAll('#re-body tr')) {
+          const g = f => tr.querySelector(`[data-f="${f}"]`).value.trim();
+          const label = g('label'); if (!label) continue;
+          const p = { key: tr.dataset.key || ('p_' + C.randomId('k').slice(-8)), label, unit: g('unit') };
+          const min = num(g('min')), max = num(g('max'));
+          if (min !== undefined) p.min = min; if (max !== undefined) p.max = max;
+          if (min !== undefined && max !== undefined && min > max) { showToast(`${label}: el mínimo es mayor que el máximo.`, 'warning'); return false; }
+          p.ref = g('ref') || (min !== undefined && max !== undefined ? `${min} – ${max}` : '');
+          const byS = {};
+          [['F', 'fmin', 'fmax'], ['M', 'mmin', 'mmax']].forEach(([k, a, b]) => {
+            const lo = num(g(a)), hi = num(g(b));
+            if (lo !== undefined && hi !== undefined) byS[k] = { min: lo, max: hi, ref: `${lo} – ${hi}` };
+          });
+          if (Object.keys(byS).length) p.byS = byS;
+          const normal = g('normal').split('|').map(s => s.trim()).filter(Boolean);
+          if (normal.length) p.normal = normal.length === 1 ? normal[0] : normal;
+          const options = g('options').split('|').map(s => s.trim()).filter(Boolean);
+          if (options.length) p.options = options;
+          params.push(p);
+        }
+        t.params = params;
+        saveState(); renderAll();
+        showToast(`Rangos de "${t.name}" guardados.`);
+      }, 'Guardar rangos', true);
+    $('re-add').onclick = () => $('re-body').insertAdjacentHTML('beforeend', row({}));
+  };
+
+  // ==================== 4. CADUCIDAD DE INSUMOS ====================
+  F.daysToExpiry = item => item.expiry ? Math.round((new Date(item.expiry + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 86400000) : null;
+  F.expiryBadge = function (item) {
+    const d = F.daysToExpiry(item); if (d === null) return '';
+    if (d < 0) return `<span class="ml-1 text-[10px] font-bold bg-rose-600 text-white px-1.5 py-0.5 rounded-full">Caducado</span>`;
+    if (d <= 30) return `<span class="ml-1 text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">Caduca en ${d} d</span>`;
+    return `<span class="ml-1 text-[10px] text-slate-400">cad. ${esc(item.expiry)}</span>`;
+  };
+  function renderExpiryAlerts() {
+    const el = $('dash-expiry'); if (!el) return;
+    const soon = state.inventory.map(i => ({ i, d: F.daysToExpiry(i) })).filter(x => x.d !== null && x.d <= 30).sort((a, b) => a.d - b.d);
+    el.innerHTML = soon.map(x => `<div class="p-2.5 rounded-xl ${x.d < 0 ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'} border text-xs flex justify-between"><span class="font-semibold truncate pr-2">${esc(x.i.name)}</span><span class="font-bold whitespace-nowrap">${x.d < 0 ? 'Caducado' : `${x.d} días`}</span></div>`).join('')
+      || '<p class="text-xs text-slate-400">Ningún insumo caduca en los próximos 30 días (agrega la fecha en Inventario → Editar).</p>';
+  }
+
+  // ==================== 5. PDF PARA WHATSAPP ====================
+  let jsPDFPromise = null;
+  function loadJsPDF() {
+    if (window.jspdf) return Promise.resolve(window.jspdf.jsPDF);
+    if (!jsPDFPromise) jsPDFPromise = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+      s.onload = () => res(window.jspdf.jsPDF); s.onerror = () => { jsPDFPromise = null; rej(new Error('No se pudo cargar el generador de PDF (¿sin internet la primera vez?)')); };
+      document.head.appendChild(s);
+    });
+    return jsPDFPromise;
+  }
+  F.preloadPDF = () => { if (navigator.onLine) loadJsPDF().catch(() => {}); };
+  // jsPDF's built-in fonts cover Spanish accents but not symbols like ↑ ≥ µ-less arrows.
+  const pdfText = s => String(s ?? '').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/[↑]/g, '').replace(/[↓]/g, '').replace(/⚠/g, '').replace(/[^\x20-\x7E\u00A0-\u00FF–—µ³]/g, '').trim();
+  const FLAG_PDF = { high: 'ALTO', low: 'BAJO', abnormal: 'FUERA DE REF.' };
+
+  async function buildPDF(o) {
+    const jsPDF = await loadJsPDF();
+    const doc = new jsPDF({ unit: 'mm', format: 'letter' });
+    const S = state.settings; let y = 18;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(17, 94, 89); doc.text(pdfText(S.labName), 15, y);
+    doc.setFontSize(9); doc.setTextColor(60); doc.setFont('helvetica', 'normal');
+    doc.text(pdfText(`${S.qcName} · Céd. Prof. ${S.cedula}`), 15, y += 6);
+    doc.text(pdfText(`${S.address} · Tel/WhatsApp ${S.phone}`), 15, y += 4.5);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(0); doc.text(pdfText(o.id), 200, 18, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(pdfText(`Fecha: ${o.date}`), 200, 23, { align: 'right' });
+    doc.setDrawColor(15, 118, 110); doc.setLineWidth(0.6); doc.line(15, y += 4, 200, y);
+    doc.setFontSize(10);
+    doc.text(pdfText(`Paciente: ${o.patientName}`), 15, y += 7); doc.text(pdfText(`Edad / Sexo: ${o.age} años / ${o.sex}`), 120, y);
+    doc.text(pdfText(`Médico / Origen: ${o.referral}`), 15, y += 5.5); doc.text(pdfText(`Teléfono: ${o.phone}`), 120, y);
+    y += 8;
+    const head = () => { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(90); doc.text('ESTUDIO / PARÁMETRO', 15, y); doc.text('RESULTADO', 100, y); doc.text('UNIDADES', 140, y); doc.text('REFERENCIA', 165, y); doc.setDrawColor(30); doc.setLineWidth(0.3); doc.line(15, y + 1.5, 200, y + 1.5); y += 6; };
+    const newPageIfNeeded = need => { if (y + need > 255) { doc.addPage(); y = 18; head(); } };
+    head();
+    (o.tests || []).forEach(tid => {
+      const t = state.catalog.find(x => x.id === tid); if (!t) return;
+      newPageIfNeeded(12);
+      doc.setFillColor(241, 245, 249); doc.rect(15, y - 4, 185, 6, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(0); doc.text(pdfText(t.name).slice(0, 95), 16, y); y += 6;
+      (t.params || []).forEach(p => {
+        newPageIfNeeded(6);
+        const val = (o.results || {})[p.key] || '';
+        const ev = C.evaluateResult(p, val, o.sex);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(30);
+        doc.text(pdfText(p.label).slice(0, 48), 17, y);
+        if (ev.flag) { doc.setFont('helvetica', 'bold'); doc.setTextColor(190, 18, 60); }
+        doc.text(pdfText(val || 'Pendiente') + (ev.flag ? '  ' + FLAG_PDF[ev.flag] : ''), 100, y);
+        doc.setFont('helvetica', 'normal'); doc.setTextColor(30);
+        doc.text(pdfText(p.unit), 140, y); doc.text(pdfText(ev.ref).slice(0, 22), 165, y);
+        y += 5.5;
+      });
+      y += 2;
+    });
+    newPageIfNeeded(30);
+    y = Math.max(y + 18, 235);
+    doc.setDrawColor(120); doc.line(70, y, 145, y);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.text(pdfText(S.qcName), 107.5, y += 5, { align: 'center' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text(pdfText(`Responsable Sanitario · Céd. Prof. ${S.cedula}`), 107.5, y += 4.5, { align: 'center' });
+    doc.setFontSize(7); doc.setTextColor(130); doc.text('Los resultados deben ser interpretados por su médico tratante.', 107.5, 270, { align: 'center' });
+    return doc.output('blob');
+  }
+
+  F.sharePDF = async function (orderId) {
+    const o = state.orders.find(x => x.id === orderId); if (!o) return;
+    saveResults(orderId, o.status === 'Completado');
+    try {
+      const blob = await buildPDF(o);
+      const fname = `${o.id}_${String(o.patientName || 'paciente').replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/g, '_')}.pdf`;
+      const file = new File([blob], fname, { type: 'application/pdf' });
+      const text = `Hola ${o.patientName}, le comparto sus resultados de ${state.settings.labName} (folio ${o.id}).`;
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: fname, text }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+      }
+      // PC: download the PDF and open the patient's chat so she can attach it.
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      const ph = String(o.phone || '').replace(/\D/g, '');
+      showToast('PDF descargado. Se abre el chat: arrastra el PDF a la conversación.');
+      setTimeout(() => window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(text)}`, '_blank'), 600);
+    } catch (e) { showToast(e.message || 'No se pudo crear el PDF.', 'error'); }
+  };
+
+  F.resultsButtons = function (order) {
+    const bal = F.balance(order);
+    return `
+      ${bal > 0 ? `<button onclick="Features.payDialog('${esc(order.id)}')" class="bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl flex items-center gap-2"><i class="fa-solid fa-money-bill"></i> Cobrar ${money(bal)}</button>` : ''}
+      <button onclick="Features.sharePDF('${esc(order.id)}')" class="bg-white border border-emerald-600 text-emerald-700 hover:bg-emerald-50 text-sm font-semibold px-4 py-2.5 rounded-xl flex items-center gap-2"><i class="fa-solid fa-file-pdf"></i> PDF por WhatsApp</button>`;
+  };
+
+  // ==================== 6. REPORTE POR MÉDICO ====================
+  function doctorRows(month) {
+    const map = {};
+    state.orders.filter(o => (o.date || '').startsWith(month)).forEach(o => {
+      const k = o.referral || 'Sin especificar';
+      const r = map[k] = map[k] || { referral: k, patients: new Set(), orders: 0, revenue: 0, owed: 0 };
+      r.patients.add(String(o.phone || o.patientName)); r.orders++; r.revenue += Number(o.total) || 0; r.owed += F.balance(o);
+    });
+    return Object.values(map).sort((a, b) => b.revenue - a.revenue);
+  }
+  function renderDoctorReport() {
+    const el = $('doctor-report'); if (!el) return;
+    const inp = $('doctor-month'); if (inp && !inp.value) inp.value = today().slice(0, 7);
+    const rows = doctorRows(inp ? inp.value : today().slice(0, 7));
+    const tot = rows.reduce((s, r) => s + r.revenue, 0);
+    el.innerHTML = rows.length ? `<table class="w-full text-sm"><thead class="text-[11px] uppercase text-slate-500"><tr><th class="text-left py-1.5">Médico / canal</th><th>Pacientes</th><th>Órdenes</th><th class="text-right">Ingresos</th><th class="text-right">%</th></tr></thead><tbody>
+      ${rows.map(r => `<tr class="border-t border-slate-100"><td class="py-1.5">${esc(r.referral)}</td><td class="text-center">${r.patients.size}</td><td class="text-center">${r.orders}</td><td class="text-right font-semibold">${money(r.revenue)}</td><td class="text-right text-slate-500">${tot ? Math.round(r.revenue / tot * 100) : 0}%</td></tr>`).join('')}</tbody></table>`
+      : '<p class="text-xs text-slate-400">Sin órdenes en ese mes.</p>';
+  }
+  F.renderDoctorReport = renderDoctorReport;
+  F.doctorCSV = function () {
+    const month = $('doctor-month')?.value || today().slice(0, 7);
+    const rows = doctorRows(month).map(r => [month, r.referral, r.patients.size, r.orders, r.revenue, r.owed]);
+    downloadBlob(C.toCSV([['Mes', 'Médico / canal', 'Pacientes', 'Órdenes', 'Ingresos MXN', 'Por cobrar MXN'], ...rows]), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Medicos_${month}.csv`);
+  };
+
+  // ==================== 7. PIN DE BLOQUEO ====================
+  const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function hashPin(pin, saltB64) {
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+    return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(saltB64), iterations: 150000 }, key, 256));
+  }
+  let locked = false, idleTimer = null, hiddenAt = 0, fails = 0, blockedUntil = 0;
+  const pinOn = () => !!(meta.pin && meta.pin.hash);
+  const lockMinutes = () => (meta.pin && meta.pin.minutes) || 10;
+
+  function lock() {
+    if (!pinOn() || locked) return;
+    locked = true;
+    let o = $('lock-screen');
+    if (!o) {
+      o = document.createElement('div'); o.id = 'lock-screen';
+      o.className = 'fixed inset-0 z-[100] bg-slate-900 flex items-center justify-center p-6 no-print';
+      o.innerHTML = `<form id="lock-form" class="bg-white rounded-2xl p-6 w-full max-w-xs text-center space-y-3 shadow-2xl">
+        <div class="w-12 h-12 mx-auto rounded-xl bg-gradient-to-br from-teal-400 to-emerald-600 text-white flex items-center justify-center font-extrabold text-xl">Σ</div>
+        <h2 class="font-bold text-slate-900">${esc(state.settings.labName || 'Sigma Laboratorio')}</h2>
+        <p class="text-xs text-slate-500">Escribe tu PIN para continuar</p>
+        <input id="lock-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" class="w-full text-center text-2xl tracking-[0.5em] px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-brand-600">
+        <p id="lock-msg" class="text-xs text-rose-600 min-h-[1em]"></p>
+        <button class="w-full bg-brand-700 text-white font-semibold py-2.5 rounded-xl">Entrar</button>
+        <details class="text-[11px] text-slate-400 text-left"><summary class="cursor-pointer">¿Olvidaste tu PIN?</summary>
+          Borra los datos del sitio en el navegador y vuelve a abrir la app; después recupera tus datos con la nube o con "Combinar" tu último respaldo. Sin respaldo, lo de este equipo se pierde.</details>
+      </form>`;
+      document.body.appendChild(o);
+      $('lock-form').onsubmit = async e => {
+        e.preventDefault();
+        const msg = $('lock-msg');
+        if (Date.now() < blockedUntil) { msg.textContent = `Espera ${Math.ceil((blockedUntil - Date.now()) / 1000)} s.`; return; }
+        const ok = (await hashPin($('lock-pin').value, meta.pin.salt)) === meta.pin.hash;
+        if (ok) { fails = 0; unlock(); return; }
+        fails++; $('lock-pin').value = '';
+        if (fails >= 5) { blockedUntil = Date.now() + 30000 * (fails - 4); msg.textContent = 'Demasiados intentos. Espera 30 segundos.'; }
+        else msg.textContent = 'PIN incorrecto.';
+      };
+    }
+    o.classList.remove('hidden');
+    setTimeout(() => $('lock-pin')?.focus(), 50);
+  }
+  function unlock() { locked = false; $('lock-screen')?.classList.add('hidden'); $('lock-pin').value = ''; $('lock-msg').textContent = ''; armIdle(); }
+  function armIdle() { clearTimeout(idleTimer); if (pinOn()) idleTimer = setTimeout(lock, lockMinutes() * 60000); }
+  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (!locked) armIdle(); }, { passive: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > lockMinutes() * 60000) lock();
+  });
+
+  F.savePin = async function () {
+    if (!window.crypto || !crypto.subtle) { showToast('El PIN necesita la app abierta desde https (GitHub Pages).', 'error'); return; }
+    const a = $('pin-new').value.trim(), b = $('pin-repeat').value.trim();
+    if (!/^\d{4,8}$/.test(a)) { showToast('El PIN debe tener de 4 a 8 números.', 'warning'); return; }
+    if (a !== b) { showToast('Los PIN no coinciden.', 'warning'); return; }
+    const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+    meta.pin = { salt, hash: await hashPin(a, salt), minutes: Number($('pin-minutes').value) || 10 };
+    await kvSet('meta', meta);
+    $('pin-new').value = $('pin-repeat').value = '';
+    armIdle(); renderSettingsExtras();
+    showToast('PIN activado en este equipo.');
+  };
+  F.removePin = function () {
+    openConfirmModal('Quitar PIN', 'Este equipo ya no pedirá PIN al abrir la app.', async () => { delete meta.pin; await kvSet('meta', meta); clearTimeout(idleTimer); renderSettingsExtras(); showToast('PIN desactivado.'); });
+  };
+  F.lockNow = lock;
+
+  // ==================== 8. CARPETA DE SINCRONIZACIÓN (PC) + ENVIAR RESPALDO (CELULAR) ====================
+  const folderSupported = () => typeof window.showDirectoryPicker === 'function';
+  const ownFileName = () => `Sigma_Laboratorio_${meta.deviceCode}.json`;
+  let folderTimer = null, writeTimer = null, folderBusy = false;
+  function folderStatus(text, kind) {
+    const el = $('folder-status'); if (el) { el.textContent = text; el.className = `text-xs ${kind === 'error' ? 'text-rose-600' : kind === 'warn' ? 'text-amber-700' : 'text-slate-600'}`; }
+  }
+  F.pickFolder = async function () {
+    if (!folderSupported()) { showToast('Tu navegador no permite carpetas. Usa Chrome o Edge en la PC.', 'error'); return; }
+    try {
+      const h = await window.showDirectoryPicker({ id: 'sigma-sync', mode: 'readwrite' });
+      await idb.set('syncDir', h);
+      meta.folderName = h.name; meta.folderSeen = {}; await kvSet('meta', meta);
+      renderSettingsExtras();
+      await F.folderSync(true);
+    } catch (e) { if (e.name !== 'AbortError') showToast('No se pudo usar esa carpeta: ' + e.message, 'error'); }
+  };
+  F.forgetFolder = async function () { await idb.set('syncDir', null); delete meta.folderName; await kvSet('meta', meta); renderSettingsExtras(); showToast('Carpeta desconectada.'); };
+
+  /** Read every other device's file in the folder (merge), then write this device's file. */
+  F.folderSync = async function (interactive) {
+    if (folderBusy) return; folderBusy = true;
+    try {
+      const h = await idb.get('syncDir').catch(() => null);
+      if (!h) return;
+      let perm = await h.queryPermission({ mode: 'readwrite' });
+      if (perm !== 'granted' && interactive) perm = await h.requestPermission({ mode: 'readwrite' });
+      if (perm !== 'granted') { folderStatus('Haz clic en "Sincronizar carpeta" para dar permiso (Chrome lo pide cada vez que abres la app).', 'warn'); return; }
+      const seen = meta.folderSeen || {};
+      let changes = 0, files = 0;
+      for await (const [name, entry] of h.entries()) {
+        if (entry.kind !== 'file' || !/\.json$/i.test(name) || name === ownFileName()) continue;
+        const f = await entry.getFile();
+        if (seen[name] === f.lastModified) continue;
+        try {
+          const data = JSON.parse(await f.text());
+          if (Array.isArray(data.orders) && Array.isArray(data.catalog)) {
+            const r = C.merge(window.getSerializableState(), data);
+            if (r.changed.length) { applyState(r.state, r.changed, true); changes += r.changed.length; }
+            files++;
+          }
+          seen[name] = f.lastModified;
+        } catch (e) { console.warn('Archivo omitido', name, e); }
+      }
+      meta.folderSeen = seen;
+      const fh = await h.getFileHandle(ownFileName(), { create: true });
+      const w = await fh.createWritable();
+      await w.write(JSON.stringify(Object.assign({ exportedAt: new Date().toISOString(), exportedBy: meta.deviceCode }, window.getSerializableState())));
+      await w.close();
+      meta.lastExport = meta.lastFolderSync = Date.now();
+      await kvSet('meta', meta);
+      folderStatus(`Sincronizado ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })} · ${files} archivo(s) leído(s), ${changes} cambio(s) recibido(s).`);
+      if (interactive) showToast(changes ? `Carpeta: ${changes} cambio(s) de otros equipos combinados.` : 'Carpeta sincronizada.');
+    } catch (e) {
+      console.warn('Folder sync', e); folderStatus('Error con la carpeta: ' + e.message, 'error');
+    } finally { folderBusy = false; }
+  };
+  F.afterSave = function () {
+    if (!meta.folderName) return;
+    clearTimeout(writeTimer); writeTimer = setTimeout(() => F.folderSync(false), 20000);
+  };
+
+  F.shareBackup = async function () {
+    const json = JSON.stringify(Object.assign({ exportedAt: new Date().toISOString(), exportedBy: meta.deviceCode }, window.getSerializableState()));
+    const file = new File([json], ownFileName(), { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: ownFileName() });
+        meta.lastExport = Date.now(); await kvSet('meta', meta);
+        return;
+      } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    exportJSON();
+  };
+
+  function renderSettingsExtras() {
+    const pinBox = $('pin-state');
+    if (pinBox) {
+      const secure = !!(window.crypto && crypto.subtle);
+      pinBox.innerHTML = !secure ? '<span class="text-amber-700">Disponible cuando la app se abre desde https (GitHub Pages).</span>'
+        : pinOn() ? `<span class="text-emerald-700 font-semibold">PIN activo</span> · se bloquea tras ${lockMinutes()} min sin uso.` : 'Sin PIN en este equipo.';
+      $('pin-remove')?.classList.toggle('hidden', !pinOn());
+      $('pin-locknow')?.classList.toggle('hidden', !pinOn());
+    }
+    const fb = $('folder-box');
+    if (fb) {
+      $('folder-name').textContent = meta.folderName ? `Carpeta: ${meta.folderName}` : 'Sin carpeta conectada.';
+      $('folder-unsupported').classList.toggle('hidden', folderSupported());
+      $('folder-actions').classList.toggle('hidden', !folderSupported());
+      $('folder-sync-btn').classList.toggle('hidden', !meta.folderName);
+      $('folder-forget-btn').classList.toggle('hidden', !meta.folderName);
+    }
+  }
+
+  // ==================== wiring ====================
+  F.renderAll = function () {
+    renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras();
+  };
+  F.init = function () {
+    if (pinOn()) lock(); else armIdle();
+    renderSettingsExtras();
+    setTimeout(F.preloadPDF, 3000);
+    if (meta.folderName) { F.folderSync(false); folderTimer = setInterval(() => F.folderSync(false), 3 * 60000); }
+  };
+  F.isLocked = () => locked;
+})();

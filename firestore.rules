@@ -1,0 +1,17 @@
+rules_version = '2';
+// Ikal LIS: each lab account can only read/write its own records.
+// A write is accepted only if it is not older than the copy already in the cloud (field `u`),
+// so a device that was offline for days can never overwrite newer work from another device.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /labs/{uid}/records/{recordId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+                    && request.resource.data.u is number;
+      allow update: if request.auth != null && request.auth.uid == uid
+                    && request.resource.data.u is number
+                    && request.resource.data.u >= resource.data.u;
+      allow delete: if false; // deletions are synced as tombstones (del: true)
+    }
+  }
+}

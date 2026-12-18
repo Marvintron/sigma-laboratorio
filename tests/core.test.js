@@ -1,0 +1,282 @@
+// Behaviour tests for core.js. Run: open tests/index.html in a browser (or `node tests/core.test.js`).
+(function () {
+  const C = typeof IkalCore !== 'undefined' ? IkalCore : require('../core.js');
+  const results = [];
+  const test = (name, fn) => { try { fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, err: e.message }); } };
+  const eq = (a, b, msg) => { const A = JSON.stringify(a), B = JSON.stringify(b); if (A !== B) throw new Error(`${msg || ''} expected ${B} got ${A}`); };
+  const ok = (v, msg) => { if (!v) throw new Error(msg || 'expected truthy'); };
+
+  // A device: holds state + index, edits go through stamp() like the app's saveState().
+  function device(id, code, base, t0) {
+    const d = { id, code, state: C.migrate(base || C.emptyState()), now: t0 || 1000 };
+    d.index = C.buildIndex(d.state);
+    d.save = () => { d.now += 10; const r = C.stamp(d.state, d.index, d.id, d.now); d.index = r.index; return r.changed; };
+    d.pull = other => { const r = C.merge(d.state, other.state); d.state = r.state; d.index = C.buildIndex(d.state); return r; };
+    return d;
+  }
+  const order = (id, extra) => Object.assign({ id, date: '2026-12-01', patientName: 'P ' + id, tests: ['bh'], total: 200, status: 'Pendiente', results: {} }, extra || {});
+  const canon = s => JSON.stringify({ p: (s.payments || []).map(p => [p.id, p.amount]).sort(), o: s.orders.map(o => [o.id, o.patientName, o.status, o.results]).sort(), m: s.movements.map(m => m.id).sort(), i: s.inventory.map(i => [i.id, i.stock, i.min]).sort(), c: s.catalog.map(c => [c.id, c.price]).sort(), st: s.settings.labName });
+
+  const seed = () => ({ settings: { labName: 'Ikal' }, catalog: [{ id: 'bh', name: 'BH', price: 200, consumable: 'tube' }],
+    inventory: [{ id: 'tube', name: 'Tubo', stock: 30, min: 5, unit: 'pza' }], movements: [{ id: 'm1', date: '2026-11-01T00:00:00Z', itemId: 'tube', qty: 5, type: 'salida' }], orders: [] });
+
+  test('migration adds an opening balance so stock is unchanged', () => {
+    const s = C.migrate(seed());
+    eq(s.inventory[0].stock, 30);
+    ok(s.movements.some(m => m.id === 'mov_base_tube' && m.qty === 35));
+  });
+
+  test('folios are per device and never collide', () => {
+    const orders = [order('IKL-2026-PC-001'), order('IKL-2026-PC-002'), order('IKL-2026-CEL-007')];
+    eq(C.nextFolio(orders, 'PC', 2026), 'SIG-2026-PC-003');
+    eq(C.nextFolio(orders, 'cel', 2026), 'SIG-2026-CEL-008');
+    eq(C.nextFolio([], 'PC', 2027), 'SIG-2027-PC-001');
+  });
+
+  test('SIG- numbering continues after old IKL- folios and never repeats', () => {
+    const orders = [order('IKL-2026-PC-001'), order('IKL-2026-PC-002')];
+    eq(C.nextFolio(orders, 'PC', 2026), 'SIG-2026-PC-003');
+    orders.push(order('SIG-2026-PC-003'));
+    eq(C.nextFolio(orders, 'PC', 2026), 'SIG-2026-PC-004');
+    eq(C.nextFolio([order('IKL-2026-001')], 'PC', 2026), 'SIG-2026-PC-001', 'old demo folios without a code do not count');
+  });
+
+  test('offline orders on PC and phone both survive, in either merge order', () => {
+    const pc = device('dev-pc', 'PC', seed()), ph = device('dev-ph', 'CEL', seed());
+    pc.state.orders.push(order(C.nextFolio(pc.state.orders, 'PC', 2026))); pc.save();
+    ph.state.orders.push(order(C.nextFolio(ph.state.orders, 'CEL', 2026))); ph.save();
+    const a = C.merge(pc.state, ph.state).state, b = C.merge(ph.state, pc.state).state;
+    eq(a.orders.length, 2); eq(canon(a), canon(b), 'not commutative');
+  });
+
+  test('merging the same file twice changes nothing (idempotent)', () => {
+    const pc = device('dev-pc', 'PC', seed()), ph = device('dev-ph', 'CEL', seed());
+    ph.state.orders.push(order('IKL-2026-CEL-001')); ph.save();
+    pc.pull(ph); const before = canon(pc.state);
+    const r = pc.pull(ph);
+    eq(canon(pc.state), before); eq(r.stats.added + r.stats.updated, 0);
+  });
+
+  test('result entered on phone and another on PC for the same order are both kept', () => {
+    const pc = device('dev-pc', 'PC', seed());
+    pc.state.orders.push(order('IKL-2026-PC-001')); pc.save();
+    const ph = device('dev-ph', 'CEL', pc.state, 5000);
+    pc.state.orders[0].results.hb = '13.1'; pc.save();
+    ph.state.orders[0].results.gluc = '95'; ph.state.orders[0].status = 'Completado'; ph.save();
+    const a = C.merge(pc.state, ph.state).state, b = C.merge(ph.state, pc.state).state;
+    eq(a.orders[0].results, { gluc: '95', hb: '13.1' }); eq(a.orders[0].status, 'Completado');
+    eq(canon(a), canon(b));
+  });
+
+  test('a corrected result wins over the older value', () => {
+    const pc = device('dev-pc', 'PC', seed());
+    pc.state.orders.push(order('IKL-2026-PC-001', { results: { hb: '1.31' } })); pc.save();
+    const ph = device('dev-ph', 'CEL', pc.state, pc.now);
+    ph.state.orders[0].results.hb = '13.1'; ph.save();
+    pc.pull(ph); eq(pc.state.orders[0].results.hb, '13.1');
+  });
+
+  test('price change on one device reaches the other (no longer ignored)', () => {
+    const pc = device('dev-pc', 'PC', seed()); const ph = device('dev-ph', 'CEL', pc.state, 5000);
+    ph.state.catalog[0].price = 250; ph.save();
+    pc.pull(ph); eq(pc.state.catalog[0].price, 250);
+  });
+
+  test('settings: newest edit wins', () => {
+    const pc = device('dev-pc', 'PC', seed()); const ph = device('dev-ph', 'CEL', pc.state, 5000);
+    ph.state.settings.homeDrawFee = 180; ph.save();
+    pc.pull(ph); eq(pc.state.settings.homeDrawFee, 180);
+  });
+
+  test('stock used offline on both devices adds up instead of overwriting', () => {
+    const pc = device('dev-pc', 'PC', seed()); const ph = device('dev-ph', 'CEL', pc.state);
+    const use = (d, n) => d.state.movements.push({ id: C.randomId('mov'), date: new Date().toISOString(), itemId: 'tube', qty: n, type: 'salida' });
+    use(pc, 3); C.recomputeStock(pc.state); pc.save();
+    use(ph, 4); C.recomputeStock(ph.state); ph.save();
+    eq(pc.state.inventory[0].stock, 27); eq(ph.state.inventory[0].stock, 26);
+    pc.pull(ph); eq(pc.state.inventory[0].stock, 23);
+  });
+
+  test('deleting an item on one device deletes it on the other', () => {
+    const pc = device('dev-pc', 'PC', seed()); pc.state.inventory.push({ id: 'gauze', name: 'Gasas', stock: 0, min: 1 }); pc.save();
+    const ph = device('dev-ph', 'CEL', pc.state, pc.now);
+    ph.state.inventory = ph.state.inventory.filter(i => i.id !== 'gauze'); ph.save();
+    pc.pull(ph); ok(!pc.state.inventory.some(i => i.id === 'gauze'));
+    // and an old backup without the tombstone does not resurrect it
+    pc.pull({ state: C.merge(seed(), { inventory: [{ id: 'gauze', name: 'Gasas', stock: 0, min: 1 }] }).state });
+    ok(!pc.state.inventory.some(i => i.id === 'gauze'), 'resurrected');
+  });
+
+  test('same folio typed on two devices (same code): both orders kept, devices converge', () => {
+    const pc = device('dev-aaaa', 'PC', seed()), ph = device('dev-bbbb', 'PC', seed());
+    pc.state.orders.push(order('IKL-2026-PC-001', { patientName: 'Ana' })); pc.save();
+    ph.state.orders.push(order('IKL-2026-PC-001', { patientName: 'Beto' })); ph.save();
+    const a = C.merge(pc.state, ph.state).state, b = C.merge(ph.state, pc.state).state;
+    eq(a.orders.length, 2); eq(canon(a), canon(b));
+    ok(a.orders.some(o => o.patientName === 'Ana') && a.orders.some(o => o.patientName === 'Beto'));
+  });
+
+  test('cloud rows round-trip through extract/fromRows', () => {
+    const pc = device('dev-pc', 'PC', seed()); pc.state.orders.push(order('X1')); const ch = pc.save();
+    const rows = C.extract(pc.state, ch);
+    const ph = device('dev-ph', 'CEL', seed());
+    const r = C.merge(ph.state, C.fromRows(rows));
+    ok(r.state.orders.some(o => o.id === 'X1'));
+  });
+
+  test('legacy v2 backup (no timestamps) merges with old rules', () => {
+    const legacy = Object.assign(seed(), { orders: [order('IKL-2026-001', { status: 'Completado', results: { hb: '12' } })] });
+    const pc = device('dev-pc', 'PC', Object.assign(seed(), { orders: [order('IKL-2026-001')] }));
+    pc.pull({ state: legacy }); eq(pc.state.orders[0].status, 'Completado');
+  });
+
+  test('CSV: quoted commas, quotes, newlines, semicolons, BOM', () => {
+    const rows = C.parseCSV('\uFEFFFolio,Paciente,Ref\r\nIKL-1,"Pérez, Ana","Dr. ""Toño"""\r\nIKL-2,"Línea\nDos",x\r\n');
+    eq(rows, [['Folio', 'Paciente', 'Ref'], ['IKL-1', 'Pérez, Ana', 'Dr. "Toño"'], ['IKL-2', 'Línea\nDos', 'x']]);
+    eq(C.parseCSV('a;b\n"1,5";2'), [['a', 'b'], ['1,5', '2']]);
+    eq(C.parseCSV(C.toCSV([['a', 'b,c', 'd"e']])), [['a', 'b,c', 'd"e']]);
+    ok(C.toCSV([['=HYPERLINK("x")']]).includes("'="), 'formula not neutralised');
+  });
+
+  test('escapeHtml neutralises markup in patient names', () => {
+    eq(C.escapeHtml(`<img src=x onerror="alert(1)">'`), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&#39;');
+  });
+
+  test('1,500 orders across 3 years merge fast with zero duplicates', () => {
+    const pc = device('dev-pc', 'PC', seed()), ph = device('dev-ph', 'CEL', seed());
+    for (let i = 0; i < 750; i++) pc.state.orders.push(order(`IKL-202${4 + i % 3}-PC-${i}`));
+    for (let i = 0; i < 750; i++) ph.state.orders.push(order(`IKL-202${4 + i % 3}-CEL-${i}`));
+    pc.save(); ph.save();
+    const t0 = Date.now(); pc.pull(ph); pc.pull(ph); const ms = Date.now() - t0;
+    eq(pc.state.orders.length, 1500); ok(ms < 3000, `too slow: ${ms}ms`);
+  });
+
+  // ---------- v3.1: result evaluation ----------
+  const hb = { key: 'hb', min: 12, max: 17.5, ref: '12 – 17.5', byS: { F: { min: 12, max: 15.5, ref: '12 – 15.5' }, M: { min: 13.5, max: 17.5, ref: '13.5 – 17.5' } } };
+  test('sex-specific range: Hb 16.0 is high for a woman, normal for a man', () => {
+    eq(C.evaluateResult(hb, '16.0', 'Femenino').flag, 'high');
+    eq(C.evaluateResult(hb, '16.0', 'Masculino').flag, '');
+    eq(C.evaluateResult(hb, '13.0', 'Masculino').flag, 'low');
+    eq(C.evaluateResult(hb, '13.0', 'Femenino').ref, '12 – 15.5');
+  });
+  test('without sex the general range is used', () => { eq(C.evaluateResult(hb, '17.0', '').flag, ''); eq(C.evaluateResult(hb, '18', undefined).flag, 'high'); });
+  test('decimal comma is understood (13,1)', () => { eq(C.evaluateResult(hb, '18,2', 'M').flag, 'high'); });
+  test('qualitative: "Reactivo" flagged, "no reactivo" (any case) is normal', () => {
+    const p = { key: 'vih', normal: 'No reactivo' };
+    eq(C.evaluateResult(p, 'Reactivo').flag, 'abnormal'); eq(C.evaluateResult(p, ' no REACTIVO ').flag, '');
+  });
+  test('qualitative with several normal answers (urocultivo)', () => {
+    const p = { key: 'uc', normal: ['Sin desarrollo', '< 10,000 UFC/mL'] };
+    eq(C.evaluateResult(p, '< 10,000 UFC/mL').flag, ''); eq(C.evaluateResult(p, '> 100,000 UFC/mL').flag, 'abnormal');
+  });
+  test('free text like "<5" or "Ver nota" never flags a numeric param', () => {
+    const p = { key: 'pcr', min: 0, max: 5 };
+    eq(C.evaluateResult(p, '<5').flag, ''); eq(C.evaluateResult(p, 'Ver nota').flag, ''); eq(C.evaluateResult(p, '').flag, '');
+  });
+
+  // ---------- v3.1: catalog top-up ----------
+  test('new default studies are added once, and not re-added after the user deletes one', () => {
+    const d = device('dev-pc', 'PC', seed());
+    const defaults = [{ id: 'bh', name: 'BH', price: 999 }, { id: 'vdrl', name: 'VDRL', price: 120 }];
+    eq(C.addMissingDefaults(d.state, defaults), ['vdrl']); d.save();
+    eq(d.state.catalog.find(t => t.id === 'bh').price, 200, 'existing price overwritten');
+    eq(C.addMissingDefaults(d.state, defaults), []);
+    d.state.catalog = d.state.catalog.filter(t => t.id !== 'vdrl'); d.save();
+    eq(C.addMissingDefaults(d.state, defaults), [], 'deleted study came back');
+  });
+  test('both devices adding the same new studies do not duplicate them', () => {
+    const pc = device('dev-pc', 'PC', seed()), ph = device('dev-ph', 'CEL', seed());
+    const defaults = [{ id: 'vdrl', name: 'VDRL', price: 120 }];
+    C.addMissingDefaults(pc.state, defaults); pc.save(); C.addMissingDefaults(ph.state, defaults); ph.save();
+    pc.pull(ph); eq(pc.state.catalog.filter(t => t.id === 'vdrl').length, 1);
+  });
+
+  test('existing default studies get new sex ranges/options, but keep her price and name', () => {
+    const d = device('dev-pc', 'PC', Object.assign(seed(), { catalog: [{ id: 'bh', name: 'BH Mía', price: 230, params: [{ key: 'hb', min: 12, max: 17.5 }] }] }));
+    const defaults = [{ id: 'bh', name: 'BH', price: 200, params: [{ key: 'hb', min: 12, max: 17.5, byS: { F: { min: 12, max: 15.5 } }, options: ['x'] }] }];
+    eq(C.upgradeDefaultParams(d.state, defaults), ['bh']);
+    const t = d.state.catalog[0];
+    eq([t.name, t.price], ['BH Mía', 230]); ok(t.params[0].byS && t.params[0].options, 'not upgraded');
+    eq(C.upgradeDefaultParams(d.state, defaults), [], 'should be a no-op the second time');
+  });
+
+  // ---------- more sync edge cases ----------
+  test('an empty field saved on one device does not erase a result typed on the other', () => {
+    const pc = device('dev-pc', 'PC', seed()); pc.state.orders.push(order('O1')); pc.save();
+    const ph = device('dev-ph', 'CEL', pc.state, pc.now);
+    pc.state.orders[0].results.hb = '13.4'; pc.save();
+    ph.state.orders[0].results = { hb: '', gluc: '90' }; ph.save(); // phone form saves every box, hb left blank
+    const a = C.merge(pc.state, ph.state).state, b = C.merge(ph.state, pc.state).state;
+    eq(a.orders[0].results.hb, '13.4'); eq(a.orders[0].results.gluc, '90'); eq(canon(a), canon(b));
+  });
+  test('deliberately clearing a wrong result syncs (the newer blank wins)', () => {
+    const pc = device('dev-pc', 'PC', seed()); pc.state.orders.push(order('O1', { results: { hb: '1.34' } })); pc.save();
+    const ph = device('dev-ph', 'CEL', pc.state, pc.now);
+    ph.state.orders[0].results.hb = ''; ph.save();
+    pc.pull(ph); eq(pc.state.orders[0].results.hb, '');
+  });
+  test('order deleted on PC but finished on phone afterwards: the finished order survives', () => {
+    const pc = device('dev-pc', 'PC', seed()); pc.state.orders.push(order('O1')); pc.save();
+    const ph = device('dev-ph', 'CEL', pc.state, pc.now + 100);
+    pc.state.orders = []; pc.save();
+    ph.state.orders[0].status = 'Completado'; ph.save();
+    pc.pull(ph); eq(pc.state.orders.length, 1); eq(pc.state.orders[0].status, 'Completado');
+  });
+  test('changing the device code continues numbering for the new code', () => {
+    const orders = [order('IKL-2026-PC-001'), order('IKL-2026-PC-002')];
+    eq(C.nextFolio(orders, 'CEL', 2026), 'SIG-2026-CEL-001');
+    eq(C.nextFolio(orders, 'pc-!', 2026), 'SIG-2026-PC-003', 'code cleaned to PC');
+  });
+  test('three devices merged in any order end identical', () => {
+    const a = device('dev-a', 'PC', seed()), b = device('dev-b', 'CEL', seed()), c = device('dev-c', 'TAB', seed());
+    a.state.orders.push(order('IKL-2026-PC-001')); a.state.catalog[0].price = 210; a.save();
+    b.state.orders.push(order('IKL-2026-CEL-001')); b.state.catalog[0].price = 220; b.save();
+    c.state.orders.push(order('IKL-2026-TAB-001')); c.save();
+    const abc = C.merge(C.merge(a.state, b.state).state, c.state).state;
+    const cba = C.merge(C.merge(c.state, b.state).state, a.state).state;
+    const bac = C.merge(C.merge(b.state, a.state).state, c.state).state;
+    eq(canon(abc), canon(cba)); eq(canon(abc), canon(bac)); eq(abc.orders.length, 3);
+  });
+  test('restoring an old backup cannot bring back stock already used', () => {
+    const pc = device('dev-pc', 'PC', seed());
+    const old = C.clone(pc.state);
+    pc.state.movements.push({ id: 'use1', date: '2026-12-10T00:00:00Z', itemId: 'tube', qty: 10, type: 'salida' }); C.recomputeStock(pc.state); pc.save();
+    pc.pull({ state: old }); eq(pc.state.inventory[0].stock, 20);
+  });
+
+  // ---------- v3.3: payments ----------
+  test('payments taken on PC and phone for the same order are both kept', () => {
+    const pc = device('dev-pc', 'PC', seed()); pc.state.orders.push(order('SIG-2026-PC-001', { total: 500, payTracked: true })); pc.save();
+    const ph = device('dev-ph', 'CEL', pc.state, pc.now);
+    pc.state.payments.push({ id: 'pay_a', orderId: 'SIG-2026-PC-001', date: '2026-12-17', amount: 200, method: 'Efectivo' }); pc.save();
+    ph.state.payments.push({ id: 'pay_b', orderId: 'SIG-2026-PC-001', date: '2026-12-18', amount: 300, method: 'Transferencia' }); ph.save();
+    const a = C.merge(pc.state, ph.state).state, b = C.merge(ph.state, pc.state).state;
+    eq(a.payments.length, 2); eq(C.balanceOf(a.orders[0], a.payments), 0);
+    eq(canon(a), canon(b));
+  });
+  test('balance: tracked orders owe total minus payments; old orders count as paid', () => {
+    const pays = [{ id: 'p1', orderId: 'A', amount: 150 }];
+    eq(C.balanceOf({ id: 'A', total: 400, payTracked: true }, pays), 250);
+    eq(C.balanceOf({ id: 'B', total: 400 }, pays), 0);
+  });
+  test('cash close sums by day and method', () => {
+    const pays = [{ id: '1', date: '2026-12-17', amount: 100, method: 'Efectivo' }, { id: '2', date: '2026-12-17', amount: 50, method: 'Transferencia' },
+      { id: '3', date: '2026-12-17', amount: 25, method: 'Efectivo' }, { id: '4', date: '2026-12-16', amount: 999, method: 'Efectivo' }];
+    eq(C.cashClose(pays, '2026-12-17'), { total: 175, count: 3, byMethod: { Efectivo: 125, Transferencia: 50 } });
+  });
+  test('patients are grouped by phone, with visits newest first', () => {
+    const orders = [order('A', { phone: '228 111 2233', date: '2026-01-10' }), order('B', { phone: '2281112233', date: '2026-06-01' }), order('C', { phone: '2289990000', date: '2026-03-01' })];
+    const pts = C.groupPatients(orders);
+    eq(pts.length, 2); eq(pts[0].visits.map(o => o.id), ['B', 'A']);
+  });
+
+  const failed = results.filter(r => !r.ok);
+  if (typeof module !== 'undefined' && module.exports) {
+    results.forEach(r => console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.name}${r.ok ? '' : ' — ' + r.err}`));
+    if (failed.length) process.exitCode = 1;
+  } else {
+    window.__testResults = results;
+    document.body.innerHTML = `<h1>${failed.length ? '❌' : '✅'} ${results.length - failed.length}/${results.length} pasan</h1>` +
+      results.map(r => `<p style="color:${r.ok ? 'green' : 'crimson'}">${r.ok ? 'PASS' : 'FAIL'} ${C.escapeHtml(r.name)}${r.ok ? '' : ' — ' + C.escapeHtml(r.err)}</p>`).join('');
+  }
+})();
