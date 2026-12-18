@@ -452,6 +452,20 @@
               </div>
             </div>
 
+            <details id="pos-clinical" class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <summary class="text-sm font-bold text-slate-800 cursor-pointer select-none"><i class="fa-solid fa-notes-medical mr-1 text-brand-700"></i> Datos clínicos (opcional, salen en el reporte)</summary>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-3">
+                <label class="text-xs font-semibold text-slate-700">Peso (kg)<input id="pos-weight" type="number" min="1" max="300" step="0.1" inputmode="decimal" placeholder="70" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"></label>
+                <label class="text-xs font-semibold text-slate-700">Talla (cm)<input id="pos-height" type="number" min="30" max="230" step="1" inputmode="numeric" placeholder="160" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"></label>
+                <label class="text-xs font-semibold text-slate-700">Tipo de sangre<select id="pos-blood" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"><option value="">No sabe</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option></select></label>
+                <label class="text-xs font-semibold text-slate-700">Horas de ayuno<input id="pos-fasthours" type="number" min="0" max="48" step="0.5" inputmode="decimal" placeholder="8" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"></label>
+                <label class="text-xs font-semibold text-slate-700 col-span-2">Medicamentos actuales<input id="pos-meds" type="text" placeholder="Ej. Metformina 850 mg" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"></label>
+                <label class="text-xs font-semibold text-slate-700 col-span-2 sm:col-span-3">Diagnóstico / motivo del estudio<input id="pos-diagnosis" type="text" placeholder="Ej. Control de diabetes" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"></label>
+                <label id="pos-preg-wrap" class="flex items-center gap-2 text-xs font-semibold text-slate-700 col-span-2"><input id="pos-pregnant" type="checkbox" class="w-4 h-4 accent-teal-700"> Embarazada</label>
+              </div>
+              <p id="pos-bmi" class="text-xs text-slate-500 pt-2"></p>
+            </details>
+
             <div class="p-4 rounded-xl bg-teal-50/70 border border-teal-200 space-y-3">
               <label class="flex items-center gap-2.5 cursor-pointer select-none">
                 <input id="pos-homedraw" type="checkbox" onchange="toggleHomeDrawFields()" class="w-4 h-4 accent-teal-700 rounded">
@@ -906,8 +920,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.3.0"></script>
-  <script src="cloud.js?v=3.3.0"></script>
+  <script src="core.js?v=3.4.0"></script>
+  <script src="cloud.js?v=3.4.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1849,6 +1863,7 @@
       const homeDraw = document.getElementById('pos-homedraw').checked;
       const address = homeDraw ? document.getElementById('pos-address').value.trim() : '';
       const fastingNote = homeDraw ? document.getElementById('pos-fasting').value.trim() : '';
+      const clinical = Features.readClinical();
 
       const selectedTests = state.posSelectedIds.map(id => state.catalog.find(t => t.id === id)).filter(Boolean);
       const subtotal = selectedTests.reduce((s, t) => s + Number(t.price || 0), 0);
@@ -1868,6 +1883,7 @@
         homeDraw,
         address,
         fastingNote,
+        ...clinical,
         tests: [...state.posSelectedIds],
         total,
         status: 'Pendiente',
@@ -1889,7 +1905,7 @@
       state.orders.unshift(order);
       state.selectedOrderId = id;
       state.posSelectedIds = [];
-      e.target.reset();
+      e.target.reset(); Features.resetClinical();
       document.getElementById('pos-homedraw-fields')?.classList.add('hidden');
       saveState();
       renderAll();
@@ -2136,6 +2152,7 @@
             <span class="font-mono text-xs font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${order.id}</span>
             <h3 class="text-xl font-bold text-slate-900 mt-1">${esc(order.patientName)}</h3>
             <p class="text-xs text-slate-500">${order.age} años · ${esc(order.sex)} · WhatsApp: ${esc(order.phone)}</p>
+            ${Features.clinicalBadge(order)}
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="saveResults('${order.id}', false)" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-xl">Guardar</button>
@@ -2219,8 +2236,7 @@
         <div class="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl mb-6 text-sm">
           <div><strong>Paciente:</strong> ${esc(o.patientName)}</div>
           <div><strong>Edad / Sexo:</strong> ${o.age} años / ${esc(o.sex)}</div>
-          <div><strong>Teléfono:</strong> ${esc(o.phone)}</div>
-          <div><strong>Médico / Origen:</strong> ${esc(o.referral)}</div>
+          ${Features.clinicalLines(o).map(([k, v]) => `<div><strong>${esc(k)}:</strong> ${esc(v)}</div>`).join('')}
         </div>
         <table class="w-full text-left border-collapse mb-8">
           <thead><tr class="border-b-2 border-slate-800 text-xs uppercase"><th class="px-3 py-2">Estudio</th><th class="px-3 py-2">Resultado</th><th class="px-3 py-2">Unidades</th><th class="px-3 py-2">Referencia</th></tr></thead>
@@ -2520,7 +2536,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.3.0"></script>
+  <script src="features.js?v=3.4.0"></script>
 </body>
 
 </html>

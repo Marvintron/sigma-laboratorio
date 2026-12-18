@@ -158,6 +158,7 @@
         (series[label] = series[label] || []).push({ date: o.date, v: n, raw: v, flag: C.evaluateResult(prm, v, o.sex).flag });
       });
     }));
+    p.visits.slice().reverse().forEach(o => { const w = parseFloat(o.weight); if (w > 0) (series['Peso (kg)'] = series['Peso (kg)'] || []).push({ date: o.date, v: w, raw: String(w), flag: null }); });
     const trendRows = Object.entries(series).filter(([, s]) => s.length >= 2).map(([label, s]) => `
       <tr class="border-b border-slate-100"><td class="px-3 py-2 text-sm font-medium">${esc(label)}</td>
       <td class="px-3 py-2">${sparkline(s.map(x => x.v))}</td>
@@ -166,6 +167,7 @@
       <div class="flex flex-wrap justify-between gap-3 pb-3 border-b border-slate-100">
         <div><h3 class="text-xl font-bold text-slate-900">${esc(p.name)}</h3>
           <p class="text-xs text-slate-500">${esc(p.age)} años · ${esc(p.sex)} · WhatsApp ${esc(p.phone || '—')}</p>
+          ${(() => { const k = F.knownClinical(p.visits); const bits = [k.bloodType && 'Sangre ' + k.bloodType, k.weight && k.weight + ' kg', k.height && k.height + ' cm', k.bmi && 'IMC ' + k.bmi, k.meds && 'Toma: ' + k.meds].filter(Boolean); return bits.length ? `<p class="text-xs text-slate-700">${esc(bits.join(' · '))}</p>` : ''; })()}
           <p class="text-xs text-slate-500">${p.visits.length} visita(s) · Total ${money(p.spent)}${owed > 0 ? ` · <strong class="text-rose-700">Debe ${money(owed)}</strong>` : ''}</p></div>
         <div class="flex gap-2 items-start"><button onclick="Features.newOrderFor('${esc(p.key)}')" class="${BTN} bg-brand-700 text-white"><i class="fa-solid fa-plus"></i> Nueva orden</button></div>
       </div>
@@ -185,8 +187,58 @@
     $('pos-name').value = last.patientName || ''; $('pos-age').value = last.age || '';
     $('pos-sex').value = last.sex || 'Femenino'; $('pos-phone').value = last.phone || '';
     if ($('pos-referral')) $('pos-referral').value = last.referral || '';
+    const k = F.knownClinical(p.visits);
+    $('pos-blood').value = k.bloodType || ''; $('pos-height').value = k.height || ''; $('pos-meds').value = k.meds || '';
+    if (k.bloodType || k.height || k.meds) $('pos-clinical').open = true;
+    F.updateBMI();
     showToast('Datos del paciente cargados. Elige los estudios.');
   };
+
+  // ==================== 2b. DATOS CLÍNICOS ====================
+  const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return n > 0 ? n : ''; };
+  F.bmi = (w, h) => { w = num(w); h = num(h); return w && h ? Math.round(w / Math.pow(h / 100, 2) * 10) / 10 : ''; };
+  const bmiLabel = b => b < 18.5 ? 'bajo peso' : b < 25 ? 'normal' : b < 30 ? 'sobrepeso' : 'obesidad';
+  F.readClinical = function () {
+    const v = id => ($(id) ? $(id).value.trim() : '');
+    const c = { weight: num(v('pos-weight')), height: num(v('pos-height')), bloodType: v('pos-blood'), fastingHours: v('pos-fasthours') === '' ? '' : Number(v('pos-fasthours')),
+      meds: v('pos-meds'), diagnosis: v('pos-diagnosis'), pregnant: !!($('pos-pregnant') && $('pos-pregnant').checked && $('pos-sex').value === 'Femenino') };
+    Object.keys(c).forEach(k => { if (c[k] === '' || c[k] === false) delete c[k]; });
+    return c;
+  };
+  F.resetClinical = function () { if ($('pos-clinical')) $('pos-clinical').open = false; F.updateBMI(); };
+  F.updateBMI = function () {
+    const el = $('pos-bmi'); if (!el) return;
+    const b = F.bmi($('pos-weight').value, $('pos-height').value);
+    el.textContent = b ? `IMC ${b} (${bmiLabel(b)})` : '';
+    if ($('pos-preg-wrap')) $('pos-preg-wrap').classList.toggle('hidden', $('pos-sex').value !== 'Femenino');
+  };
+  // Latest known values across a patient's visits (newest first). A Grupo y Rh RESULT beats what the patient said.
+  F.knownClinical = function (visits) {
+    const out = {};
+    for (const o of visits) {
+      ['weight', 'height', 'meds'].forEach(k => { if (!out[k] && o[k]) out[k] = o[k]; });
+      const lab = (o.results || {}).rh_res;
+      if (!out.bloodLab && lab) out.bloodLab = lab;
+      if (!out.bloodSaid && o.bloodType) out.bloodSaid = o.bloodType;
+    }
+    out.bloodType = out.bloodLab || out.bloodSaid || '';
+    out.bmi = F.bmi(out.weight, out.height);
+    return out;
+  };
+  // [label, value] pairs for the patient-facing report. No referring doctor here on purpose.
+  F.clinicalLines = function (o) {
+    const L = [];
+    if (o.weight) L.push(['Peso', `${o.weight} kg`]);
+    if (o.height) L.push(['Talla', `${o.height} cm`]);
+    const b = F.bmi(o.weight, o.height); if (b) L.push(['IMC', `${b} (${bmiLabel(b)})`]);
+    const blood = (o.results || {}).rh_res || o.bloodType; if (blood) L.push(['Tipo de sangre', blood + ((o.results || {}).rh_res ? '' : ' (referido)')]);
+    if (o.fastingHours !== undefined && o.fastingHours !== '') L.push(['Ayuno', `${o.fastingHours} h`]);
+    if (o.pregnant) L.push(['Embarazo', 'Sí']);
+    if (o.meds) L.push(['Medicamentos', o.meds]);
+    return L;
+  };
+  document.addEventListener('input', e => { if (['pos-weight', 'pos-height'].includes(e.target.id)) F.updateBMI(); });
+  document.addEventListener('change', e => { if (e.target.id === 'pos-sex') F.updateBMI(); });
 
   // ==================== 3. EDITOR DE RANGOS ====================
   F.rangeEditor = function (testId) {
@@ -286,7 +338,8 @@
     doc.setDrawColor(15, 118, 110); doc.setLineWidth(0.6); doc.line(15, y += 4, 200, y);
     doc.setFontSize(10);
     doc.text(pdfText(`Paciente: ${o.patientName}`), 15, y += 7); doc.text(pdfText(`Edad / Sexo: ${o.age} años / ${o.sex}`), 120, y);
-    doc.text(pdfText(`Médico / Origen: ${o.referral}`), 15, y += 5.5); doc.text(pdfText(`Teléfono: ${o.phone}`), 120, y);
+    // Referring doctor is internal (reports/CSV), not shown to the patient.
+    F.clinicalLines(o).forEach(([k, v], i) => { if (i % 2 === 0) y += 5.5; doc.text(pdfText(`${k}: ${v}`).slice(0, 60), i % 2 ? 120 : 15, y); });
     y += 8;
     const head = () => { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(90); doc.text('ESTUDIO / PARÁMETRO', 15, y); doc.text('RESULTADO', 100, y); doc.text('UNIDADES', 140, y); doc.text('REFERENCIA', 165, y); doc.setDrawColor(30); doc.setLineWidth(0.3); doc.line(15, y + 1.5, 200, y + 1.5); y += 6; };
     const newPageIfNeeded = need => { if (y + need > 255) { doc.addPage(); y = 18; head(); } };
@@ -540,7 +593,13 @@
   F.renderAll = function () {
     renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras();
   };
+  F.clinicalBadge = function (o) {
+    const L = F.clinicalLines(o); if (o.diagnosis) L.push(['Motivo', o.diagnosis]);
+    return L.length ? `<p class="text-xs text-teal-800 bg-teal-50 border border-teal-100 rounded-lg px-2 py-1 mt-1 inline-block">${L.map(([k, v]) => `<strong>${esc(k)}:</strong> ${esc(v)}`).join(' · ')}</p>` : '';
+  };
+
   F.init = function () {
+    F.updateBMI();
     if (pinOn()) lock(); else armIdle();
     renderSettingsExtras();
     setTimeout(F.preloadPDF, 3000);
