@@ -11,7 +11,9 @@
   body { margin: 0; font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: #f8fafc; }
   header { background: linear-gradient(135deg, #0f766e, #134e4a); color: #fff; padding: 28px 20px; }
   header .wrap { display: flex; gap: 14px; align-items: center; }
-  .logo { width: 46px; height: 46px; border-radius: 12px; background: rgba(255,255,255,.15); display: grid; place-items: center; font-size: 26px; font-weight: 800; }
+  .logo { width: 46px; height: 46px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .tldr { background: #fff; border: 2px solid var(--brand); border-radius: 14px; padding: 8px 22px 12px; margin-bottom: 18px; }
+  .tldr h2 { margin-top: 10px; }
   header h1 { margin: 0; font-size: 1.6rem; } header p { margin: 2px 0 0; opacity: .85; }
   .wrap { max-width: 860px; margin: 0 auto; }
   main { padding: 20px; }
@@ -39,262 +41,232 @@
 </head>
 <body>
 <header><div class="wrap">
-  <div class="logo">Σ</div>
-  <div><h1>Manual de uso — Sigma Laboratorio</h1><p>Sistema del laboratorio para computadora y celular, con o sin internet.</p></div>
+  <img class="logo" src="icon.svg" alt="">
+  <div><h1>Manual de uso: Sigma Laboratorio</h1><p>Sistema del laboratorio para computadora y celular, con o sin internet.</p></div>
 </div></header>
 
 <main class="wrap">
+  <div class="tldr">
+    <h2>Lo esencial</h2>
+    <ul>
+      <li>La app está en <strong><a href="./">marvintron.github.io/sigma-laboratorio</a></strong>. Instálela una vez en cada equipo y ábrala siempre desde su ícono.</li>
+      <li>Todo se guarda solo, al momento, <strong>dentro de cada equipo</strong>. Funciona sin internet.</li>
+      <li>Al cerrar el día guarde un <strong>respaldo en Google Drive</strong>. Es la única protección si el equipo se pierde o se borra el navegador.</li>
+      <li>Para que la PC y el celular tengan lo mismo, <strong>combine</strong> el respaldo de uno en el otro. Combinar nunca borra.</li>
+    </ul>
+  </div>
+
   <nav class="toc"><strong>Contenido</strong>
     <ol>
-      <li><a href="#inicio">Primeros pasos e instalación</a></li>
+      <li><a href="#inicio">Instalación y primeros pasos</a></li>
       <li><a href="#orden">Registrar una orden</a></li>
       <li><a href="#resultados">Capturar y entregar resultados</a></li>
       <li><a href="#pacientes">Pacientes e historial</a></li>
       <li><a href="#caja">Caja y cobranza</a></li>
       <li><a href="#recordatorios">Recordatorios</a></li>
-      <li><a href="#catalogo">Catálogo, precios, costos y rangos</a></li>
+      <li><a href="#catalogo">Catálogo, costos, rangos y normas</a></li>
       <li><a href="#inventario">Inventario y caducidad</a></li>
       <li><a href="#resumen">Resumen y reporte mensual</a></li>
-      <li><a href="#respaldos">Respaldos y sincronización PC ↔ celular</a></li>
+      <li><a href="#respaldos">Dónde están los datos, respaldos y sincronización</a></li>
       <li><a href="#pin">PIN de seguridad</a></li>
-      <li><a href="#folios">Cómo funcionan los folios</a></li>
-      <li><a href="#datos">¿Dónde se guardan mis datos? (escenarios)</a></li>
+      <li><a href="#folios">Folios</a></li>
       <li><a href="#problemas">Preguntas frecuentes</a></li>
     </ol>
   </nav>
 
   <section id="inicio">
-    <h2>1. Primeros pasos e instalación</h2>
-    <p>La app se abre desde esta dirección, en cualquier computadora o celular:</p>
-    <p><strong><a href="./">marvintron.github.io/sigma-laboratorio</a></strong></p>
-    <p>Los datos de los pacientes <strong>se guardan dentro de cada equipo</strong>, no en internet. Por eso funciona sin señal.</p>
-    <h3>Instalarla como app (una sola vez por equipo)</h3>
+    <h2>1. Instalación y primeros pasos</h2>
+    <p>Instale la app una vez por equipo; después se abre sin internet.</p>
     <table>
       <tr><th>Equipo</th><th>Cómo instalar</th></tr>
-      <tr><td>Computadora (Chrome o Edge)</td><td>Abrir la dirección → botón <span class="btn">Instalar app en este equipo</span> (abajo del menú).</td></tr>
-      <tr><td>Android (Chrome)</td><td>El mismo botón, o menú ⋮ → <em>Instalar app</em>.</td></tr>
-      <tr><td>iPhone (Safari)</td><td>Botón Compartir → <em>Agregar a pantalla de inicio</em>. Importante: abrirla siempre desde ese ícono, así Safari no borra los datos.</td></tr>
+      <tr><td>Computadora (Chrome o Edge)</td><td>Abra la dirección y presione <span class="btn">Instalar app en este equipo</span> (abajo del menú).</td></tr>
+      <tr><td>Android (Chrome)</td><td>El mismo botón, o menú ⋮ y <em>Instalar app</em>.</td></tr>
+      <tr><td>iPhone (Safari)</td><td>Botón Compartir y <em>Agregar a pantalla de inicio</em>. Ábrala siempre desde ese ícono: así Safari no borra los datos.</td></tr>
     </table>
-    <h3>Ponerle nombre al equipo</h3>
-    <ol>
-      <li>Ir a <span class="menu">Configuración y Datos</span>.</li>
-      <li>En <strong>Código de este equipo</strong> escribir <code>PC</code> en la computadora y <code>CEL</code> en el celular.</li>
-      <li>Presionar <span class="btn">Guardar código</span>. Este código aparece en los folios (ver <a href="#folios">sección 12</a>).</li>
-    </ol>
+    <h3>Código del equipo</h3>
+    <p>En <span class="menu">Configuración y Datos</span>, en <strong>Código de este equipo</strong>, escriba <code>PC</code> en la computadora y <code>CEL</code> en el celular, y presione <span class="btn">Guardar código</span>. El código va en los folios (<a href="#folios">sección 12</a>).</p>
+    <h3>Datos del laboratorio</h3>
+    <p>En <span class="menu">Configuración y Datos</span> revise nombre del laboratorio, Responsable Sanitario, <strong>número de cédula profesional</strong>, dirección y teléfono, y presione <span class="btn">Guardar Configuración</span>. Salen en todos los reportes.</p>
     <h3>Probar con pacientes de demostración</h3>
-    <p>Para ver la app "llena" antes de usarla: <span class="menu">Configuración y Datos</span> → <span class="btn">Cargar pacientes de demostración</span>. Agrega unos 30 pacientes con 12 meses de visitas, resultados con tendencias (por ejemplo una paciente diabética cuya glucosa baja de 182 a 131), pagos, adeudos y recordatorios pendientes. Así se pueden ver el Resumen, el reporte mensual, las gráficas de Pacientes y el Historial PDF. Solo se puede cargar si todavía no hay pacientes reales.</p>
-    <p>El botón <em>Prueba técnica de sincronización</em> es distinto: solo comprueba que la sincronización funcione, sobre una copia, y no agrega nada a la app.</p>
-    <h3>Quitar los datos de ejemplo</h3>
-    <p>La app trae órdenes, pagos y existencias de ejemplo. Cuando esté lista para usarla en serio: <span class="menu">Configuración y Datos</span> → <span class="btn">Limpiar Datos de Prueba (Salir del Modo Demo)</span>. Se borran órdenes, pagos y movimientos de inventario y las existencias quedan en 0; el catálogo, la lista de insumos y la configuración se conservan. Antes de borrar se descarga una copia. Después registre sus existencias reales en <span class="menu">Inventario e Insumos</span> como <em>Entrada</em>.</p>
-    <div class="tip">Revise también nombre del laboratorio, Q.C., cédula, dirección y teléfono en <span class="menu">Configuración y Datos</span> → <span class="btn">Guardar Configuración</span>. Esos datos salen en los reportes.</div>
+    <p><span class="btn">Cargar pacientes de demostración</span> (en <span class="menu">Configuración y Datos</span>) agrega unos 30 pacientes con 12 meses de visitas, pagos, adeudos y recordatorios. Sirve para ver el Resumen, el reporte mensual, las gráficas de Pacientes y el Historial PDF; por ejemplo, una paciente diabética cuya glucosa baja de 182 a 131. Solo se carga si aún no hay pacientes reales.</p>
+    <p><em>Prueba técnica de sincronización</em> es otra cosa: revisa la sincronización sobre una copia y no agrega nada.</p>
+    <h3>Empezar con datos reales</h3>
+    <p><span class="btn">Limpiar Datos de Prueba (Salir del Modo Demo)</span> borra órdenes, pagos y movimientos de inventario y deja las existencias en 0. Conserva catálogo, insumos y configuración. Antes de borrar guarda una copia de seguridad; si cancela la copia, no borra nada. Después registre sus existencias reales en <span class="menu">Inventario e Insumos</span> como <em>Entrada</em>.</p>
   </section>
 
   <section id="orden">
     <h2>2. Registrar una orden</h2>
     <ol>
-      <li>Menú <span class="menu">Nueva Orden (POS)</span> o el botón verde <span class="btn">+ Nueva Orden</span>.</li>
-      <li>Llenar nombre, edad, sexo y <strong>WhatsApp a 10 dígitos</strong> (con él se agrupa el historial del paciente).</li>
-      <li><strong>Médico referente / origen</strong>: quién lo envió (doctor, Facebook, recomendación). Es solo para sus reportes; <strong>no aparece en el reporte del paciente</strong>.</li>
-      <li><strong>Datos clínicos (opcional)</strong>: peso, talla (calcula el IMC), tipo de sangre, horas de ayuno, medicamentos, motivo del estudio y embarazo. Salen en el reporte, excepto el motivo, que es solo para la química.</li>
-      <li>Si es a domicilio, marcar <strong>¿Requiere Toma a Domicilio?</strong> y escribir dirección y nota de ayuno. Se suma el cargo automáticamente.</li>
-      <li>Elegir los estudios (se puede buscar por nombre).</li>
-      <li><strong>Pago</strong>: en <em>Pagado ahora</em> escriba cuánto dejó y la forma de pago. Vacío = pagó todo. Si deja un anticipo, el resto queda como <em>Debe</em>.</li>
-      <li><span class="btn">Registrar Orden y Descontar Stock</span>. Se crea el folio y se descuentan tubos/frascos del inventario.</li>
+      <li><span class="menu">Nueva Orden (POS)</span> o el botón verde <span class="btn">+ Nueva Orden</span>.</li>
+      <li>Nombre, edad, sexo y <strong>WhatsApp a 10 dígitos</strong> (con él se agrupa el historial del paciente).</li>
+      <li><strong>Médico referente / origen</strong>: quién lo envió. Solo para sus reportes; <strong>no sale en el reporte del paciente</strong>.</li>
+      <li><strong>Datos clínicos</strong> (opcional): peso, talla (calcula el IMC), tipo de sangre, horas de ayuno, medicamentos, motivo y embarazo. Salen en el reporte, menos el motivo.</li>
+      <li>Toma a domicilio: marque <strong>¿Requiere Toma a Domicilio?</strong> y escriba dirección y nota de ayuno. El cargo se suma solo.</li>
+      <li>Elija los estudios (puede buscar por nombre).</li>
+      <li><strong>Pago</strong>: en <em>Pagado ahora</em> escriba cuánto dejó y la forma de pago. Vacío significa que pagó todo; si deja anticipo, el resto queda como <em>Debe</em>.</li>
+      <li><span class="btn">Registrar Orden y Descontar Stock</span>: crea el folio y descuenta tubos y frascos.</li>
     </ol>
-    <div class="tip">Paciente que regresa: en <span class="menu">Pacientes</span> búsquelo y presione <span class="btn">Nueva orden</span>. Se llenan sus datos, tipo de sangre, talla y medicamentos. Solo vuelva a pesarlo.</div>
+    <div class="tip">Paciente que regresa: búsquelo en <span class="menu">Pacientes</span> y presione <span class="btn">Nueva orden</span>. Se llenan sus datos, tipo de sangre, talla y medicamentos; solo vuelva a pesarlo.</div>
   </section>
 
   <section id="resultados">
     <h2>3. Capturar y entregar resultados</h2>
     <ol>
-      <li>Menú <span class="menu">Órdenes y Resultados</span> → elegir la orden de la lista.</li>
-      <li>Arriba se ven los datos clínicos (ayuno, medicamentos, embarazo) para interpretar.</li>
-      <li>Escribir cada resultado. Se aceptan decimales con punto o coma.</li>
-      <li>El sistema marca automáticamente <strong>↑ Alto</strong>, <strong>↓ Bajo</strong> o <strong>⚠ Fuera de ref.</strong>, usando el rango según el sexo del paciente.</li>
-      <li><span class="btn">Guardar</span> para ir guardando; <span class="btn">Completar</span> cuando está listo.</li>
+      <li><span class="menu">Órdenes y Resultados</span> y elija la orden. Arriba se ven ayuno, medicamentos y embarazo.</li>
+      <li>Escriba cada resultado (decimales con punto o coma). La app marca <strong>↑ Alto</strong>, <strong>↓ Bajo</strong> o <strong>⚠ Fuera de ref.</strong> con el rango del sexo del paciente.</li>
+      <li><span class="btn">Guardar</span> mientras avanza; <span class="btn">Completar</span> al terminar.</li>
     </ol>
-    <h3>Entregar</h3>
     <table>
       <tr><th>Botón</th><th>Qué hace</th></tr>
-      <tr><td><span class="btn">PDF por WhatsApp</span></td><td>Crea el reporte en PDF. En el celular se abre el menú para compartir: elija WhatsApp y el chat del paciente. En la computadora el PDF se descarga y se abre el chat; arrastre el PDF a la conversación.</td></tr>
+      <tr><td><span class="btn">PDF por WhatsApp</span></td><td>Crea el reporte en PDF. En el celular abre el menú de compartir: elija WhatsApp y el chat. En la computadora descarga el PDF y abre el chat: arrastre el PDF a la conversación.</td></tr>
       <tr><td><span class="btn">Imprimir / PDF</span></td><td>Versión para imprimir en hoja carta.</td></tr>
-      <tr><td><span class="btn">Enviar por WhatsApp</span></td><td>Envía los resultados como texto.</td></tr>
-      <tr><td><span class="btn">Cobrar $…</span></td><td>Aparece si el paciente debe. Registra el pago.</td></tr>
+      <tr><td><span class="btn">Enviar por WhatsApp</span></td><td>Manda los resultados como texto.</td></tr>
+      <tr><td><span class="btn">Cobrar $…</span></td><td>Aparece si el paciente debe; registra el pago.</td></tr>
     </table>
-    <div class="warn">El PDF necesita internet <strong>la primera vez</strong> en cada equipo (descarga el generador). Después funciona sin señal.</div>
+    <div class="warn">El PDF necesita internet <strong>la primera vez</strong> en cada equipo. Después funciona sin señal.</div>
   </section>
 
   <section id="pacientes">
     <h2>4. Pacientes e historial</h2>
-    <p>Menú <span class="menu">Pacientes</span>: una lista de todos los pacientes, agrupados por número de WhatsApp. Al elegir uno se ve:</p>
+    <p><span class="menu">Pacientes</span> lista a todos, agrupados por WhatsApp. Al elegir uno se ve:</p>
     <ul>
       <li>Edad, sexo, tipo de sangre, último peso e IMC, medicamentos.</li>
-      <li>Número de visitas, total gastado y si debe algo.</li>
-      <li><strong>Tendencias</strong>: cada estudio repetido con una gráfica pequeña (por ejemplo glucosa 128 → 104) y el peso.</li>
-      <li>Lista de visitas; tocar una abre la orden.</li>
+      <li>Visitas, total gastado y adeudo.</li>
+      <li><strong>Tendencias</strong>: cada estudio repetido y el peso, con una gráfica pequeña.</li>
+      <li>Sus visitas; tocar una abre la orden.</li>
     </ul>
-    <h3>Historial en PDF</h3>
-    <p><span class="btn">Historial PDF</span> genera un documento con todos los resultados del paciente por fecha (últimas 6 visitas) y gráficas de evolución con la zona normal sombreada. Ideal para pacientes con diabetes, tiroides o colesterol y para llevar a su médico. Se comparte igual que el PDF de resultados.</p>
+    <p><span class="btn">Historial PDF</span> reúne sus resultados de las últimas 6 visitas y gráficas con la zona normal sombreada. Útil en diabetes, tiroides o colesterol, y para llevar al médico. Se comparte igual que el PDF de resultados.</p>
   </section>
 
   <section id="caja">
     <h2>5. Caja y cobranza</h2>
     <ul>
-      <li><strong>Corte de caja</strong>: elija el día; muestra total cobrado y por forma de pago (efectivo, transferencia, tarjeta).</li>
-      <li><span class="btn">CSV</span> descarga el corte para Excel; <span class="btn">Enviarme el corte</span> se lo manda a su propio WhatsApp.</li>
-      <li><strong>Por cobrar</strong>: pacientes que deben, con botón <span class="btn">Cobrar</span>.</li>
-      <li>Los pagos hechos en la PC y en el celular se suman al sincronizar.</li>
+      <li><strong>Corte de caja</strong>: elija el día y verá el total y cuánto fue en efectivo, transferencia y tarjeta.</li>
+      <li><span class="btn">CSV</span> lo descarga para Excel; <span class="btn">Enviarme el corte</span> lo manda a su WhatsApp.</li>
+      <li><strong>Por cobrar</strong>: quién debe, con botón <span class="btn">Cobrar</span>.</li>
+      <li>Los pagos de la PC y del celular se suman al combinar. Las órdenes anteriores a esta función cuentan como pagadas.</li>
     </ul>
-    <div class="tip">Las órdenes anteriores a esta función se consideran pagadas.</div>
   </section>
 
   <section id="recordatorios">
     <h2>6. Recordatorios</h2>
-    <p>Menú <span class="menu">Recordatorios</span>. El sistema revisa el último resultado de cada paciente y propone a quién escribir:</p>
+    <p><span class="menu">Recordatorios</span> propone a quién escribir según su último resultado:</p>
     <table>
-      <tr><th>Si el último resultado tuvo…</th><th>Recordar a los</th></tr>
+      <tr><th>Último resultado</th><th>Recordar a los</th></tr>
       <tr><td>Glucosa o HbA1c alta</td><td>3 meses</td></tr>
       <tr><td>Hemoglobina o ferritina baja</td><td>2 meses</td></tr>
-      <tr><td>TSH / T4 fuera de rango</td><td>3 meses</td></tr>
+      <tr><td>TSH o T4 fuera de rango</td><td>3 meses</td></tr>
       <tr><td>Colesterol, triglicéridos o LDL altos</td><td>6 meses</td></tr>
       <tr><td>Creatinina, ácido úrico o urea altos</td><td>6 meses</td></tr>
       <tr><td>PSA alto</td><td>6 meses</td></tr>
-      <tr><td>Todo normal</td><td>1 año (chequeo anual)</td></tr>
+      <tr><td>Todo normal</td><td>1 año</td></tr>
     </table>
-    <p><span class="btn">Enviar</span> abre WhatsApp con un mensaje amable ya escrito, adaptado al motivo, y saca al paciente de la lista. <span class="btn">Listo</span> lo quita sin enviar. El número junto al menú indica cuántos hay pendientes.</p>
+    <p><span class="btn">Enviar</span> abre WhatsApp con un mensaje ya escrito para ese motivo y quita al paciente de la lista. <span class="btn">Listo</span> lo quita sin enviar. El número junto al menú son los pendientes.</p>
   </section>
 
   <section id="catalogo">
-    <h2>7. Catálogo, precios, costos y rangos</h2>
-    <p>Menú <span class="menu">Catálogo y Precios</span>. En cada estudio puede cambiar nombre, nota de ayuno y precio, y presionar <span class="btn">Guardar</span>.</p>
-    <h3>Costo del reactivo y ganancia</h3>
-    <p>En la columna <strong>Costo reactivo</strong> escriba cuánto le cuesta el reactivo por cada estudio. El tubo o frasco se suma solo, tomando el costo del inventario. Debajo aparece la <strong>ganancia</strong> por estudio y su porcentaje (en rojo si pierde dinero). Esto alimenta el reporte mensual.</p>
+    <h2>7. Catálogo, costos, rangos y normas</h2>
+    <p>En <span class="menu">Catálogo y Precios</span> cambie nombre, nota de ayuno y precio de cada estudio y presione <span class="btn">Guardar</span>. Arriba se ajusta el cargo por toma a domicilio.</p>
+    <h3>Costo y ganancia</h3>
+    <p>En <strong>Costo reactivo</strong> escriba cuánto le cuesta el reactivo por estudio; el tubo se suma solo desde el inventario. Debajo sale la <strong>ganancia</strong> y su porcentaje (en rojo si pierde). Esto alimenta el reporte mensual.</p>
     <h3>Rangos de referencia</h3>
-    <p><span class="btn">Rangos</span> abre el editor de ese estudio:</p>
-    <ul>
-      <li><strong>Rango general</strong> (mínimo y máximo) o <strong>por sexo</strong> (mujer / hombre).</li>
-      <li>Para resultados de texto (Negativo, Reactivo…): valor normal y lista de opciones separadas con <code>|</code>.</li>
-      <li><span class="btn">Agregar parámetro</span> para añadir renglones.</li>
-    </ul>
+    <p><span class="btn">Rangos</span> abre el editor del estudio: rango general o por sexo; para resultados de texto (Negativo, Reactivo…), el valor normal y las opciones separadas con <code>|</code>; y <span class="btn">Agregar parámetro</span>.</p>
+    <div class="warn"><strong>Revise cada rango con el inserto de su reactivo y su equipo</strong> y ajústelo si es diferente. La NOM-007 pide que los intervalos correspondan a los métodos del laboratorio.</div>
     <h3>Normas mexicanas que sigue el reporte</h3>
     <table>
-      <tr><th>Norma</th><th>Qué toma la app de ella</th></tr>
-      <tr><td>NOM-007-SSA3-2011 (laboratorios clínicos)</td><td>El reporte lleva nombre y domicilio del laboratorio, nombre y <strong>cédula profesional</strong> del Responsable Sanitario, intervalos de referencia con sus unidades y el sexo y grupo de edad al que aplican, y firma. Los resultados pueden enviarse por medios electrónicos (WhatsApp/PDF).</td></tr>
-      <tr><td>NOM-015-SSA2 (diabetes)</td><td>Glucosa en ayuno normal 70–99 mg/dL; 100–125 glucosa alterada; ≥ 126 compatible con diabetes. Curva: 2 h ≥ 200. HbA1c: 5.7–6.4 prediabetes; ≥ 6.5 diabetes.</td></tr>
-      <tr><td>NOM-037-SSA2 (dislipidemias)</td><td>Colesterol total &lt; 200, triglicéridos &lt; 150, LDL &lt; 130, HDL ≥ 40 hombres y ≥ 50 mujeres (mg/dL).</td></tr>
+      <tr><th>Norma</th><th>Qué aplica la app</th></tr>
+      <tr><td>NOM-007-SSA3-2011 (laboratorios clínicos)</td><td>Nombre y domicilio del laboratorio, nombre y <strong>cédula profesional</strong> del Responsable Sanitario, intervalos de referencia con unidades, sexo y grupo de edad, y firma. Permite enviar resultados por medios electrónicos.</td></tr>
+      <tr><td>NOM-015-SSA2 (diabetes)</td><td>Glucosa en ayuno 70–99 mg/dL; 100–125 glucosa alterada; 126 o más compatible con diabetes. Curva a 2 h: 200 o más. HbA1c: 5.7–6.4 prediabetes; 6.5 o más diabetes.</td></tr>
+      <tr><td>NOM-037-SSA2 (dislipidemias)</td><td>Colesterol total &lt; 200, triglicéridos &lt; 150, LDL &lt; 130, HDL 40 o más en hombres y 50 o más en mujeres (mg/dL).</td></tr>
     </table>
-    <p>Las unidades son las de uso común en México (mg/dL, g/dL, U/L; mmol/L para sodio, potasio y cloro). Creatinina, ácido úrico, hemoglobina, GGT, ferritina y HDL tienen rango distinto para hombre y mujer.</p>
-    <p>Si usted ya había cambiado un rango, la actualización <strong>no lo toca</strong>: solo se actualizan los que seguían como venían de fábrica.</p>
-    <div class="warn"><strong>Importante (NOM-007, 4.8):</strong> los intervalos deben corresponder a <strong>los métodos que usa el laboratorio</strong>. Compare cada rango con el inserto de su reactivo y su equipo y ajústelo en Catálogo si es diferente. Para niños el reporte avisa que los intervalos son de adulto. En <em>Configuración</em> escriba el número real de la cédula profesional del Responsable Sanitario.</div>
-    <p>En la parte superior se ajusta el <strong>cargo por toma a domicilio</strong>.</p>
+    <p>Unidades de uso en México: mg/dL, g/dL, U/L, y mmol/L para sodio, potasio y cloro. Creatinina, ácido úrico, hemoglobina, GGT, ferritina y HDL tienen rango por sexo. En menores de 18 años el reporte avisa que los intervalos son de adulto. Si usted cambió un rango, las actualizaciones de la app no lo tocan.</p>
   </section>
 
   <section id="inventario">
     <h2>8. Inventario y caducidad</h2>
     <ul>
-      <li>Menú <span class="menu">Inventario e Insumos</span>: existencias, mínimo y costo unitario de tubos, agujas y frascos.</li>
-      <li>Cada orden descuenta automáticamente lo que usa. Las entradas (compras) y ajustes quedan registrados.</li>
-      <li>Al editar un insumo puede poner su <strong>fecha de caducidad</strong>. Se marca en la tabla y en el Resumen avisa 30 días antes.</li>
-      <li>El número rojo junto al menú indica insumos por debajo del mínimo.</li>
+      <li><span class="menu">Inventario e Insumos</span> muestra existencias, mínimo y costo de tubos, agujas y frascos.</li>
+      <li>Cada orden descuenta lo que usa. Entradas (compras) y ajustes quedan registrados.</li>
+      <li>Al editar un insumo puede poner su <strong>caducidad</strong>; el Resumen avisa 30 días antes.</li>
+      <li>El número rojo junto al menú son los insumos bajo el mínimo.</li>
     </ul>
   </section>
 
   <section id="resumen">
     <h2>9. Resumen y reporte mensual</h2>
-    <p>Menú <span class="menu">Resumen (Dashboard)</span>:</p>
     <ul>
-      <li><strong>Reporte mensual</strong> (elija el mes): ingresos y órdenes con comparación contra el mes anterior, pacientes nuevos vs. los que regresaron, ticket promedio, tomas a domicilio, costo de insumos, <strong>ganancia estimada</strong>, cobrado y por cobrar.</li>
-      <li>Tabla de <strong>estudios del mes</strong> con cantidad, ingreso, costo y ganancia de cada uno, y los <strong>días de la semana</strong> con más trabajo.</li>
+      <li><strong>Reporte mensual</strong>: ingresos y órdenes contra el mes anterior, pacientes nuevos y que regresan, ticket promedio, tomas a domicilio, costo de insumos, <strong>ganancia estimada</strong>, cobrado y por cobrar.</li>
+      <li><strong>Estudios del mes</strong> con cantidad, ingreso, costo y ganancia, y los días de la semana con más trabajo.</li>
       <li><span class="btn">CSV</span> para Excel y <span class="btn">Enviarme el resumen</span> por WhatsApp.</li>
-      <li><strong>Reporte por médico referente</strong>: cuántos pacientes y cuánto ingreso trae cada médico o canal por mes.</li>
+      <li><strong>Médico referente</strong>: pacientes e ingreso que trae cada médico o canal por mes.</li>
       <li><strong>Caducidad de insumos</strong> de los próximos 30 días.</li>
     </ul>
   </section>
 
   <section id="respaldos">
-    <h2>10. Respaldos y sincronización PC ↔ celular</h2>
-    <p>Cada equipo guarda su propia copia. Para que la PC y el celular tengan la misma información se usa un punto de encuentro: <strong>Google Drive</strong>.</p>
-    <h3>Respaldo (hágalo al menos cada 3 días)</h3>
-    <p><span class="menu">Configuración y Datos</span> → <span class="btn">Guardar Respaldo (JSON)</span> y guarde el archivo en una carpeta de Google Drive, por ejemplo <em>Sigma Laboratorio Respaldos</em>. La app le recuerda si pasan más de 3 días.</p>
-    <h3>Juntar la información de dos equipos</h3>
+    <h2>10. Dónde están los datos, respaldos y sincronización</h2>
+    <p id="datos">Los datos viven <strong>dentro de la app, en cada equipo</strong>; no es un archivo que deba buscar. Cada orden, pago o cambio se guarda solo en menos de un segundo. La app los encuentra al abrirla <strong>en el mismo equipo y desde el mismo ícono o navegador</strong>. El botón <span class="btn">Guardar</span> de resultados solo registra lo escrito en las casillas.</p>
+    <h3>Respaldo: al cerrar el día</h3>
+    <p><span class="btn">Guardar Respaldo (JSON)</span> crea un archivo <code>.json</code> con toda la información. La app avisa si pasan más de 3 días sin respaldo.</p>
+    <table>
+      <tr><th>Equipo</th><th>Dónde queda el archivo</th></tr>
+      <tr><td>Computadora (Chrome / Edge)</td><td>La app <strong>pregunta dónde guardarlo</strong>. Elija una carpeta de Google Drive, por ejemplo <em>Sigma Laboratorio Respaldos</em>; la próxima vez propone la misma.</td></tr>
+      <tr><td>Android</td><td>En <em>Descargas</em>. Mejor use <span class="btn">Enviar mis datos (Drive / WhatsApp)</span> y elija Drive.</td></tr>
+      <tr><td>iPhone</td><td><span class="btn">Enviar mis datos (Drive / WhatsApp)</span> y elija Drive o <em>Guardar en Archivos</em>.</td></tr>
+    </table>
+    <p>La app solo lee un respaldo cuando usted presiona <em>Combinar</em> o <em>Restaurar</em> y lo elige.</p>
+    <h3>Juntar la PC y el celular</h3>
     <ol>
-      <li>En el equipo A: <span class="btn">Guardar Respaldo (JSON)</span> o <span class="btn">Enviar mis datos (Drive / WhatsApp)</span> → Drive.</li>
-      <li>En el equipo B: <span class="btn">Combinar Respaldo (JSON)</span> y elegir ese archivo.</li>
+      <li>En el equipo A: <span class="btn">Guardar Respaldo (JSON)</span> o <span class="btn">Enviar mis datos (Drive / WhatsApp)</span> a Drive.</li>
+      <li>En el equipo B: <span class="btn">Combinar Respaldo (JSON)</span> y elija ese archivo.</li>
     </ol>
-    <div class="tip"><strong>Combinar</strong> nunca borra nada: suma órdenes, resultados y pagos nuevos de ambos lados. Puede combinar el mismo archivo varias veces sin duplicar.</div>
-    <div class="warn"><strong>Restaurar (reemplazar todo)</strong> borra lo del equipo y pone lo del archivo. Úselo solo para un equipo nuevo o vacío. Antes de reemplazar, la app descarga una copia de seguridad.</div>
+    <div class="tip"><strong>Combinar</strong> suma lo nuevo de ambos lados y nunca borra. Combinar el mismo archivo dos veces no duplica nada.</div>
+    <div class="warn"><strong>Restaurar (reemplazar todo)</strong> cambia todo lo del equipo por lo del archivo. Úselo solo en un equipo nuevo o vacío. Antes, la app guarda una copia; si la cancela, no reemplaza nada.</div>
     <h3>Automático en la computadora</h3>
-    <p>Con Google Drive para escritorio instalado: <span class="btn">Elegir carpeta</span> → la carpeta de Drive. La PC guarda y lee los archivos de esa carpeta cada 3 minutos. Si Chrome se reinicia, presione <span class="btn">Sincronizar carpeta</span> una vez para dar permiso de nuevo.</p>
+    <p>Con Google Drive para escritorio: <span class="btn">Elegir carpeta</span> y elija la carpeta de Drive. La PC guarda y lee ahí cada 3 minutos. Si Chrome se reinicia, presione <span class="btn">Sincronizar carpeta</span> una vez para dar permiso.</p>
+    <h3>Qué pasa si…</h3>
+    <table>
+      <tr><th>Situación</th><th>¿Se pierde algo?</th><th>Qué hacer</th></tr>
+      <tr><td>Se va la luz o la app se cierra de golpe</td><td>No</td><td>Nada.</td></tr>
+      <tr><td>No hay internet</td><td>No</td><td>Trabaje normal. Solo el primer PDF y WhatsApp necesitan señal.</td></tr>
+      <tr><td>La app se actualiza</td><td>No</td><td>Nada; se actualiza sola al abrirla con internet.</td></tr>
+      <tr><td>La abre en <strong>otro navegador</strong> de la misma PC</td><td>No, pero la verá vacía</td><td>Cada navegador guarda aparte. Use siempre el mismo ícono.</td></tr>
+      <tr><td>Ventana de incógnito o privada</td><td>Sí, al cerrarla</td><td>No trabaje en incógnito.</td></tr>
+      <tr><td>Borra el historial o los "datos de sitios", o desinstala la app</td><td><strong>Sí</strong></td><td>Restaure el último respaldo.</td></tr>
+      <tr><td>Se descompone la PC, pierde o cambia el celular</td><td>Lo que no estaba respaldado</td><td>En el equipo nuevo: instale, ponga su código y use <span class="btn">Restaurar respaldo (reemplazar todo)</span>.</td></tr>
+      <tr><td>Registró órdenes en el celular y en la PC el mismo día</td><td>No</td><td>Combine el respaldo de uno en el otro.</td></tr>
+      <tr><td>Restauró un archivo viejo por error</td><td>Lo posterior a ese archivo, en ese equipo</td><td>Combine la copia que la app guardó justo antes.</td></tr>
+    </table>
   </section>
 
   <section id="pin">
     <h2>11. PIN de seguridad</h2>
-    <p>Recomendado en el celular. <span class="menu">Configuración y Datos</span> → escribir un PIN dos veces y los minutos de inactividad → <span class="btn">Activar / cambiar PIN</span>. La app se bloquea al abrirla y tras ese tiempo sin uso. <span class="btn">Bloquear ahora</span> la cierra al momento. Cada equipo tiene su propio PIN.</p>
-    <div class="warn">Si olvida el PIN, en la pantalla de bloqueo use <em>¿Olvidaste tu PIN?</em> y siga las instrucciones. Tenga siempre un respaldo reciente en Drive.</div>
+    <p>Recomendado en el celular. En <span class="menu">Configuración y Datos</span> escriba el PIN dos veces y los minutos de inactividad, y presione <span class="btn">Activar / cambiar PIN</span>. La app se bloquea al abrirla y tras ese tiempo sin uso; <span class="btn">Bloquear ahora</span> la cierra al momento. Cada equipo tiene su PIN.</p>
+    <div class="warn">Si olvida el PIN, use <em>¿Olvidaste tu PIN?</em> en la pantalla de bloqueo. Tenga siempre un respaldo reciente en Drive.</div>
   </section>
 
   <section id="folios">
-    <h2>12. Cómo funcionan los folios</h2>
-    <p>Cada orden recibe un folio así: <code>SIG-2026-PC-014</code></p>
+    <h2>12. Folios</h2>
+    <p>Cada orden recibe un folio como <code>SIG-2026-PC-014</code>, que nunca se repite aunque la PC y el celular registren sin internet al mismo tiempo.</p>
     <table>
       <tr><th>Parte</th><th>Significado</th></tr>
       <tr><td><code>SIG</code></td><td>Sigma Laboratorio</td></tr>
       <tr><td><code>2026</code></td><td>Año</td></tr>
-      <tr><td><code>PC</code> / <code>CEL</code></td><td>Equipo donde se registró (código de la sección 1)</td></tr>
-      <tr><td><code>014</code></td><td>Número consecutivo de ese equipo</td></tr>
+      <tr><td><code>PC</code> / <code>CEL</code></td><td>Equipo donde se registró</td></tr>
+      <tr><td><code>014</code></td><td>Consecutivo de ese equipo</td></tr>
     </table>
-    <p>Así la PC y el celular pueden registrar órdenes sin internet al mismo tiempo y nunca se repite un folio. Los folios anteriores <code>IKL-</code> (versión de prueba) se conservan y la numeración continúa.</p>
-  </section>
-
-  <section id="datos">
-    <h2>13. ¿Dónde se guardan mis datos? (escenarios)</h2>
-    <h3>¿Dónde está la información?</h3>
-    <p>Dentro de la app, en la memoria del propio equipo (no es un archivo que usted tenga que buscar). La app la encuentra sola cada vez que se abre <strong>en el mismo equipo y desde el mismo navegador o ícono</strong>.</p>
-    <h3>¿Tengo que guardar después de cada cambio?</h3>
-    <p>No. Cada orden, pago, cambio de precio o movimiento se guarda automáticamente en menos de un segundo. El botón <span class="btn">Guardar</span> de resultados sirve para registrar lo que escribió en las casillas.</p>
-    <h3>Entonces, ¿para qué son los respaldos?</h3>
-    <p>Son una <strong>copia</strong> de la información en un archivo <code>.json</code>, para dos cosas: (1) no perder nada si el equipo se descompone, se pierde o se borra el navegador, y (2) pasar la información a otro equipo con <span class="btn">Combinar Respaldo (JSON)</span>. La app no lee esos archivos por su cuenta: solo cuando usted presiona <em>Combinar</em> o <em>Restaurar</em> y elige uno.</p>
-    <h3>¿Dónde queda el archivo de respaldo?</h3>
-    <table>
-      <tr><th>Equipo</th><th>Dónde queda</th></tr>
-      <tr><td>Computadora (Chrome / Edge)</td><td>La app <strong>pregunta dónde guardarlo</strong>. Elija su carpeta de Google Drive (por ejemplo <em>Sigma Laboratorio Respaldos</em>); la próxima vez propone la misma carpeta.</td></tr>
-      <tr><td>Android</td><td>En <em>Descargas</em> (app Archivos). Mejor use <span class="btn">Enviar mis datos (Drive / WhatsApp)</span> y elija Drive.</td></tr>
-      <tr><td>iPhone</td><td>Use <span class="btn">Enviar mis datos (Drive / WhatsApp)</span> → Drive o <em>Guardar en Archivos</em>.</td></tr>
-    </table>
-    <h3>Al salir del modo demo, ¿se crea un archivo?</h3>
-    <p>Sí. Antes de borrar, la app guarda una copia de seguridad (en la computadora le pregunta dónde). Si cancela esa copia, <strong>no se borra nada</strong>. Lo mismo pasa con <em>Restaurar</em>.</p>
-    <h3>Escenarios</h3>
-    <table>
-      <tr><th>Qué pasa</th><th>¿Se pierde algo?</th><th>Qué hacer</th></tr>
-      <tr><td>Se va la luz o se cierra la app de golpe</td><td>No</td><td>Nada: todo se guardó al momento.</td></tr>
-      <tr><td>No hay internet</td><td>No</td><td>Trabaje normal. Solo el primer PDF y WhatsApp necesitan señal.</td></tr>
-      <tr><td>Se actualiza la app</td><td>No</td><td>Nada: la actualización no toca los datos.</td></tr>
-      <tr><td>Abre la app en <strong>otro navegador</strong> de la misma PC (ej. Safari en vez de Chrome)</td><td>No, pero la verá vacía</td><td>Cada navegador tiene su propia memoria. Use siempre el mismo ícono / navegador.</td></tr>
-      <tr><td>Usa ventana de incógnito / privada</td><td>Sí, al cerrarla</td><td>No use incógnito para trabajar.</td></tr>
-      <tr><td>Borra el historial o "datos de sitios" del navegador, o desinstala la app</td><td><strong>Sí</strong></td><td>Restaure el último respaldo. Por eso conviene respaldar cada 3 días.</td></tr>
-      <tr><td>Se descompone la PC o pierde el celular</td><td>Solo lo que no estaba respaldado</td><td>En el equipo nuevo: instale, ponga su código y use <span class="btn">Restaurar respaldo (reemplazar todo)</span>.</td></tr>
-      <tr><td>Registró órdenes en el celular y en la PC el mismo día</td><td>No</td><td>Combine el respaldo de uno en el otro. Nada se duplica ni se borra.</td></tr>
-      <tr><td>Combina el mismo archivo dos veces</td><td>No</td><td>No pasa nada; no se duplica.</td></tr>
-      <tr><td>Usó <em>Restaurar</em> con un archivo viejo por error</td><td>Lo posterior a ese archivo, en ese equipo</td><td>La app guardó una copia justo antes: combínela o restáurela.</td></tr>
-    </table>
-    <div class="tip">Regla de oro: <strong>un respaldo en Google Drive al cerrar el día</strong> (o la carpeta automática en la PC). Con eso, cualquier problema se recupera.</div>
+    <p>Los folios <code>IKL-</code> de la versión de prueba se conservan y la numeración continúa.</p>
   </section>
 
   <section id="problemas">
-    <h2>14. Preguntas frecuentes</h2>
-    <h3>¿Funciona sin internet?</h3>
-    <p>Sí, después de abrirla una vez con internet. Las órdenes, resultados y pagos se guardan en el equipo. El internet solo se necesita para actualizar la app, el primer PDF y WhatsApp.</p>
-    <h3>¿Se ven los datos de los pacientes en internet?</h3>
-    <p>No. La dirección web solo contiene el programa. Los datos están en cada equipo y en los respaldos que usted guarde en su Drive. Son datos personales sensibles: no comparta los archivos de respaldo.</p>
+    <h2>13. Preguntas frecuentes</h2>
+    <h3>¿Los datos de los pacientes están en internet?</h3>
+    <p>No. La dirección web solo tiene el programa. Los datos están en cada equipo y en los respaldos de su Drive. Son datos personales sensibles: no comparta los archivos de respaldo.</p>
     <h3>Registré algo en el celular y no aparece en la PC</h3>
-    <p>Falta combinar: envíe los datos del celular a Drive y en la PC use <span class="btn">Combinar Respaldo (JSON)</span> (o espere la sincronización de carpeta si está activa).</p>
-    <h3>¿Cómo se actualiza la app?</h3>
-    <p>Sola. Al abrirla con internet toma la versión nueva; sus datos no se tocan.</p>
-    <h3>Cambié de celular</h3>
-    <p>Instale la app en el nuevo, ponga su código de equipo y use <span class="btn">Restaurar respaldo (reemplazar todo)</span> con el respaldo más reciente.</p>
+    <p>Falta combinar: envíe los datos del celular a Drive y en la PC use <span class="btn">Combinar Respaldo (JSON)</span>, o espere la sincronización de carpeta si está activa.</p>
   </section>
 </main>
 <a class="top" href="#">↑ Inicio</a>
-<footer>Sigma Laboratorio · El Castillo, Xalapa · Para imprimir este manual use Ctrl+P (o Compartir → Imprimir en el celular).</footer>
+<footer>Sigma Laboratorio · El Castillo, Xalapa · Para imprimir: Ctrl+P (en el celular, Compartir e Imprimir).</footer>
 </body>
 </html>
