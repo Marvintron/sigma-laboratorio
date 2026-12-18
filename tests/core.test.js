@@ -244,8 +244,8 @@
   });
   test('delta check compares with the same patient\'s previous result', () => {
     const orders = [
-      order('O1', { phone: '2281112233', date: '2026-01-10', results: { gluc: '100' } }),
-      order('O2', { phone: '228-111-2233', date: '2026-04-10', results: { gluc: '160' } }),
+      order('O1', { phone: '2281112233', patientName: 'Ana López', date: '2026-01-10', results: { gluc: '100' } }),
+      order('O2', { phone: '228-111-2233', patientName: 'ana lopez', date: '2026-04-10', results: { gluc: '160' } }),
       order('O3', { phone: '2289999999', date: '2026-03-01', results: { gluc: '300' } })];
     const d = C.deltaCheck(orders, orders[1], 'gluc', 30);
     eq([d.prev, d.prevDate, d.change, d.flagged], [100, '2026-01-10', 60, true]);
@@ -354,7 +354,7 @@
     eq(C.cashClose(pays, '2026-12-17'), { total: 175, count: 3, byMethod: { Efectivo: 125, Transferencia: 50 } });
   });
   test('patients are grouped by phone, with visits newest first', () => {
-    const orders = [order('A', { phone: '228 111 2233', date: '2026-01-10' }), order('B', { phone: '2281112233', date: '2026-06-01' }), order('C', { phone: '2289990000', date: '2026-03-01' })];
+    const orders = [order('A', { phone: '228 111 2233', patientName: 'Ana', date: '2026-01-10' }), order('B', { phone: '2281112233', patientName: 'Ana', date: '2026-06-01' }), order('C', { phone: '2289990000', date: '2026-03-01' })];
     const pts = C.groupPatients(orders);
     eq(pts.length, 2); eq(pts[0].visits.map(o => o.id), ['B', 'A']);
   });
@@ -371,8 +371,8 @@
   });
   test('monthly report: revenue, new vs returning, change vs last month, top study, weekday', () => {
     const orders = [
-      order('A', { date: '2026-11-20', phone: '2281110000', tests: ['glu'], total: 80 }),
-      order('B', { date: '2026-12-01', phone: '2281110000', tests: ['glu', 'bh'], total: 280 }),   // returning, Tuesday
+      order('A', { date: '2026-11-20', phone: '2281110000', patientName: 'Rosa', tests: ['glu'], total: 80 }),
+      order('B', { date: '2026-12-01', phone: '2281110000', patientName: 'Rosa', tests: ['glu', 'bh'], total: 280 }),   // returning, Tuesday
       order('C', { date: '2026-12-01', phone: '2282220000', tests: ['glu'], total: 80 }),          // new, Tuesday
       order('D', { date: '2026-12-05', phone: '2283330000', tests: ['lip'], total: 450, homeDraw: true }) // new, Saturday
     ];
@@ -389,13 +389,13 @@
       order('B', { date: '2026-09-23', phone: '2282220000', sex: 'Femenino', tests: ['glu'], results: { g: '90' } })
     ];
     const due = C.followUps(orders, CAT, '2026-12-17');
-    eq(due.map(d => [d.key, d.rule.id]), [['tel:2281110000', 'glucosa']]);
+    eq(due.map(d => [d.key, d.rule.id]), [[C.patientKey(orders[0]), 'glucosa']]);
     eq(due[0].flagged, ['Glucosa']);
   });
   test('follow-ups: low hemoglobin is due at 60 days; a newer visit or a sent reminder clears it', () => {
-    const a = order('A', { date: '2026-10-15', phone: '2281110000', sex: 'Femenino', tests: ['bh'], results: { hb: '10.1' } });
+    const a = order('A', { date: '2026-10-15', phone: '2281110000', patientName: 'Rosa', sex: 'Femenino', tests: ['bh'], results: { hb: '10.1' } });
     eq(C.followUps([a], CAT, '2026-12-17').map(d => d.rule.id), ['anemia']);
-    eq(C.followUps([a, order('B', { date: '2026-12-10', phone: '2281110000', tests: ['glu'], results: { g: '85' } })], CAT, '2026-12-17'), []);
+    eq(C.followUps([a, order('B', { date: '2026-12-10', phone: '2281110000', patientName: 'Rosa', tests: ['glu'], results: { g: '85' } })], CAT, '2026-12-17'), []);
     eq(C.followUps([Object.assign({}, a, { reminded: { anemia: '2026-12-16' } })], CAT, '2026-12-17'), []);
   });
   test('follow-ups: everyone gets a yearly check-up reminder', () => {
@@ -470,6 +470,85 @@
     eq([bh.total, bh.prevTotal, bh.change], [3, 6, -50]);
     eq(t.rows[0].id, 'dengue', 'sorted by total');
     eq(t.monthTotals[7], 9);
+  });
+
+  // ---------- v3.11: one phone for the whole family, cancellations, promotions, zones ----------
+  test('a mother and her children sharing one phone are different patients', () => {
+    const orders = [order('M1', { phone: '2281112233', patientName: 'María López', date: '2026-01-10', results: { gluc: '100' } }),
+      order('K1', { phone: '2281112233', patientName: 'Mateo  López', date: '2026-02-10', results: { gluc: '300' } }),
+      order('M2', { phone: '228 111 2233', patientName: 'MARIA LOPEZ', date: '2026-04-10', results: { gluc: '110' } })];
+    eq(C.groupPatients(orders).length, 2);
+    eq(C.deltaCheck(orders, orders[2], 'gluc', 30).prev, 100, 'compares with her own result, not her son\'s');
+    eq(C.patientKey(orders[0]), C.patientKey(orders[2]));
+    ok(!/['"<>]/.test(C.patientKey(order('X', { patientName: "D'Angelo <b>" }))), 'key is safe inside onclick');
+  });
+  test('a cancelled order owes nothing and is left out of income, trends, duplicates and delta', () => {
+    const cancel = { status: 'Cancelada', cancel: { reason: 'No pagó', at: '2026-12-02T10:00:00Z' }, payTracked: true };
+    const orders = [order('A', Object.assign({ patientName: 'Ana', phone: '2281112233', results: { gluc: '500' } }, cancel)),
+      order('B', { patientName: 'Ana', phone: '2281112233', date: '2026-12-01', payTracked: true }),
+      order('C', { patientName: 'Ana', phone: '2281112233', date: '2026-12-09', results: { gluc: '100' } })];
+    eq(C.balanceOf(orders[0], []), 0);
+    eq(C.balanceOf(orders[1], []), 200);
+    const r = C.monthlyReport(orders, [], [{ id: 'bh', price: 200 }], [], '2026-12');
+    eq([r.orders, r.revenue], [2, 400]);
+    eq(C.studyTrends(orders, [], '2026-12', 12).monthTotals[11], 2);
+    eq(C.findDuplicateOrders(orders), []);
+    eq(C.deltaCheck(orders, orders[2], 'gluc', 30), null);
+    eq(C.groupPatients(orders)[0].spent, 400, 'cancelled order is not money spent');
+  });
+  test('order price: percent promotion on studies only, never on the home visit fee', () => {
+    const cat = [{ id: 'bh', price: 200 }, { id: 'glu', price: 85 }];
+    const school = { id: 'esc', name: 'Escuela', kind: 'pct', pct: 5 };
+    eq(C.orderPrice(['bh', 'glu'], cat, {}), { subtotal: 285, discount: 0, fee: 0, total: 285 });
+    eq(C.orderPrice(['bh', 'glu'], cat, { promo: school, homeDrawFee: 150 }), { subtotal: 285, discount: 14, fee: 150, total: 421 });
+    const fam = { id: 'fam', kind: 'family', pct: 10 };
+    eq(C.orderPrice(['bh'], cat, { promo: fam }).discount, 0, 'family promo needs a qualifying relative');
+    eq(C.orderPrice(['bh'], cat, { promo: fam, family: true }).discount, 20);
+  });
+  test('promotion dates and on/off switch', () => {
+    const p = { id: 'x', kind: 'pct', pct: 5, start: '2026-12-01', end: '2026-12-31' };
+    eq([C.promoActive(p, '2026-11-30'), C.promoActive(p, '2026-12-01'), C.promoActive(p, '2026-12-31'), C.promoActive(p, '2027-01-01')], [false, true, true, false]);
+    eq(C.promoActive(Object.assign({}, p, { active: false }), '2026-12-10'), false);
+    eq(C.promoActive({ id: 'y', kind: 'pct', pct: 5 }, '2030-01-01'), true, 'no dates = always');
+  });
+  test('family discount: another relative already came within the allowed days', () => {
+    const orders = [order('A', { patientName: 'María López', phone: '2281112233', familyId: 'fam1', date: '2026-12-10' }),
+      order('B', { patientName: 'Luis López', phone: '2284445566', familyId: 'fam1', date: '2026-12-01', status: 'Cancelada' })];
+    const mateo = { patientName: 'Mateo López', phone: '2281112233' };
+    eq(C.familyQualifies(orders, 'fam1', C.patientKey(mateo), '2026-12-10', 0), true);
+    eq(C.familyQualifies(orders, 'fam1', C.patientKey(mateo), '2026-12-12', 0), false, 'not the same day');
+    eq(C.familyQualifies(orders, 'fam1', C.patientKey(mateo), '2026-12-12', 7), true);
+    eq(C.familyQualifies(orders, 'fam1', C.patientKey(orders[0]), '2026-12-10', 0), false, 'the same person twice is not family');
+    eq(C.familyQualifies(orders, 'fam1', C.patientKey(mateo), '2026-12-01', 0), false, 'a cancelled visit does not count');
+    eq(C.familyQualifies(orders, '', C.patientKey(mateo), '2026-12-10', 0), false);
+  });
+  test('families group the patients that share a family id', () => {
+    const orders = [order('A', { patientName: 'María', phone: '2281112233', familyId: 'f1', total: 300 }),
+      order('B', { patientName: 'Mateo', phone: '2281112233', familyId: 'f1', total: 100 }),
+      order('C', { patientName: 'Mateo', phone: '2281112233', date: '2026-12-05', total: 50 }),
+      order('D', { patientName: 'Solo', phone: '2289998877', familyId: 'f2' })];
+    const f = C.groupFamilies(orders);
+    eq(f.length, 1, 'a family of one is not listed');
+    eq([f[0].familyId, f[0].members.map(m => m.name).sort(), f[0].spent], ['f1', ['María', 'Mateo'], 450]);
+  });
+  test('zones: patients, new patients and income per colonia, spelling does not split it', () => {
+    const orders = [order('A', { patientName: 'Ana', colonia: 'El Castillo', date: '2026-11-01', total: 100 }),
+      order('B', { patientName: 'Ana', colonia: 'el castillo ', date: '2026-12-02', total: 200 }),
+      order('C', { patientName: 'Beto', colonia: 'El Castillo', cp: '91196', date: '2026-12-03', total: 300, homeDraw: true }),
+      order('D', { patientName: 'Caro', colonia: 'Pacho Viejo', date: '2026-12-04', total: 50 }),
+      order('E', { patientName: 'Dani', date: '2026-12-05', total: 70 }),
+      order('F', { patientName: 'Eva', colonia: 'Pacho Viejo', date: '2026-12-06', total: 999, status: 'Cancelada' })];
+    const z = C.zoneReport(orders, '2026-12-01', '2026-12-31');
+    eq(z.map(r => [r.colonia, r.patients, r.newPatients, r.orders, r.revenue, r.homeDraws]),
+      [['El Castillo', 2, 1, 2, 500, 1], ['Pacho Viejo', 1, 1, 1, 50, 0], ['', 1, 1, 1, 70, 0]]);
+    eq(z[0].cp, '91196');
+  });
+  test('promotion report: uses, discount given, income and new patients', () => {
+    const promos = [{ id: 'esc', name: 'Escuela', kind: 'pct', pct: 5 }];
+    const orders = [order('A', { patientName: 'Ana', promoId: 'esc', discount: 10, total: 190, date: '2026-12-02' }),
+      order('B', { patientName: 'Beto', date: '2026-11-02' }), order('C', { patientName: 'Beto', promoId: 'esc', discount: 5, total: 95, date: '2026-12-03' }),
+      order('D', { patientName: 'Caro', promoId: 'esc', discount: 5, total: 95, date: '2026-12-04', status: 'Cancelada' })];
+    eq(C.promoReport(orders, promos, '2026-12-01', '2026-12-31'), [{ id: 'esc', name: 'Escuela', uses: 2, discount: 15, revenue: 285, newPatients: 1 }]);
   });
 
   test('start fresh reaches the other device; its old demo data does not come back', () => {

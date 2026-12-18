@@ -423,6 +423,17 @@
           </div>
           <div id="trends-report"></div>
         </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+            <div><h3 class="font-bold text-slate-900">¿De dónde vienen los pacientes?</h3><p class="text-[11px] text-slate-500">Por colonia. Sirve para decidir dónde repartir volantes o hacer campañas.</p></div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="zones-period" onchange="Features.renderZones()" class="px-2 py-1 rounded-lg border border-slate-300 text-xs"><option value="1">Último mes</option><option value="3">3 meses</option><option value="12" selected>12 meses</option><option value="all">Todo</option></select>
+              <button onclick="Features.zonesCSV()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white" title="Archivo para Excel o para importar en Google My Maps"><i class="fa-solid fa-map-location-dot"></i> CSV para mapa</button></div>
+          </div>
+          <div id="zones-report"></div>
+          <h4 class="font-bold text-sm text-slate-900 mt-5 mb-1">Promociones usadas</h4>
+          <div id="promo-report"></div>
+        </div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
               <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
@@ -451,7 +462,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div class="sm:col-span-2">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo del paciente *</label>
-                <input id="pos-name" type="text" required placeholder="Ej. María Guadalupe López" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                <input id="pos-name" type="text" required oninput="Features.familyHint()" placeholder="Ej. María Guadalupe López" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Edad (años) *</label>
@@ -466,7 +477,7 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono / WhatsApp (10 dígitos) *</label>
-                <input id="pos-phone" type="tel" required placeholder="2281234567" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                <input id="pos-phone" type="tel" required oninput="Features.familyHint(); updatePOSTotal()" placeholder="2281234567" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Médico Referente / Origen</label>
@@ -478,6 +489,21 @@
                   <option value="Dr. Roberto Méndez (General)"></option>
                   <option value="Farmacia El Castillo"></option>
                 </datalist>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Colonia <span class="font-normal text-slate-400">(opcional, para saber de dónde vienen)</span></label>
+                <input id="pos-colonia" type="text" list="colonia-suggestions" autocomplete="off" placeholder="Ej. El Castillo" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                <datalist id="colonia-suggestions"></datalist>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Código postal <span class="font-normal text-slate-400">(opcional)</span></label>
+                <input id="pos-cp" type="text" inputmode="numeric" maxlength="5" placeholder="91196" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+              </div>
+              <div class="sm:col-span-2 space-y-1.5">
+                <div id="pos-family-box" class="space-y-1"></div>
+                <div class="flex items-center gap-2"><label for="pos-family" class="text-xs font-semibold text-slate-700 whitespace-nowrap">Familiar de <span class="font-normal text-slate-400">(opcional)</span></label>
+                  <input id="pos-family" type="text" list="family-suggestions" autocomplete="off" onchange="Features.pickFamily(this.value)" placeholder="Buscar paciente…" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                  <datalist id="family-suggestions"></datalist></div>
               </div>
             </div>
 
@@ -525,6 +551,14 @@
               <div class="flex justify-between text-xs text-slate-500">
                 <span>Subtotal estudios</span>
                 <span id="pos-subtotal">$0</span>
+              </div>
+              <div id="pos-promo-wrap" class="hidden">
+                <select id="pos-promo" onchange="updatePOSTotal()" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white"><option value="">Sin promoción</option></select>
+                <p id="pos-promo-note" class="text-[11px] text-amber-700 mt-1"></p>
+              </div>
+              <div id="pos-discount-row" class="hidden flex justify-between text-xs text-rose-700 font-semibold">
+                <span id="pos-discount-label">Descuento</span>
+                <span id="pos-discount">−$0</span>
               </div>
               <div id="pos-homedraw-row" class="hidden flex justify-between text-xs text-teal-700 font-semibold">
                 <span>Cargo toma a domicilio</span>
@@ -797,6 +831,13 @@
             </div>
 
             <!-- NOM / datos sanitarios -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-2">
+              <div class="flex justify-between items-center gap-2"><h3 class="font-bold text-slate-900 text-base flex items-center gap-2"><i class="fa-solid fa-tags text-brand-700"></i> Promociones</h3>
+                <button type="button" onclick="Features.editPromo('')" class="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-plus"></i> Nueva</button></div>
+              <p class="text-xs text-slate-600">Ejemplos: "Escuela Benito Juárez −5%" (toda la orden) o "Segundo familiar −10%" (al familiar que viene el mismo día). Se eligen al registrar la orden; el Resumen dice cuántas veces se usaron y cuántos pacientes nuevos trajeron.</p>
+              <div id="promo-list"></div>
+            </div>
+
             <div id="nom-card" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
               <h3 class="font-bold text-slate-900 text-lg">Datos sanitarios y normas (NOM)</h3>
               <p class="text-xs text-slate-500">Lo que pide la NOM-007-SSA3-2011 en el reporte. Cámbielo aquí cuando tenga el dato o cambie la norma.</p>
@@ -990,8 +1031,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.10.0"></script>
-  <script src="cloud.js?v=3.10.0"></script>
+  <script src="core.js?v=3.11.0"></script>
+  <script src="cloud.js?v=3.11.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1609,6 +1650,7 @@
       const selMonth = mSel ? mSel.value : String(new Date().getMonth() + 1).padStart(2, '0');
 
       const orders = state.orders.filter(o => {
+        if (C.isCancelled(o)) return false;
         if (dashPeriod === 'year') return (o.date || '').startsWith(selYear);
         if (dashPeriod === 'month') return (o.date || '').startsWith(`${selYear}-${selMonth}`);
         return true;
@@ -1923,10 +1965,14 @@
         ? selectedTests.map(t => `<div class="flex justify-between items-center text-xs"><span class="truncate pr-2 text-slate-700 font-medium">• ${esc(t.name)}</span><span class="font-bold text-slate-900">${formatMXN(t.price)}</span></div>`).join('')
         : '<p class="text-xs text-slate-400">Aún no has seleccionado estudios.</p>';
 
+      const price = Features.posPrice(state.posSelectedIds, fee);
       if (subEl) subEl.textContent = formatMXN(subtotal);
       if (homeRow) homeRow.classList.toggle('hidden', !homeDraw);
       if (homeCostEl) homeCostEl.textContent = formatMXN(fee);
-      totEl.textContent = formatMXN(subtotal + fee);
+      document.getElementById('pos-discount-row')?.classList.toggle('hidden', !price.discount);
+      if (price.discount) { document.getElementById('pos-discount').textContent = '−' + formatMXN(price.discount); document.getElementById('pos-discount-label').textContent = `Descuento: ${price.promo.name} (${price.promo.pct}%)`; }
+      const note = document.getElementById('pos-promo-note'); if (note) note.textContent = price.note;
+      totEl.textContent = formatMXN(price.total);
     }
 
     function createOrder(e) {
@@ -1946,8 +1992,8 @@
       const clinical = Features.readClinical();
 
       const selectedTests = state.posSelectedIds.map(id => state.catalog.find(t => t.id === id)).filter(Boolean);
-      const subtotal = selectedTests.reduce((s, t) => s + Number(t.price || 0), 0);
-      const total = subtotal + (homeDraw ? Number(state.settings.homeDrawFee || 0) : 0);
+      const price = Features.posPrice(state.posSelectedIds, homeDraw ? Number(state.settings.homeDrawFee || 0) : 0);
+      const total = price.total;
 
       const year = new Date().getFullYear();
       const id = C.nextFolio(state.orders, meta.deviceCode, year);
@@ -1982,6 +2028,7 @@
         }
       });
 
+      Features.orderExtras(order, price);
       Features.onCreateOrder(order);
       state.orders.unshift(order);
       state.selectedOrderId = id;
@@ -2182,10 +2229,10 @@
         <button onclick="state.selectedOrderId='${o.id}'; renderOrdersList(); renderResultsWorkspace();" class="w-full text-left p-4 hover:bg-slate-50 transition ${state.selectedOrderId === o.id ? 'bg-teal-50/70 border-l-4 border-brand-700' : ''}">
           <div class="flex justify-between items-center mb-1">
             <span class="font-mono text-xs font-bold text-brand-700">${o.id}</span>
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${o.status === 'Completado' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${o.status}</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${o.status === 'Completado' ? 'bg-emerald-100 text-emerald-700' : o.status === 'Cancelada' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${o.status}</span>
           </div>
-          <p class="font-semibold text-sm text-slate-900 truncate">${esc(o.patientName)}</p>
-          <p class="text-xs text-slate-500 mt-0.5">${formatMXN(o.total)} · ${o.date}${Features.balanceBadge(o)}</p>
+          <p class="font-semibold text-sm text-slate-900 truncate ${C.isCancelled(o) ? 'line-through text-slate-400' : ''}">${esc(o.patientName)}</p>
+          <p class="text-xs text-slate-500 mt-0.5">${formatMXN(o.total)}${o.discount ? ` <span class="text-rose-600">(−${formatMXN(o.discount)})</span>` : ''} · ${o.date}${Features.balanceBadge(o)}</p>
         </button>
       `).join('') || '<p class="text-center py-8 text-xs text-slate-400">No hay órdenes.</p>';
     }
@@ -2236,7 +2283,7 @@
           <div>
             <span class="font-mono text-xs font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${order.id}</span>
             <h3 class="text-xl font-bold text-slate-900 mt-1">${esc(order.patientName)}</h3>
-            <p class="text-xs text-slate-500">${order.age} años · ${esc(order.sex)} · WhatsApp: ${esc(order.phone)}</p>
+            <p class="text-xs text-slate-500">${order.age} años · ${esc(order.sex)} · WhatsApp: ${esc(order.phone)}${order.colonia ? ` · Col. ${esc(order.colonia)}` : ''}${order.discount ? ` · <span class="text-rose-700">${esc(order.promoName || 'Descuento')} −${formatMXN(order.discount)}</span>` : ''}</p>
             ${Features.clinicalBadge(order)}
             ${order.completedAt ? `<p class="text-[11px] text-emerald-700 mt-1"><i class="fa-solid fa-circle-check"></i> Validado por ${esc(order.validatedBy || '')} · ${esc(Features.fmtDT(order.completedAt))}</p>` : ''}
           </div>
@@ -2244,8 +2291,10 @@
             <button onclick="saveResults('${order.id}', false)" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-xl">Guardar</button>
             <button onclick="saveResults('${order.id}', true)" class="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl" title="Marca la orden como completada y validada por el Responsable Sanitario">Completar y validar</button>
             <button onclick="Features.printLabels('${order.id}')" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold px-3.5 py-2 rounded-xl"><i class="fa-solid fa-barcode"></i> Etiquetas</button>
+            <button onclick="Features.editOrder('${order.id}')" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold px-3.5 py-2 rounded-xl" title="Corregir datos o estudios, cancelar o eliminar"><i class="fa-solid fa-pen"></i> Corregir / cancelar</button>
           </div>
         </div>
+        ${Features.cancelBanner(order)}
         ${Features.criticalBanner(order)}
         ${sections}
         <div class="pt-4 border-t border-slate-100 flex flex-wrap gap-3 justify-end">
@@ -2596,9 +2645,9 @@
     }
 
     function exportCSV() {
-      const h = ['Folio', 'Fecha', 'Paciente', 'Edad', 'Sexo', 'Telefono', 'ReferidoPor', 'Domicilio', 'TotalMXN', 'Estado', 'Estudios', 'Direccion'];
+      const h = ['Folio', 'Fecha', 'Paciente', 'Edad', 'Sexo', 'Telefono', 'ReferidoPor', 'Domicilio', 'TotalMXN', 'Estado', 'Estudios', 'Direccion', 'Colonia', 'CP', 'Promocion', 'DescuentoMXN', 'MotivoCancelacion'];
       const rows = state.orders.map(o => [o.id, o.date, o.patientName, o.age, o.sex, o.phone, o.referral, o.homeDraw ? 'Si' : 'No', o.total, o.status,
-        (o.tests || []).map(id => (state.catalog.find(t => t.id === id) || { name: id }).name).join(' | '), o.address || '']);
+        (o.tests || []).map(id => (state.catalog.find(t => t.id === id) || { name: id }).name).join(' | '), o.address || '', o.colonia || '', o.cp || '', o.promoName || '', o.discount || 0, (o.cancel && o.cancel.reason) || '']);
       downloadBlob(C.toCSV([h, ...rows]), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Ordenes_${stampForFile()}.csv`);
       showToast('Archivo Excel (CSV) exportado.');
     }
@@ -2652,7 +2701,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.10.0"></script>
+  <script src="features.js?v=3.11.0"></script>
 </body>
 
 </html>

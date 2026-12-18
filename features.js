@@ -15,7 +15,7 @@
   const BTN = 'text-xs font-semibold px-3 py-2 rounded-lg transition';
   // NOM / report settings added in v3.9. Read through these defaults instead of writing them into state:
   // writing them on load would re-stamp settings on every device and could overwrite a newer edit when syncing.
-  F.NOM_DEFAULTS = { avisoFuncionamiento: '', methodNote: 'según los métodos de este laboratorio',
+  F.NOM_DEFAULTS = { promos: [], mapCity: 'Xalapa, Veracruz', avisoFuncionamiento: '', methodNote: 'según los métodos de este laboratorio',
     legalFooter: 'Los resultados deben ser interpretados por su médico tratante.', printNomNotes: true, pediatricWarning: true, deltaPct: 30, signature: '' };
   F.S = () => Object.assign({}, F.NOM_DEFAULTS, state.settings);
   const fmtDT = F.fmtDT = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${localDateStr(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -174,7 +174,8 @@
         <div><h3 class="text-xl font-bold text-slate-900">${esc(p.name)}</h3>
           <p class="text-xs text-slate-500">${esc(p.age)} años · ${esc(p.sex)} · WhatsApp ${esc(p.phone || '—')}</p>
           ${(() => { const k = F.knownClinical(p.visits); const bits = [k.bloodType && 'Sangre ' + k.bloodType, k.weight && k.weight + ' kg', k.height && k.height + ' cm', k.bmi && 'IMC ' + k.bmi, k.meds && 'Toma: ' + k.meds].filter(Boolean); return bits.length ? `<p class="text-xs text-slate-700">${esc(bits.join(' · '))}</p>` : ''; })()}
-          <p class="text-xs text-slate-500">${p.visits.length} visita(s) · Total ${money(p.spent)}${owed > 0 ? ` · <strong class="text-rose-700">Debe ${money(owed)}</strong>` : ''}</p></div>
+          <p class="text-xs text-slate-500">${p.visits.length} visita(s) · Total ${money(p.spent)}${owed > 0 ? ` · <strong class="text-rose-700">Debe ${money(owed)}</strong>` : ''}${p.colonia ? ` · Col. ${esc(p.colonia)}` : ''}</p>
+          ${F.familyLine(p)}</div>
         <div class="flex gap-2 items-start"><button onclick="Features.historyPDF('${esc(p.key)}')" class="${BTN} bg-white border border-emerald-600 text-emerald-700"><i class="fa-solid fa-chart-line"></i> Historial PDF</button><button onclick="Features.newOrderFor('${esc(p.key)}')" class="${BTN} bg-brand-700 text-white"><i class="fa-solid fa-plus"></i> Nueva orden</button></div>
       </div>
       <h4 class="font-bold text-sm mt-4 mb-2">Tendencias</h4>
@@ -193,6 +194,10 @@
     $('pos-name').value = last.patientName || ''; $('pos-age').value = last.age || '';
     $('pos-sex').value = last.sex || 'Femenino'; $('pos-phone').value = last.phone || '';
     if ($('pos-referral')) $('pos-referral').value = last.referral || '';
+    if ($('pos-colonia')) $('pos-colonia').value = p.colonia || '';
+    if ($('pos-cp')) $('pos-cp').value = (p.visits.find(o => o.cp) || {}).cp || '';
+    F.resetFamily(); if (p.familyId) { posFam = { familyId: p.familyId, relKey: '', label: 'su familia registrada' }; }
+    F.familyHint(); updatePOSTotal();
     const k = F.knownClinical(p.visits);
     $('pos-blood').value = k.bloodType || ''; $('pos-height').value = k.height || ''; $('pos-meds').value = k.meds || '';
     if (k.bloodType || k.height || k.meds) $('pos-clinical').open = true;
@@ -453,10 +458,10 @@
   // ==================== 6. REPORTE POR MÉDICO ====================
   function doctorRows(month) {
     const map = {};
-    state.orders.filter(o => (o.date || '').startsWith(month)).forEach(o => {
+    state.orders.filter(o => (o.date || '').startsWith(month) && !C.isCancelled(o)).forEach(o => {
       const k = o.referral || 'Sin especificar';
       const r = map[k] = map[k] || { referral: k, patients: new Set(), orders: 0, revenue: 0, owed: 0 };
-      r.patients.add(String(o.phone || o.patientName)); r.orders++; r.revenue += Number(o.total) || 0; r.owed += F.balance(o);
+      r.patients.add(C.patientKey(o)); r.orders++; r.revenue += Number(o.total) || 0; r.owed += F.balance(o);
     });
     return Object.values(map).sort((a, b) => b.revenue - a.revenue);
   }
@@ -934,7 +939,9 @@
       P.push([`${f} ${LAST[i]} ${pick(LAST)}`, /a$|en$|el$/.test(f) ? 'Femenino' : 'Masculino', 18 + Math.floor(rnd() * 55), '22810002' + String(i).padStart(2, '0'), visits, rnd() < 0.5 ? { weight: 55 + Math.floor(rnd() * 35), height: 152 + Math.floor(rnd() * 28) } : {}]);
     });
     const visits = [];
-    P.forEach(([name, sex, age, phone, vs, clin]) => vs.forEach(([days, tests, over]) => visits.push({ name, sex, age, phone, days, tests, over, clin, ref: pick(REF) })));
+    // Colonias near the lab, weighted: most patients from the lab's own colonia (for the "¿De dónde vienen?" report).
+    const COL = [['El Castillo', '91196'], ['El Castillo', '91196'], ['El Castillo', '91196'], ['Pacho Viejo', '91637'], ['Pacho Viejo', '91637'], ['Coatepec Centro', '91500'], ['Las Trancas', '91194'], ['Briones', '91197'], ['', '']];
+    P.forEach(([name, sex, age, phone, vs, clin]) => { const [colonia, cp] = pick(COL); vs.forEach(([days, tests, over]) => visits.push({ name, sex, age, phone, days, tests, over, clin, ref: pick(REF), colonia, cp })); });
     visits.sort((a, b) => b.days - a.days);
     const orders = [], payments = [], movements = [];
     const counters = {};
@@ -951,7 +958,7 @@
       if (!pending) tests.forEach(t => (byId(t).params || []).forEach(p => { const val = v.over[p.key] != null ? v.over[p.key] : normalValue(p, v.sex); if (val !== '') results[p.key] = val; }));
       const clin = Object.assign({}, v.clin); delete clin.homeDraw;
       if (clin.weight) clin.weight = Math.round((clin.weight + (rnd() - 0.5) * 3) * 10) / 10;
-      orders.push(Object.assign({ id, date, patientName: v.name, age: v.age, sex: v.sex, phone: v.phone, referral: v.ref, homeDraw: home,
+      orders.push(Object.assign({ id, date, patientName: v.name, age: v.age, sex: v.sex, phone: v.phone, referral: v.ref, homeDraw: home, colonia: v.colonia, cp: v.cp,
         address: home ? 'Col. El Castillo, Xalapa' : '', fastingNote: home ? 'Ayuno 8 hrs' : '', tests, total, status: pending ? 'Pendiente' : 'Completado',
         results, payTracked: true, fastingHours: 8 + Math.floor(rnd() * 4),
         createdAt: `${date}T${String(8 + Math.floor(rnd() * 4)).padStart(2, '0')}:15:00`,
@@ -960,7 +967,7 @@
       const paid = partial ? Math.round(total * 0.5 / 10) * 10 : total;
       payments.push({ id: 'pay_demo_' + idx, orderId: id, date, time: date + 'T10:30:00', amount: paid, method: pick(['Efectivo', 'Efectivo', 'Transferencia', 'Tarjeta']), device: 'DEMO' });
       tests.forEach((t, k) => { const c = byId(t).consumable; const it = state.inventory.find(i => i.id === c);
-        if (it) movements.push({ id: `mov_demo_${idx}_${k}`, date: date + 'T10:00:00.000Z', itemId: it.id, itemName: it.name, qty: 1, type: 'salida', device: 'Demostración', reason: `Orden ${id}` }); });
+        if (it) movements.push({ id: `mov_demo_${idx}_${k}`, date: date + 'T10:00:00.000Z', itemId: it.id, itemName: it.name, qty: 1, type: 'salida', device: 'Demostración', reason: `Orden ${id} (demostración)` }); });
     });
     // Two control materials with 20 daily runs; the glucose control ends with a 1-2s warning to show the rules.
     const qcControls = [{ id: 'qc_demo_gluc_n1', analyte: 'Glucosa', level: 'N1', lot: 'DEMO-24', mean: 95, sd: 3, unit: 'mg/dL' },
@@ -1311,9 +1318,319 @@
     dupSeen = n;
   };
 
+  // ==================== 19. CORREGIR, CANCELAR O ELIMINAR UNA ORDEN ====================
+  const testName = id => (state.catalog.find(t => t.id === id) || { name: id }).name;
+  const paidOf = id => (state.payments || []).filter(p => p.orderId === id).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const hasResults = o => Object.values(o.results || {}).some(v => String(v ?? '').trim());
+  /** Tubes still out for this order, per inventory item: its 'salida' minus what was already returned. */
+  function tubesOut(id) {
+    const net = {};
+    (state.movements || []).forEach(m => {
+      const r = String(m.reason || '');
+      if (m.type === 'salida' && r.startsWith(`Orden ${id} (`)) net[m.itemId] = (net[m.itemId] || 0) + (Number(m.qty) || 0);
+      if (m.type === 'entrada' && r.startsWith(`Orden ${id}: `)) net[m.itemId] = (net[m.itemId] || 0) - (Number(m.qty) || 0);
+    });
+    return Object.entries(net).filter(([, q]) => q > 0);
+  }
+  const itemName = id => (state.inventory.find(i => i.id === id) || { name: id }).name;
+  function returnTubes(id, why) { tubesOut(id).forEach(([itemId, q]) => logInventoryMovement(itemId, itemName(itemId), q, 'entrada', `Orden ${id}: ${why}`)); }
+  function takeTube(id, testId) {
+    const t = state.catalog.find(x => x.id === testId);
+    if (t && t.consumable && t.consumable !== 'none' && state.inventory.some(i => i.id === t.consumable)) logInventoryMovement(t.consumable, itemName(t.consumable), 1, 'salida', `Orden ${id} (${t.name})`);
+  }
+  function giveTube(id, testId, why) {
+    const t = state.catalog.find(x => x.id === testId);
+    if (t && t.consumable && t.consumable !== 'none' && state.inventory.some(i => i.id === t.consumable)) logInventoryMovement(t.consumable, itemName(t.consumable), 1, 'entrada', `Orden ${id}: ${why} (${t.name})`);
+  }
+  const promoById = id => (F.S().promos || []).find(p => p.id === id);
+  const feeOf = o => o.homeDraw ? (o.fee != null ? Number(o.fee) : Number(state.settings.homeDrawFee || 0)) : 0;
+  const field = (label, id, value, extra) => `<label class="block text-xs font-semibold text-slate-700">${label}<input id="${id}" value="${esc(value ?? '')}" ${extra || ''} class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>`;
+
+  F.cancelBanner = o => !C.isCancelled(o) ? '' : `<div class="mb-4 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900"><strong>Orden cancelada</strong>${o.cancel ? ` el ${esc(fmtDT(o.cancel.at))}: ${esc(o.cancel.reason)}` : ''}. No cuenta en ingresos, estadísticas ni cobranza. <button class="underline font-semibold" onclick="Features.reactivateOrder('${esc(o.id)}')">Reactivar</button></div>`;
+
+  F.editOrder = function (id) {
+    const o = state.orders.find(x => x.id === id); if (!o) return;
+    const key = C.patientKey(o), others = state.orders.filter(x => x.id !== id && C.patientKey(x) === key);
+    const promos = (F.S().promos || []).filter(p => p.id === o.promoId || C.promoActive(p, o.date));
+    const canDelete = !hasResults(o) && paidOf(id) === 0;
+    formModal(`Corregir orden ${id}`, `
+      <div class="grid grid-cols-2 gap-3">
+        <div class="col-span-2">${field('Nombre completo', 'eo-name', o.patientName)}</div>
+        ${field('Edad', 'eo-age', o.age, 'type="number" min="0" max="120"')}
+        <label class="block text-xs font-semibold text-slate-700">Sexo<select id="eo-sex" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option ${o.sex === 'Femenino' ? 'selected' : ''}>Femenino</option><option ${o.sex === 'Masculino' ? 'selected' : ''}>Masculino</option></select></label>
+        ${field('Teléfono / WhatsApp', 'eo-phone', o.phone, 'type="tel"')}
+        ${field('Médico referente / origen', 'eo-referral', o.referral, 'list="referral-suggestions"')}
+        ${field('Colonia', 'eo-colonia', o.colonia, 'list="colonia-suggestions"')}
+        ${field('Código postal', 'eo-cp', o.cp, 'inputmode="numeric" maxlength="5"')}
+        ${others.length ? `<label class="col-span-2 flex items-center gap-2 text-xs text-slate-700"><input id="eo-all" type="checkbox" checked class="w-4 h-4 accent-teal-700"> Corregir también nombre, teléfono, sexo y colonia en sus otras ${others.length} orden(es)</label>` : ''}
+      </div>
+      <h4 class="font-bold text-sm mt-4 mb-1">Estudios</h4>
+      <p class="text-[11px] text-slate-500 mb-1">Quitar un estudio regresa su tubo al inventario. No se puede quitar uno que ya tiene resultados.</p>
+      <div class="space-y-1">${(o.tests || []).map(t => { const locked = (state.catalog.find(c => c.id === t)?.params || []).some(p => String((o.results || {})[p.key] ?? '').trim());
+        return `<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="eo-test w-4 h-4 accent-teal-700" value="${esc(t)}" checked ${locked ? 'disabled' : ''}> ${esc(testName(t))}${locked ? ' <span class="text-[10px] text-slate-400">(con resultados)</span>' : ''}</label>`; }).join('')}</div>
+      <select id="eo-add" class="mt-2 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="">+ Agregar estudio…</option>${state.catalog.filter(t => !(o.tests || []).includes(t.id)).map(t => `<option value="${esc(t.id)}">${esc(t.name)} · ${money(t.price)}</option>`).join('')}</select>
+      <label class="block text-xs font-semibold text-slate-700 mt-3">Promoción<select id="eo-promo" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="">Sin promoción</option>${promos.map(p => `<option value="${esc(p.id)}" ${p.id === o.promoId ? 'selected' : ''}>${esc(p.name)} (${p.pct}%)</option>`).join('')}</select></label>
+      <p class="text-[11px] text-slate-500 mt-1">El total se recalcula solo si cambia estudios o promoción. Pagado hasta hoy: ${money(paidOf(id))}.</p>
+      <div class="mt-4 pt-3 border-t border-slate-200 flex flex-wrap gap-2">
+        ${C.isCancelled(o) ? `<button type="button" class="${BTN} bg-emerald-600 text-white" onclick="Features.reactivateOrder('${esc(id)}')">Reactivar orden</button>`
+          : `<button type="button" class="${BTN} bg-white border border-rose-400 text-rose-700" onclick="Features.cancelOrder('${esc(id)}')"><i class="fa-solid fa-ban"></i> Cancelar orden…</button>`}
+        ${canDelete ? `<button type="button" class="${BTN} bg-rose-600 text-white" onclick="Features.deleteOrder('${esc(id)}')"><i class="fa-solid fa-trash"></i> Eliminar (capturada por error)</button>` : ''}
+      </div>
+      ${canDelete ? '' : '<p class="text-[11px] text-slate-500 mt-1">Eliminar solo es posible si no tiene resultados ni pagos. Si no, use Cancelar: queda el registro pero no cuenta.</p>'}`,
+    () => {
+      const name = $('eo-name').value.trim(); if (!name) { showToast('Escriba el nombre.', 'warning'); return false; }
+      const tests = [...document.querySelectorAll('.eo-test')].filter(c => c.checked).map(c => c.value);
+      const add = $('eo-add').value; if (add && !tests.includes(add)) tests.push(add);
+      if (!tests.length) { showToast('La orden necesita al menos un estudio. Para quitarla toda use Cancelar.', 'warning'); return false; }
+      const removed = (o.tests || []).filter(t => !tests.includes(t)), added = tests.filter(t => !(o.tests || []).includes(t));
+      const promoId = $('eo-promo').value;
+      const patient = { patientName: name, phone: $('eo-phone').value.trim(), sex: $('eo-sex').value, colonia: $('eo-colonia').value.trim(), cp: $('eo-cp').value.trim() };
+      (($('eo-all') && $('eo-all').checked) ? [o, ...others] : [o]).forEach(x => Object.assign(x, patient));
+      o.age = parseInt($('eo-age').value, 10) || 0; o.referral = $('eo-referral').value.trim() || o.referral;
+      removed.forEach(t => giveTube(id, t, 'estudio quitado'));
+      added.forEach(t => takeTube(id, t));
+      if (removed.length || added.length || promoId !== (o.promoId || '')) {
+        const p = promoById(promoId);
+        const fam = p && p.kind === 'family' && C.familyQualifies(state.orders, o.familyId, C.patientKey(o), o.date, p.withinDays);
+        const price = C.orderPrice(tests, state.catalog, { promo: p, family: fam, homeDrawFee: feeOf(o) });
+        Object.assign(o, { tests, subtotal: price.subtotal, discount: price.discount, fee: price.fee, total: price.total, promoId: price.discount ? promoId : '', promoName: price.discount ? p.name : '' });
+        if (p && !price.discount) showToast(`La promoción "${p.name}" no aplica: ningún familiar vino en esos días.`, 'warning');
+      }
+      saveState(); renderAll(); if (state.selectedOrderId === id) renderResultsWorkspace();
+      showToast(`Orden ${id} corregida.${removed.length || added.length ? ` Nuevo total ${money(o.total)}.` : ''}`);
+      const extra = Math.round((paidOf(id) - o.total) * 100) / 100;
+      if (o.payTracked && extra > 0) setTimeout(() => openConfirmModal('Pagó de más',
+        `El paciente pagó ${money(paidOf(id))} y el nuevo total es ${money(o.total)}. ¿Le devolvió ${money(extra)}? Al confirmar se registra la devolución en la caja de hoy.`,
+        () => { addPayment(id, -extra, 'Devolución'); saveState(); renderAll(); showToast(`Devolución de ${money(extra)} registrada.`); }), 300);
+    }, 'Guardar cambios');
+  };
+
+  F.cancelOrder = function (id) {
+    const o = state.orders.find(x => x.id === id); if (!o) return;
+    const paid = paidOf(id), out = tubesOut(id);
+    formModal(`Cancelar orden ${id}`, `
+      <p class="text-sm text-slate-700 mb-3">La orden queda guardada (con folio y motivo) pero deja de contar en ingresos, estadísticas, tendencias y cobranza. Se puede reactivar.</p>
+      <label class="block text-xs font-semibold text-slate-700">Motivo<select id="co-reason" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+        <option>No pagó</option><option>No se tomó la muestra / no se presentó</option><option>Capturada por error</option><option>Paciente desistió</option><option value="otro">Otro…</option></select></label>
+      <input id="co-other" placeholder="Escriba el motivo" class="hidden mt-2 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+      ${out.length ? `<label class="flex items-center gap-2 text-sm mt-3"><input id="co-tubes" type="checkbox" ${hasResults(o) ? '' : 'checked'} class="w-4 h-4 accent-teal-700"> Regresar al inventario: ${esc(out.map(([i, q]) => `${q} ${itemName(i)}`).join(', '))} (márquelo si no se usaron)</label>` : ''}
+      ${paid > 0 ? `<label class="flex items-center gap-2 text-sm mt-3"><input id="co-refund" type="checkbox" class="w-4 h-4 accent-teal-700"> Le devolví ${money(paid)} (se registra como devolución en la caja de hoy)</label>` : ''}`,
+    () => {
+      let reason = $('co-reason').value; if (reason === 'otro') reason = $('co-other').value.trim() || 'Otro';
+      if ($('co-tubes') && $('co-tubes').checked) { returnTubes(id, 'orden cancelada'); o.tubesReturned = true; }
+      if ($('co-refund') && $('co-refund').checked) addPayment(id, -paid, 'Devolución');
+      o.cancel = { reason, at: new Date().toISOString(), by: meta.deviceCode, prevStatus: o.status };
+      o.status = 'Cancelada';
+      saveState(); renderAll(); if (state.selectedOrderId === id) renderResultsWorkspace();
+      showToast(`Orden ${id} cancelada: ${reason}.`);
+    }, 'Cancelar la orden');
+    $('co-reason').onchange = () => $('co-other').classList.toggle('hidden', $('co-reason').value !== 'otro');
+  };
+
+  F.reactivateOrder = function (id) {
+    const o = state.orders.find(x => x.id === id); if (!o || !C.isCancelled(o)) return;
+    openConfirmModal('Reactivar orden', `La orden ${id} vuelve a contar en ingresos y cobranza.${o.tubesReturned ? ' Sus tubos se descuentan otra vez del inventario.' : ''}`, () => {
+      if (o.tubesReturned) { (o.tests || []).forEach(t => takeTube(id, t)); delete o.tubesReturned; }
+      o.status = (o.cancel && o.cancel.prevStatus) || 'Pendiente'; delete o.cancel;
+      saveState(); renderAll(); if (state.selectedOrderId === id) renderResultsWorkspace();
+      showToast(`Orden ${id} reactivada.`);
+    });
+  };
+
+  F.deleteOrder = function (id) {
+    const o = state.orders.find(x => x.id === id); if (!o) return;
+    if (hasResults(o) || paidOf(id) !== 0) { showToast('Tiene resultados o pagos: use Cancelar.', 'warning'); return; }
+    openConfirmModal('Eliminar orden', `Se borra la orden ${id} de ${o.patientName} en todos los equipos y sus tubos regresan al inventario. El folio no se vuelve a usar.`, () => {
+      returnTubes(id, 'orden eliminada (capturada por error)');
+      state.orders = state.orders.filter(x => x.id !== id);
+      if (state.selectedOrderId === id) state.selectedOrderId = null;
+      const m = $('feature-modal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+      saveState(); renderAll();
+      if (!state.selectedOrderId && $('results-workspace')) $('results-workspace').innerHTML = '<p class="text-center py-16 text-sm text-slate-400">Seleccione una orden.</p>';
+      showToast(`Orden ${id} eliminada.`);
+    });
+  };
+
+  // ==================== 20. FAMILIAS Y PROMOCIONES EN LA ORDEN ====================
+  let posFam = { familyId: '', relKey: '', label: '' };
+  F.resetFamily = () => { posFam = { familyId: '', relKey: '', label: '' }; if ($('pos-family')) $('pos-family').value = ''; F.familyHint(); };
+  const newFamilyId = () => C.randomId('fam');
+  F.linkFamily = function (key) {
+    const p = C.groupPatients(state.orders).find(x => x.key === key); if (!p) return;
+    posFam = { familyId: p.familyId || newFamilyId(), relKey: p.familyId ? '' : key, label: p.name };
+    if ($('pos-family')) $('pos-family').value = '';
+    F.familyHint(); updatePOSTotal();
+  };
+  F.pickFamily = function (v) {
+    const p = C.groupPatients(state.orders).find(x => `${x.name} · ${x.phone || 'sin tel.'}` === v);
+    if (p) F.linkFamily(p.key);
+  };
+  /** Under the phone field: who else uses this phone, and the current family link. */
+  F.familyHint = function () {
+    const el = $('pos-family-box'); if (!el) return;
+    const ph = String($('pos-phone')?.value || '').replace(/\D/g, '').slice(-10);
+    const me = C.patientKey({ patientName: $('pos-name')?.value || '', phone: ph });
+    const pts = C.groupPatients(state.orders);
+    const dl = $('family-suggestions');
+    if (dl && dl.dataset.n !== String(pts.length)) { dl.innerHTML = pts.map(p => `<option value="${esc(`${p.name} · ${p.phone || 'sin tel.'}`)}"></option>`).join(''); dl.dataset.n = pts.length; }
+    const same = ph.length === 10 ? pts.filter(p => p.phone === ph && p.key !== me) : [];
+    const linked = posFam.familyId ? `<span class="inline-flex items-center gap-2 bg-teal-100 text-teal-900 rounded-lg px-2 py-1 text-xs font-semibold"><i class="fa-solid fa-people-roof"></i> Familiar de ${esc(posFam.label)}
+        <button type="button" class="text-teal-700" title="Quitar" onclick="Features.resetFamily(); updatePOSTotal();">✕</button></span>` : '';
+    const sugg = !posFam.familyId && same.length ? `<p class="text-xs text-amber-800">Este teléfono también es de: ${same.slice(0, 4).map(p => `<button type="button" class="underline font-semibold" onclick="Features.linkFamily('${esc(p.key)}')">${esc(p.name)}</button>`).join(', ')}. ¿Es familiar? Tóquelo para unirlos.</p>` : '';
+    el.innerHTML = linked + sugg;
+  };
+  /** Promotions offered today in the order form. */
+  function fillPosPromos() {
+    const sel = $('pos-promo'); if (!sel) return;
+    const list = (F.S().promos || []).filter(p => C.promoActive(p, today()));
+    const sig = list.map(p => p.id + p.pct + p.name).join('|');
+    if (sel.dataset.sig !== sig) {
+      const keep = sel.value;
+      sel.innerHTML = '<option value="">Sin promoción</option>' + list.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (−${p.pct}%${p.kind === 'family' ? ', familiar' : ''})</option>`).join('');
+      sel.value = list.some(p => p.id === keep) ? keep : ''; sel.dataset.sig = sig;
+    }
+    $('pos-promo-wrap')?.classList.toggle('hidden', !list.length);
+  }
+  /** Price of the order being typed, with the promotion and whether the family rule is met. */
+  F.posPrice = function (testIds, homeDrawFee) {
+    fillPosPromos();
+    let p = promoById($('pos-promo')?.value || '');
+    const key = C.patientKey({ patientName: $('pos-name')?.value || '', phone: $('pos-phone')?.value || '' });
+    // A relative picked just now gets the family id only when the order is saved: count their visits already.
+    const ords = posFam.relKey ? state.orders.map(o => C.patientKey(o) === posFam.relKey ? Object.assign({}, o, { familyId: posFam.familyId }) : o) : state.orders;
+    const famOk = promo => promo && promo.kind === 'family' && C.familyQualifies(ords, posFam.familyId, key, today(), promo.withinDays);
+    if (!p && posFam.familyId) { const auto = (F.S().promos || []).find(x => x.kind === 'family' && C.promoActive(x, today()) && famOk(x)); if (auto) { p = auto; $('pos-promo').value = auto.id; } }
+    const price = C.orderPrice(testIds, state.catalog, { promo: p, family: famOk(p), homeDrawFee });
+    let note = '';
+    if (p && p.kind === 'family' && !price.discount) note = posFam.familyId ? `No aplica: ningún familiar vino ${p.withinDays ? `en los últimos ${p.withinDays} días` : 'hoy'}.` : 'Para aplicarla, una al paciente con su familiar (abajo del teléfono).';
+    return Object.assign(price, { promo: p, note });
+  };
+  /** Called by createOrder() with the price already applied. */
+  F.orderExtras = function (order, price) {
+    order.colonia = ($('pos-colonia')?.value || '').trim(); order.cp = ($('pos-cp')?.value || '').trim();
+    Object.assign(order, { subtotal: price.subtotal, discount: price.discount, fee: price.fee });
+    if (price.discount && price.promo) Object.assign(order, { promoId: price.promo.id, promoName: price.promo.name });
+    if (posFam.familyId) {
+      order.familyId = posFam.familyId;
+      if (posFam.relKey) { const rel = C.groupPatients(state.orders).find(x => x.key === posFam.relKey); if (rel) rel.visits.forEach(v => { v.familyId = posFam.familyId; }); }
+    }
+    F.resetFamily();
+    const dl = $('colonia-suggestions'); if (dl) dl.dataset.n = '';
+  };
+  F.fillColonias = function () {
+    const dl = $('colonia-suggestions'); if (!dl) return;
+    const set = [...new Set(state.orders.map(o => String(o.colonia || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+    if (dl.dataset.n === String(set.length)) return;
+    dl.innerHTML = set.map(c => `<option value="${esc(c)}"></option>`).join(''); dl.dataset.n = set.length;
+  };
+
+  // Family on the patient page
+  F.familyLine = function (p) {
+    const fam = p.familyId ? C.groupFamilies(state.orders).find(f => f.familyId === p.familyId) : null;
+    const others = fam ? fam.members.filter(m => m.key !== p.key) : [];
+    return `<div class="text-xs text-slate-700 mt-1 flex flex-wrap items-center gap-2"><i class="fa-solid fa-people-roof text-brand-700"></i>
+      ${others.length ? `Familia: ${others.map(m => `<button class="underline" onclick="Features.showPatient('${esc(m.key)}')">${esc(m.name)}</button>`).join(', ')} · gastan juntos ${money(fam.spent)}
+        <button class="text-rose-700 hover:underline" onclick="Features.leaveFamily('${esc(p.key)}')">Quitar a ${esc(p.name)} de la familia</button>`
+      : '<span class="text-slate-400">Sin familia registrada.</span>'}
+      <input list="family-suggestions" placeholder="Agregar familiar…" class="px-2 py-1 rounded-lg border border-slate-300 text-xs w-48" onchange="Features.joinFamily('${esc(p.key)}', this.value)"></div>`;
+  };
+  F.joinFamily = function (key, value) {
+    const pts = C.groupPatients(state.orders);
+    const me = pts.find(x => x.key === key), rel = pts.find(x => `${x.name} · ${x.phone || 'sin tel.'}` === value);
+    if (!me || !rel || rel.key === key) return;
+    const fid = me.familyId || rel.familyId || newFamilyId();
+    const ids = new Set([me.familyId, rel.familyId].filter(Boolean));
+    state.orders.forEach(o => { if (ids.has(o.familyId)) o.familyId = fid; });   // two families become one
+    [me, rel].forEach(p => p.visits.forEach(v => { v.familyId = fid; }));
+    saveState(); renderAll(); F.showPatient(key);
+    showToast(`${rel.name} agregado a la familia de ${me.name}.`);
+  };
+  F.leaveFamily = function (key) {
+    const me = C.groupPatients(state.orders).find(x => x.key === key); if (!me) return;
+    me.visits.forEach(v => { delete v.familyId; });
+    saveState(); renderAll(); F.showPatient(key);
+  };
+
+  // ==================== 21. PROMOCIONES (Configuración) ====================
+  F.renderPromoSettings = function () {
+    const el = $('promo-list'); if (!el) return;
+    const list = F.S().promos || [], d = today();
+    const used = id => state.orders.filter(o => o.promoId === id && !C.isCancelled(o)).length;
+    el.innerHTML = list.length ? list.map(p => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 text-xs">
+      <span><strong class="text-sm">${esc(p.name)}</strong> · −${p.pct}% ${p.kind === 'family' ? `al familiar que viene ${p.withinDays ? `dentro de ${p.withinDays} días` : 'el mismo día'}` : 'en toda la orden (sin cargo a domicilio)'}
+        <br><span class="text-slate-500">${p.start || p.end ? `${esc(p.start || '…')} a ${esc(p.end || '…')}` : 'Sin fechas'} · ${C.promoActive(p, d) ? '<span class="text-emerald-700 font-semibold">Activa hoy</span>' : '<span class="text-slate-400">No activa hoy</span>'} · ${used(p.id) ? `usada ${used(p.id)} ${used(p.id) === 1 ? 'vez' : 'veces'}` : 'sin usar'}</span></span>
+      <span class="flex gap-2"><button class="text-brand-700 font-semibold hover:underline" onclick="Features.editPromo('${esc(p.id)}')">Editar</button>
+      <button class="text-slate-600 hover:underline" onclick="Features.togglePromo('${esc(p.id)}')">${p.active === false ? 'Encender' : 'Apagar'}</button>
+      ${used(p.id) ? '' : `<button class="text-rose-700 hover:underline" onclick="Features.deletePromo('${esc(p.id)}')">Borrar</button>`}</span></div>`).join('')
+      : '<p class="text-xs text-slate-400">Aún no hay promociones.</p>';
+  };
+  const savePromos = list => { state.settings.promos = list; saveState(); renderAll(); };
+  F.editPromo = function (id) {
+    const p = (F.S().promos || []).find(x => x.id === id) || { kind: 'pct', pct: 5, withinDays: 0 };
+    formModal(id ? 'Editar promoción' : 'Nueva promoción', `
+      <div class="space-y-3">
+        ${field('Nombre (aparece en la orden y el reporte)', 'pr-name', p.name, 'placeholder="Ej. Escuela Primaria Benito Juárez"')}
+        <label class="block text-xs font-semibold text-slate-700">Tipo<select id="pr-kind" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+          <option value="pct" ${p.kind === 'pct' ? 'selected' : ''}>Descuento en toda la orden (escuela, empresa, campaña)</option>
+          <option value="family" ${p.kind === 'family' ? 'selected' : ''}>Descuento al segundo familiar</option></select></label>
+        <div class="grid grid-cols-2 gap-3">${field('Descuento %', 'pr-pct', p.pct, 'type="number" min="1" max="100"')}
+          <span id="pr-days-wrap">${field('Días para venir (0 = mismo día)', 'pr-days', p.withinDays || 0, 'type="number" min="0" max="365"')}</span>
+          ${field('Desde (opcional)', 'pr-start', p.start, 'type="date"')}${field('Hasta (opcional)', 'pr-end', p.end, 'type="date"')}</div>
+        <p class="text-[11px] text-slate-500">El descuento se aplica a los estudios, no al cargo de toma a domicilio. Una orden lleva una sola promoción.</p>
+      </div>`, () => {
+      const name = $('pr-name').value.trim(), pct = Math.round(Number($('pr-pct').value));
+      if (!name || !(pct > 0 && pct <= 100)) { showToast('Escriba nombre y un descuento de 1 a 100%.', 'warning'); return false; }
+      const next = { id: id || C.randomId('promo'), name, kind: $('pr-kind').value, pct, withinDays: Math.max(0, parseInt($('pr-days').value, 10) || 0),
+        start: $('pr-start').value || '', end: $('pr-end').value || '', active: p.active !== false };
+      if (next.start && next.end && next.end < next.start) { showToast('"Hasta" es antes de "Desde".', 'warning'); return false; }
+      const list = (F.S().promos || []).filter(x => x.id !== id); list.push(next);
+      savePromos(list); showToast(`Promoción "${name}" guardada.`);
+    });
+    const sync = () => $('pr-days-wrap').classList.toggle('invisible', $('pr-kind').value !== 'family');
+    $('pr-kind').onchange = sync; sync();
+  };
+  F.togglePromo = id => savePromos((F.S().promos || []).map(p => p.id === id ? Object.assign({}, p, { active: p.active === false }) : p));
+  F.deletePromo = id => openConfirmModal('Borrar promoción', 'Se borra la promoción. Si ya se usó, mejor apáguela para conservar el reporte.', () => savePromos((F.S().promos || []).filter(p => p.id !== id)));
+
+  // ==================== 22. ZONAS Y PROMOCIONES (Resumen) ====================
+  const periodRange = () => {
+    const v = $('zones-period')?.value || '12', d = new Date(today() + 'T12:00:00');
+    if (v === 'all') return ['', ''];
+    const from = new Date(d); from.setMonth(from.getMonth() - Number(v)); from.setDate(from.getDate() + 1);
+    return [localDateStr(from), today()];
+  };
+  F.renderZones = function () {
+    const el = $('zones-report'); if (!el) return;
+    const [from, to] = periodRange();
+    const z = C.zoneReport(state.orders, from, to);
+    const known = z.filter(r => r.colonia), unknown = z.find(r => !r.colonia);
+    const totalPts = z.reduce((s, r) => s + r.patients, 0), max = Math.max(1, ...known.map(r => r.patients));
+    el.innerHTML = !z.length ? '<p class="text-sm text-slate-400">No hay órdenes en este periodo.</p>' : `
+      ${unknown ? `<p class="text-[11px] text-amber-700 mb-2">${unknown.patients} de ${totalPts} pacientes no tienen colonia capturada. Al capturarla en cada orden este reporte se vuelve más útil.</p>` : ''}
+      <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left py-1">Colonia</th><th class="text-left">CP</th><th class="hidden sm:table-cell"></th><th class="px-2">Pacientes</th><th class="px-2">Nuevos</th><th class="px-2">Órdenes</th><th class="px-2 text-right">Ingreso</th><th class="px-2">Domicilio</th></tr></thead><tbody>
+      ${z.map(r => `<tr class="border-t border-slate-100"><td class="py-1.5 text-xs font-medium ${r.colonia ? 'text-slate-800' : 'text-slate-400 italic'}">${esc(r.colonia || 'Sin colonia')}</td><td class="text-xs text-slate-500">${esc(r.cp)}</td>
+        <td class="w-1/4 min-w-[80px] hidden sm:table-cell">${r.colonia ? `<div class="h-2 rounded bg-teal-600" style="width:${Math.max(4, r.patients / max * 100).toFixed(0)}%"></div>` : ''}</td>
+        <td class="text-center font-bold">${r.patients}</td><td class="text-center text-emerald-700">${r.newPatients}</td><td class="text-center">${r.orders}</td><td class="text-right px-2">${money(r.revenue)}</td><td class="text-center">${r.homeDraws || ''}</td></tr>`).join('')}
+      </tbody></table></div>`;
+    const pr = C.promoReport(state.orders, F.S().promos || [], from, to).filter(r => r.uses);
+    const pel = $('promo-report');
+    if (pel) pel.innerHTML = !pr.length ? '<p class="text-xs text-slate-400">Ninguna promoción usada en este periodo. Créelas en Configuración → Promociones.</p>'
+      : `<table class="w-full text-sm"><thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left py-1">Promoción</th><th>Usos</th><th>Pacientes nuevos</th><th class="text-right">Descuento dado</th><th class="text-right">Ingreso</th></tr></thead><tbody>
+        ${pr.map(r => `<tr class="border-t border-slate-100"><td class="py-1.5 text-xs font-medium">${esc(r.name)}</td><td class="text-center">${r.uses}</td><td class="text-center text-emerald-700 font-semibold">${r.newPatients}</td><td class="text-right text-rose-700">${money(r.discount)}</td><td class="text-right">${money(r.revenue)}</td></tr>`).join('')}</tbody></table>`;
+  };
+  /** CSV that Google My Maps can import: one pin per colonia, sized by patients. */
+  F.zonesCSV = function () {
+    const [from, to] = periodRange(), city = F.S().mapCity || '';
+    const rows = [['Colonia', 'Código postal', 'Dirección para el mapa', 'Pacientes', 'Pacientes nuevos', 'Órdenes', 'Ingreso', 'Tomas a domicilio'],
+      ...C.zoneReport(state.orders, from, to).filter(r => r.colonia).map(r => [r.colonia, r.cp, [r.colonia, r.cp, city].filter(Boolean).join(', '), r.patients, r.newPatients, r.orders, r.revenue, r.homeDraws])];
+    downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Zonas_${from || 'todo'}_a_${to || 'hoy'}.csv`);
+  };
+  F.saveMapCity = v => { state.settings.mapCity = String(v || '').trim(); saveState(); };
+
   F.renderAll = function () {
     renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras(); renderMonthly(); renderFollowUps();
     F.renderQC(); F.fillNomSettings(); F.renderDuplicates(); F.renderTrends(); F.renderBackupBanner(); renderSnapshots();
+    F.renderPromoSettings(); F.renderZones(); F.fillColonias(); F.familyHint();
   };
   F.clinicalBadge = function (o) {
     const L = F.clinicalLines(o); if (o.diagnosis) L.push(['Motivo', o.diagnosis]);

@@ -68,6 +68,7 @@
       <li><a href="#recordatorios">Recordatorios</a></li>
       <li><a href="#catalogo">Catálogo, costos, rangos y normas</a></li>
       <li><a href="#inventario">Inventario y caducidad</a></li>
+      <li><a href="#promociones">Promociones, familias y colonias</a></li>
       <li><a href="#resumen">Resumen y reporte mensual</a></li>
       <li><a href="#respaldos">Dónde están los datos, respaldos y sincronización</a></li>
       <li><a href="#pin">PIN de seguridad</a></li>
@@ -90,7 +91,7 @@
     <p>En <span class="menu">Configuración y Datos</span>, <strong>Estado de este equipo</strong> dice si está en la app instalada, si el sistema protege la información y cuándo fue el último respaldo.</p>
     <p>Use <strong>un solo navegador por equipo</strong>. Chrome y Edge en la misma PC guardan datos distintos, igual que Safari y Chrome en el iPhone.</p>
     <h3>Código del equipo</h3>
-    <p>En <span class="menu">Configuración y Datos</span>, en <strong>Código de este equipo</strong>, escriba <code>PC</code> en la computadora y <code>CEL</code> en el celular, y presione <span class="btn">Guardar código</span>. El código va en los folios (<a href="#folios">sección 13</a>).</p>
+    <p>En <span class="menu">Configuración y Datos</span>, en <strong>Código de este equipo</strong>, escriba <code>PC</code> en la computadora y <code>CEL</code> en el celular, y presione <span class="btn">Guardar código</span>. El código va en los folios (<a href="#folios">sección 14</a>).</p>
     <h3>Datos del laboratorio</h3>
     <p>En <span class="menu">Configuración y Datos</span> revise nombre del laboratorio, Responsable Sanitario, <strong>número de cédula profesional</strong>, dirección y teléfono, y presione <span class="btn">Guardar Configuración</span>. Salen en todos los reportes.</p>
     <h3>Probar con pacientes de demostración</h3>
@@ -117,6 +118,16 @@
 
   <section id="resultados">
     <h2>3. Capturar y entregar resultados</h2>
+    <h3 id="corregir">Corregir, cancelar o eliminar una orden</h3>
+    <p>En <span class="menu">Órdenes y Resultados</span>, abra la orden y presione <span class="btn">Corregir / cancelar</span>.</p>
+    <table>
+      <tr><th>Qué pasó</th><th>Qué hacer</th></tr>
+      <tr><td>Nombre, teléfono, edad o colonia mal escritos</td><td>Corríjalos. Si el paciente tiene otras órdenes, la casilla <em>Corregir también en sus otras órdenes</em> arregla todas.</td></tr>
+      <tr><td>Se marcó un estudio de más o faltó uno</td><td>Quite o agregue el estudio. El total se recalcula y el tubo regresa o se descuenta. Si ya pagó de más, la app pregunta si le devolvió la diferencia.</td></tr>
+      <tr><td>El paciente no pagó, no llegó o se arrepintió</td><td><span class="btn">Cancelar orden</span> con el motivo. Queda guardada pero deja de contar en ingresos, cobranza y estadísticas. Puede regresar los tubos y registrar una devolución. Se puede <em>Reactivar</em>.</td></tr>
+      <tr><td>La orden se capturó por error (sin resultados ni pagos)</td><td><span class="btn">Eliminar</span>. Se borra en todos los equipos y los tubos regresan.</td></tr>
+    </table>
+    <div class="tip"><strong>¿Borrar a un paciente que no pagó?</strong> No lo borre: si ya se le hicieron estudios, el registro debe quedar. Déjelo en <em>Por cobrar</em> (Caja y Cobranza) o cancele la orden con motivo "No pagó". Así sabe quién le debe y no se pierde el historial.</div>
     <ol>
       <li><span class="menu">Órdenes y Resultados</span> y elija la orden. Arriba se ven ayuno, medicamentos y embarazo.</li>
       <li>Escriba cada resultado (decimales con punto o coma). La app marca <strong>↑ Alto</strong>, <strong>↓ Bajo</strong> o <strong>⚠ Fuera de ref.</strong> con el rango del sexo del paciente.</li>
@@ -245,8 +256,44 @@
     </ul>
   </section>
 
+  <section id="promociones">
+    <h2>10. Promociones, familias y colonias</h2>
+    <h3>Crear una promoción</h3>
+    <p><span class="menu">Configuración y Datos</span> → <em>Promociones</em> → <span class="btn">Nueva</span>. Hay dos tipos:</p>
+    <ul>
+      <li><strong>Descuento en toda la orden</strong>: para una escuela, empresa o campaña. Ejemplo: "Escuela Benito Juárez", 5%, del 1 al 31 de marzo.</li>
+      <li><strong>Segundo familiar</strong>: el familiar que viene el mismo día (o dentro de los días que usted ponga) recibe el descuento. Ejemplo: "Segundo familiar", 10%, 0 días.</li>
+    </ul>
+    <p>Las fechas son opcionales. <em>Apagar</em> la quita de la orden sin borrar su reporte. El descuento es sobre los estudios, nunca sobre el cargo de toma a domicilio, y cada orden lleva una sola promoción.</p>
+    <h3>Usarla al registrar</h3>
+    <p>En la orden, debajo del subtotal, elija la promoción. El total ya sale con el descuento. Para "Segundo familiar" la app la pone sola cuando une al paciente con un familiar que vino hoy.</p>
+    <h3>Familias: por qué no basta el teléfono</h3>
+    <p>Muchas familias dan el mismo celular (el de la mamá para los niños), pero también hay familiares con teléfono propio. Por eso la app no adivina; pregunta:</p>
+    <ul>
+      <li>Si escribe un teléfono que ya usa otro paciente, aparece: <em>"Este teléfono también es de María López. ¿Es familiar?"</em>. Tóquelo y quedan unidos.</li>
+      <li>Si el familiar tiene otro teléfono, use <em>Familiar de</em> y busque su nombre.</li>
+      <li>En <span class="menu">Pacientes</span> se ve la familia de cada quien, lo que gastan juntos, y se puede agregar o quitar a alguien.</li>
+    </ul>
+    <div class="tip">Cada persona es un paciente aparte aunque comparta teléfono: el historial y la comparación con su resultado anterior son solo suyos.</div>
+    <h3>Colonia y código postal</h3>
+    <p>Son opcionales en cada orden; la app recuerda las colonias ya escritas. En el Resumen, <em>¿De dónde vienen los pacientes?</em> muestra por colonia: pacientes, nuevos, órdenes, ingreso y tomas a domicilio, y abajo cuánto rindió cada promoción (usos, pacientes nuevos y descuento dado).</p>
+    <h3>Verlo en un mapa</h3>
+    <ol>
+      <li>Resumen → <span class="btn">CSV para mapa</span>.</li>
+      <li>Con internet, abra <em>Google My Maps</em> (mymaps.google.com) → Crear mapa → Importar → elija el archivo.</li>
+      <li>Para ubicar los puntos elija la columna <em>Dirección para el mapa</em>; como título, <em>Colonia</em>.</li>
+    </ol>
+    <p>El archivo solo lleva colonias y números, nunca nombres ni teléfonos de pacientes.</p>
+    <h3>Ideas para usarlo</h3>
+    <ul>
+      <li>Reparta volantes primero en las colonias con muchos pacientes nuevos: ahí la publicidad está funcionando.</li>
+      <li>Una colonia cercana con pocos pacientes es la siguiente oportunidad: pruebe una promoción con nombre propio ("Vecinos de Briones 5%") y mida cuántos llegan.</li>
+      <li>Para una escuela, haga una promoción con su nombre y fechas; al terminar, el reporte dice cuántas familias trajo y cuánto descuento costó.</li>
+    </ul>
+  </section>
+
   <section id="resumen">
-    <h2>10. Resumen y reporte mensual</h2>
+    <h2>11. Resumen y reporte mensual</h2>
     <ul>
       <li><strong>Reporte mensual</strong>: ingresos y órdenes contra el mes anterior, pacientes nuevos y que regresan, ticket promedio, tomas a domicilio, costo de insumos, <strong>ganancia estimada</strong>, cobrado, por cobrar y <strong>tiempo de entrega</strong> (horas promedio de la orden al resultado validado).</li>
       <li><strong>Estudios del mes</strong> con cantidad, ingreso, costo y ganancia, y los días de la semana con más trabajo.</li>
@@ -258,7 +305,7 @@
   </section>
 
   <section id="respaldos">
-    <h2>11. Dónde están los datos, respaldos y sincronización</h2>
+    <h2>12. Dónde están los datos, respaldos y sincronización</h2>
     <p id="datos">Los datos viven <strong>dentro de la app, en cada equipo</strong>; no es un archivo que deba buscar. Cada orden, pago o cambio se guarda solo en menos de un segundo. La app los encuentra al abrirla <strong>en el mismo equipo y desde el mismo ícono o navegador</strong>. El botón <span class="btn">Guardar</span> de resultados solo registra lo escrito en las casillas.</p>
     <h3>Respaldo: al cerrar el día</h3>
     <p><span class="btn">Guardar Respaldo (JSON)</span> crea un archivo <code>.json</code> con toda la información. La app avisa si pasan más de 3 días sin respaldo.</p>
@@ -310,13 +357,13 @@
   </section>
 
   <section id="pin">
-    <h2>12. PIN de seguridad</h2>
+    <h2>13. PIN de seguridad</h2>
     <p>Recomendado en el celular. En <span class="menu">Configuración y Datos</span> escriba el PIN dos veces y los minutos de inactividad, y presione <span class="btn">Activar / cambiar PIN</span>. La app se bloquea al abrirla y tras ese tiempo sin uso; <span class="btn">Bloquear ahora</span> la cierra al momento. Cada equipo tiene su PIN.</p>
     <div class="warn">Si olvida el PIN, use <em>¿Olvidaste tu PIN?</em> en la pantalla de bloqueo. Tenga siempre un respaldo reciente en Drive.</div>
   </section>
 
   <section id="folios">
-    <h2>13. Folios</h2>
+    <h2>14. Folios</h2>
     <p>Cada orden recibe un folio como <code>SIG-2026-PC-014</code>, que nunca se repite aunque la PC y el celular registren sin internet al mismo tiempo.</p>
     <table>
       <tr><th>Parte</th><th>Significado</th></tr>
@@ -329,7 +376,7 @@
   </section>
 
   <section id="problemas">
-    <h2>14. Preguntas frecuentes</h2>
+    <h2>15. Preguntas frecuentes</h2>
     <h3>¿Los datos de los pacientes están en internet?</h3>
     <p>No. La dirección web solo tiene el programa. Los datos están en cada equipo y en los respaldos de su Drive. Son datos personales sensibles: no comparta los archivos de respaldo.</p>
     <h3>Registré algo en el celular y no aparece en la PC</h3>

@@ -377,7 +377,7 @@
   // ---------- payments, cash close, patients ----------
   /** What the patient still owes. Orders from before payments existed (no payTracked) count as paid. */
   function balanceOf(order, payments) {
-    if (!order || !order.payTracked) return 0;
+    if (!order || !order.payTracked || isCancelled(order)) return 0;
     const paid = (payments || []).filter(p => p.orderId === order.id).reduce((s, p) => s + (Number(p.amount) || 0), 0);
     return Math.max(0, Math.round(((Number(order.total) || 0) - paid) * 100) / 100);
   }
@@ -387,12 +387,12 @@
     list.forEach(p => { byMethod[p.method || 'Otro'] = (byMethod[p.method || 'Otro'] || 0) + (Number(p.amount) || 0); });
     return { total: list.reduce((s, p) => s + (Number(p.amount) || 0), 0), count: list.length, byMethod };
   }
-  /** Patients derived from orders: same 10-digit phone = same patient (else same name). */
+  /** Patients derived from orders: same 10-digit phone AND same name = same patient (a family often shares one phone). */
   function groupPatients(orders) {
     const map = new Map();
     (orders || []).forEach(o => {
       const ph = String(o.phone || '').replace(/\D/g, '').slice(-10);
-      const key = ph.length === 10 ? 'tel:' + ph : 'nom:' + String(o.patientName || '').trim().toLowerCase();
+      const key = patientKey(o);
       if (!map.has(key)) map.set(key, { key, phone: ph, visits: [] });
       map.get(key).visits.push(o);
     });
@@ -400,7 +400,9 @@
       p.visits.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || '').localeCompare(a.id || ''));
       const last = p.visits[0];
       return Object.assign(p, { name: last.patientName, sex: last.sex, age: last.age, lastDate: last.date,
-        spent: p.visits.reduce((s, o) => s + (Number(o.total) || 0), 0) });
+        familyId: (p.visits.find(o => o.familyId) || {}).familyId || '',
+        colonia: (p.visits.find(o => o.colonia) || {}).colonia || '',
+        spent: p.visits.filter(o => !isCancelled(o)).reduce((s, o) => s + (Number(o.total) || 0), 0) });
     }).sort((a, b) => (b.lastDate || '').localeCompare(a.lastDate || ''));
   }
 
@@ -413,7 +415,7 @@
     const num = v => { const t = String(v == null ? '' : v).trim(); return /^[-+]?\d/.test(t) ? parseFloat(t.replace(',', '.')) : NaN; };
     const cur = num((order.results || {})[key]); if (isNaN(cur)) return null;
     const k = patientKey(order);
-    const prev = (orders || []).filter(o => o.id !== order.id && patientKey(o) === k && (o.date || '') < (order.date || '') && !isNaN(num((o.results || {})[key])))
+    const prev = (orders || []).filter(o => o.id !== order.id && !isCancelled(o) && patientKey(o) === k && (o.date || '') < (order.date || '') && !isNaN(num((o.results || {})[key])))
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
     if (!prev) return null;
     const p = num(prev.results[key]);
@@ -471,11 +473,15 @@
     return round2((Number(test && test.reagentCost) || 0) + (item ? Number(item.unitCost) || 0 : 0));
   }
   function round2(n) { return Math.round(n * 100) / 100; }
-  const patientKey = o => { const ph = String(o.phone || '').replace(/\D/g, '').slice(-10); return ph.length === 10 ? 'tel:' + ph : 'nom:' + String(o.patientName || '').trim().toLowerCase(); };
+  // Name part keeps only letters, digits and spaces: the key goes inside onclick attributes.
+  const nameKey = n => normName(n).replace(/[^a-z0-9ñ ]/g, '').replace(/\s+/g, ' ').trim();
+  const patientKey = o => { const ph = String(o.phone || '').replace(/\D/g, '').slice(-10); return (ph.length === 10 ? 'tel:' + ph + ':' : 'nom:') + nameKey(o.patientName); };
+  const isCancelled = o => !!o && o.status === 'Cancelada';
   const weekday = d => new Date(d + 'T12:00:00Z').getUTCDay();
   function prevMonth(m) { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`; }
 
   function monthlyReport(orders, payments, catalog, inventory, month) {
+    orders = (orders || []).filter(o => !isCancelled(o));
     const byId = new Map((catalog || []).map(t => [t.id, t]));
     const firstVisit = new Map();
     (orders || []).forEach(o => { const k = patientKey(o); if (!firstVisit.has(k) || (o.date || '') < firstVisit.get(k)) firstVisit.set(k, o.date || ''); });
@@ -527,6 +533,7 @@
   const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 86400000);
 
   function followUps(orders, catalog, today) {
+    orders = (orders || []).filter(o => !isCancelled(o));
     const params = []; (catalog || []).forEach(t => (t.params || []).forEach(p => params.push(p)));
     const pByKey = new Map(params.map(p => [p.key, p]));
     return groupPatients(orders).map(pt => {
@@ -589,7 +596,7 @@
   /** Same patient (phone or normalized name), same day, at least one study in common = probably typed twice (e.g. PC + phone). */
   function findDuplicateOrders(orders) {
     const byDate = new Map();
-    (orders || []).forEach(o => { if (!byDate.has(o.date)) byDate.set(o.date, []); byDate.get(o.date).push(o); });
+    (orders || []).filter(o => !isCancelled(o)).forEach(o => { if (!byDate.has(o.date)) byDate.set(o.date, []); byDate.get(o.date).push(o); });
     const out = [];
     byDate.forEach(list => {
       if (list.length < 2) return;
@@ -665,7 +672,7 @@
     const idx = new Map(list.map((x, i) => [x, i])), prevIdx = new Map(list.map((x, i) => [yearBack(x), i]));
     const rows = new Map(), monthTotals = list.map(() => 0);
     const row = id => { if (!rows.has(id)) { const t = (catalog || []).find(c => c.id === id); rows.set(id, { id, name: t ? t.name : id, counts: list.map(() => 0), prevCounts: list.map(() => 0) }); } return rows.get(id); };
-    (orders || []).forEach(o => {
+    (orders || []).filter(o => !isCancelled(o)).forEach(o => {
       const mo = String(o.date || '').slice(0, 7);
       if (idx.has(mo)) (o.tests || []).forEach(t => { row(t).counts[idx.get(mo)]++; monthTotals[idx.get(mo)]++; });
       if (prevIdx.has(mo)) (o.tests || []).forEach(t => { row(t).prevCounts[prevIdx.get(mo)]++; });
@@ -680,12 +687,75 @@
     return { months: list, rows: out, monthTotals };
   }
 
+  // ---------- v3.11: promotions, families, zones ----------
+  /** A promotion counts on `date` if it is switched on and the date is inside its optional start/end. */
+  const promoActive = (p, date) => !!p && p.active !== false && (!p.start || date >= p.start) && (!p.end || date <= p.end);
+  /**
+   * Price of an order. The promotion discounts the studies only, never the home visit fee.
+   * kind 'pct': always; kind 'family': only when a relative qualifies (see familyQualifies).
+   */
+  function orderPrice(testIds, catalog, opts) {
+    const o = opts || {}, byId = new Map((catalog || []).map(t => [t.id, t]));
+    const subtotal = (testIds || []).reduce((s, id) => s + (Number((byId.get(id) || {}).price) || 0), 0);
+    const p = o.promo, applies = p && (p.kind !== 'family' || o.family);
+    const discount = applies ? Math.round(subtotal * (Number(p.pct) || 0) / 100) : 0;
+    const fee = Number(o.homeDrawFee) || 0;
+    return { subtotal, discount, fee, total: subtotal - discount + fee };
+  }
+  /** True if another member of the family (a different patient) has a non-cancelled order within `withinDays` of date. */
+  function familyQualifies(orders, familyId, key, date, withinDays) {
+    if (!familyId) return false;
+    const d0 = dayNum(date), w = Number(withinDays) || 0;
+    return (orders || []).some(o => o.familyId === familyId && !isCancelled(o) && patientKey(o) !== key && Math.abs(dayNum(o.date) - d0) <= w);
+  }
+  /** Families with two or more patients. */
+  function groupFamilies(orders) {
+    const fams = new Map();
+    groupPatients(orders).forEach(p => {
+      if (!p.familyId) return;
+      if (!fams.has(p.familyId)) fams.set(p.familyId, { familyId: p.familyId, members: [], spent: 0, lastDate: '' });
+      const f = fams.get(p.familyId);
+      f.members.push({ key: p.key, name: p.name, phone: p.phone }); f.spent += p.spent;
+      if ((p.lastDate || '') > f.lastDate) f.lastDate = p.lastDate;
+    });
+    return Array.from(fams.values()).filter(f => f.members.length > 1).sort((a, b) => b.lastDate.localeCompare(a.lastDate));
+  }
+  const firstVisits = orders => { const m = new Map(); (orders || []).filter(o => !isCancelled(o)).forEach(o => { const k = patientKey(o); if (!m.has(k) || o.date < m.get(k)) m.set(k, o.date); }); return m; };
+  const inRange = (o, from, to) => !isCancelled(o) && (!from || o.date >= from) && (!to || o.date <= to);
+  /** Patients, new patients, orders and income per colonia between from and to (YYYY-MM-DD, inclusive). '' = not captured, listed last. */
+  function zoneReport(orders, from, to) {
+    const first = firstVisits(orders), zones = new Map();
+    (orders || []).filter(o => inRange(o, from, to)).forEach(o => {
+      const k = normName(o.colonia);
+      if (!zones.has(k)) zones.set(k, { spell: {}, cp: '', pts: new Set(), orders: 0, revenue: 0, homeDraws: 0 });
+      const z = zones.get(k), name = String(o.colonia || '').trim().replace(/\s+/g, ' ');
+      z.spell[name] = (z.spell[name] || 0) + 1; if (o.cp && !z.cp) z.cp = String(o.cp).trim();
+      z.pts.add(patientKey(o)); z.orders++; z.revenue += Number(o.total) || 0; if (o.homeDraw) z.homeDraws++;
+    });
+    return Array.from(zones.entries()).map(([k, z]) => ({
+      colonia: k ? Object.entries(z.spell).sort((a, b) => b[1] - a[1] || (a[0] === a[0].toLowerCase()) - (b[0] === b[0].toLowerCase()))[0][0] : '', cp: z.cp,
+      patients: z.pts.size, newPatients: [...z.pts].filter(p => (first.get(p) || '') >= (from || '') && (!to || (first.get(p) || '') <= to)).length,
+      orders: z.orders, revenue: z.revenue, homeDraws: z.homeDraws
+    })).sort((a, b) => (!a.colonia) - (!b.colonia) || b.patients - a.patients || b.revenue - a.revenue);
+  }
+  /** Per promotion: times used, discount given, income and patients whose first visit came with it. */
+  function promoReport(orders, promos, from, to) {
+    const first = firstVisits(orders);
+    return (promos || []).map(p => {
+      const list = (orders || []).filter(o => o.promoId === p.id && inRange(o, from, to));
+      return { id: p.id, name: p.name, uses: list.length, discount: list.reduce((s, o) => s + (Number(o.discount) || 0), 0),
+        revenue: list.reduce((s, o) => s + (Number(o.total) || 0), 0),
+        newPatients: new Set(list.filter(o => first.get(patientKey(o)) === o.date).map(patientKey)).size };
+    });
+  }
+
   const api = {
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
     sexKey, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, cashClose, groupPatients,
     studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
-    findDuplicateOrders, forecastItem, studyTrends
+    findDuplicateOrders, forecastItem, studyTrends,
+    patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.IkalCore = api;
