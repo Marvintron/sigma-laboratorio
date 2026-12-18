@@ -328,6 +328,12 @@
       </header>
 
       <div class="p-3 sm:p-6 pb-40 lg:pb-6 space-y-4 sm:space-y-6 flex-1 max-w-7xl w-full mx-auto">
+        <div id="install-banner" class="hidden lg:hidden no-print fixed left-3 right-3 bottom-24 z-40 rounded-2xl bg-brand-700 text-white shadow-xl p-3 flex items-center gap-3">
+          <img src="icon-192.png" alt="" class="w-10 h-10 rounded-xl bg-white">
+          <div class="flex-1 text-sm leading-tight"><strong>Instalar Sigma Lab</strong><span class="block text-xs text-teal-100">Ábrala como app, también sin internet.</span></div>
+          <button type="button" onclick="installApp()" class="bg-white text-brand-700 font-bold text-sm px-4 py-2 rounded-xl">Instalar</button>
+          <button type="button" aria-label="Cerrar" onclick="this.parentElement.classList.add('hidden'); sessionStorage.setItem('installBannerClosed','1')" class="text-teal-100 px-1 text-lg">&times;</button>
+        </div>
         <div id="tab-warning" class="hidden no-print rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-900"></div>
         <div id="dup-panel" class="hidden no-print rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm"></div>
         <div id="backup-banner" class="hidden no-print rounded-2xl border border-sky-300 bg-sky-50 p-4 text-sm text-sky-900"></div>
@@ -1112,8 +1118,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.18.1"></script>
-  <script src="cloud.js?v=3.18.1"></script>
+  <script src="core.js?v=3.18.2"></script>
+  <script src="cloud.js?v=3.18.2"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -2630,12 +2636,15 @@
     const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     window.addEventListener('beforeinstallprompt', e => {
-      e.preventDefault(); installPrompt = e;
+      e.preventDefault(); installPrompt = e; window.__installOffered = true;
       document.getElementById('install-btn')?.classList.remove('hidden');
+      // Phones hide the sidebar button: show a banner with a direct Install (no need to find it in Chrome's menu).
+      if (window.innerWidth < 1024 && !sessionStorage.getItem('installBannerClosed')) document.getElementById('install-banner')?.classList.remove('hidden');
+      renderDeviceStatus();
     });
-    window.addEventListener('appinstalled', () => { document.getElementById('install-btn')?.classList.add('hidden'); showToast('App instalada. Ábrela desde tu escritorio o pantalla de inicio.'); });
+    window.addEventListener('appinstalled', () => { document.getElementById('install-btn')?.classList.add('hidden'); document.getElementById('install-banner')?.classList.add('hidden'); showToast('App instalada. Ábrela desde tu escritorio o pantalla de inicio.'); });
     async function installApp() {
-      if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; document.getElementById('install-btn')?.classList.add('hidden'); return; }
+      if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; document.getElementById('install-btn')?.classList.add('hidden'); document.getElementById('install-banner')?.classList.add('hidden'); return; }
       if (isIOS()) showToast('En iPhone: botón Compartir (cuadro con flecha) → "Agregar a pantalla de inicio".', 'warning');
     }
     function showInstallHintIfNeeded() {
@@ -2662,7 +2671,12 @@
       const keep = persisted === true ? '<span class="text-emerald-700 font-semibold">el sistema no la borra</span>'
         : persisted === false ? '<span class="text-amber-700 font-semibold">el sistema podría borrarla si falta espacio; guarde respaldos</span>' : 'sin dato';
       const days = meta.lastExport ? Math.floor((Date.now() - meta.lastExport) / 86400000) : null;
-      el.innerHTML = `<strong>Estado de este equipo:</strong> ${mode} · Información: ${keep} · Último respaldo: ${days === null ? '<span class="text-rose-700 font-semibold">nunca</span>' : days === 0 ? 'hoy' : `hace ${days} día(s)`}.`;
+      const chrome = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1];
+      const offline = navigator.serviceWorker && navigator.serviceWorker.controller ? 'sí' : '<span class="text-amber-700 font-semibold">aún no (recargue la página)</span>';
+      const inst = isStandalone() ? 'ya instalada' : window.__installOffered ? '<span class="text-emerald-700 font-semibold">Chrome ofrece instalar</span>'
+        : '<span class="text-amber-700 font-semibold">Chrome aún no ofrece instalar</span>';
+      el.innerHTML = `<strong>Estado de este equipo:</strong> ${mode} · Información: ${keep} · Último respaldo: ${days === null ? '<span class="text-rose-700 font-semibold">nunca</span>' : days === 0 ? 'hoy' : `hace ${days} día(s)`}.
+        <span class="block mt-1 text-xs text-slate-600">Instalación: ${inst} · Funciona sin internet: ${offline}${chrome ? ' · Chrome ' + chrome : ''}${window.isSecureContext ? '' : ' · <span class="text-rose-700">sin https</span>'}</span>`;
     }
     function backupReminder() {
       if (localStorage.getItem('ikal_fb_config') || !state.orders.length) return;
@@ -2842,7 +2856,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.18.1"></script>
+  <script src="features.js?v=3.18.2"></script>
 </body>
 
 </html>
