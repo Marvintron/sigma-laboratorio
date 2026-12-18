@@ -102,11 +102,18 @@
     <p><span class="btn">Limpiar Datos de Prueba (Salir del Modo Demo)</span> borra órdenes, pagos y movimientos de inventario y deja las existencias en 0. Conserva catálogo, insumos y configuración. Antes de borrar guarda una copia de seguridad; si cancela la copia, no borra nada. Después registre sus existencias reales en <span class="menu">Inventario e Insumos</span> como <em>Entrada</em>.</p>
   </section>
 
+  <section id="celular">
+    <h3>En el celular</h3>
+    <p>Abajo hay una barra fija: <strong>Inicio</strong>, <strong>Resultados</strong>, el botón <strong>+</strong> (nueva orden), <strong>Caja</strong> y <strong>Más</strong> (todo lo demás). Al registrar una orden, el total y el botón <span class="btn">Registrar</span> quedan siempre a la vista.</p>
+    <p><strong>Inicio</strong> empieza con lo de hoy: órdenes, lo cobrado, resultados por entregar, qué tanto se han cubierto los gastos del mes y los pagos del local que se acercan. Cada recuadro lleva a su pantalla.</p>
+  </section>
+
   <section id="orden">
     <h2>2. Registrar una orden</h2>
     <ol>
-      <li><span class="menu">Nueva Orden (POS)</span> o el botón verde <span class="btn">+ Nueva Orden</span>.</li>
-      <li>Nombre, edad, sexo y <strong>WhatsApp a 10 dígitos</strong> (con él se agrupa el historial del paciente).</li>
+      <li><span class="menu">Nueva Orden</span>, o en el celular el botón redondo <span class="btn">+</span> de la barra de abajo.</li>
+      <li>Empiece por el <strong>WhatsApp a 10 dígitos</strong>. Si el paciente ya vino, aparece "Ya vino antes. ¿Es…?": tóquelo y se llenan nombre, edad, sexo y colonia de la última visita (revise la edad).</li>
+      <li>Si es nuevo: nombre, edad y sexo. Médico, código postal y familiar están en <strong>Más datos</strong>.</li>
       <li><strong>Médico referente / origen</strong>: quién lo envió. Solo para sus reportes; <strong>no sale en el reporte del paciente</strong>.</li>
       <li><strong>Datos clínicos</strong> (opcional): peso, talla (calcula el IMC), tipo de sangre, horas de ayuno, medicamentos, motivo y embarazo. Salen en el reporte, menos el motivo.</li>
       <li>Toma a domicilio: marque <strong>¿Requiere Toma a Domicilio?</strong> y escriba dirección y nota de ayuno. El cargo se suma solo.</li>
@@ -213,6 +220,13 @@
   <section id="catalogo">
     <h2>8. Catálogo, costos, rangos y normas</h2>
     <p>En <span class="menu">Catálogo y Precios</span> cambie nombre, nota de ayuno y precio de cada estudio y presione <span class="btn">Guardar</span>. Arriba se ajusta el cargo por toma a domicilio.</p>
+    <h3>¿Mis precios cubren el local?</h3>
+    <p>Arriba del catálogo, la app reparte los gastos del local (renta, luz… de los últimos 3 meses) entre los estudios hechos y dice cuánto le toca a cada uno.</p>
+    <ul>
+      <li><strong>PIERDE</strong>: cobra menos de lo que cuesta el material.</li>
+      <li><strong>NO CUBRE</strong>: paga su material pero no su parte del local. El botón <span class="btn">Subir a $…</span> propone material + parte del local + 25%, redondeado a $10. Las órdenes ya hechas no cambian.</li>
+      <li>Si casi todos salen mal, el problema no son los precios sino que <strong>faltan estudios</strong>: la app dice cuántos al mes hacen falta para cubrir el local.</li>
+    </ul>
     <h3>Costo y ganancia</h3>
     <p>En <strong>Costo reactivo</strong> escriba cuánto le cuesta el reactivo por estudio; el tubo se suma solo desde el inventario. Debajo sale la <strong>ganancia</strong> y su porcentaje (en rojo si pierde). Esto alimenta el reporte mensual.</p>
     <h3>Rangos de referencia</h3>
@@ -318,6 +332,7 @@
       <li>Si un gasto termina: <span class="btn">Ya no se paga</span> (deja de contar desde el mes siguiente). <span class="btn">Borrar</span> es solo para algo capturado por error.</li>
       <li>Lo bimestral se reparte: la mitad cuenta en el mes en que se pagó y la otra mitad en el siguiente. Así ningún mes se ve peor solo porque tocó pagar la luz.</li>
       <li>Los gastos se sincronizan entre la PC y el celular como las órdenes.</li>
+      <li><strong>Aviso de pago</strong>: en un gasto fijo toque <span class="btn">Avisarme el día de pago</span> y escriba el día (por ejemplo 5). Una semana antes aparece en Inicio y en Recordatorios ("Renta vence en 3 días") hasta que toque <span class="btn">Ya se pagó</span>. Si no se marca, sigue avisando hasta 20 días después.</li>
     </ul>
     <h3>Qué le dice</h3>
     <ul>

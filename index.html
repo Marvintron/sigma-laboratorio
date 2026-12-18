@@ -279,18 +279,31 @@
     </aside>
 
     <!-- Mobile Backdrop -->
+    <nav id="bottom-nav" class="lg:hidden no-print fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-slate-200 grid grid-cols-5 text-[11px] font-semibold text-slate-500" style="padding-bottom:env(safe-area-inset-bottom)">
+      <button type="button" data-bnav="dashboard" onclick="switchTab('dashboard')" class="bnav h-16 flex flex-col items-center justify-center gap-1"><i class="fa-solid fa-house text-lg"></i><span>Inicio</span></button>
+      <button type="button" data-bnav="results" onclick="switchTab('results')" class="bnav h-16 flex flex-col items-center justify-center gap-1"><i class="fa-solid fa-flask-vial text-lg"></i><span>Resultados</span></button>
+      <button type="button" data-bnav="orders" onclick="switchTab('orders')" class="bnav h-16 flex flex-col items-center justify-center gap-1" aria-label="Nueva orden"><span class="w-12 h-12 -mt-6 rounded-full bg-brand-700 text-white flex items-center justify-center shadow-lg ring-4 ring-white"><i class="fa-solid fa-plus text-xl"></i></span><span>Nueva</span></button>
+      <button type="button" data-bnav="cash" onclick="switchTab('cash')" class="bnav h-16 flex flex-col items-center justify-center gap-1"><i class="fa-solid fa-cash-register text-lg"></i><span>Caja</span></button>
+      <button type="button" data-bnav="more" onclick="toggleSidebar()" class="bnav h-16 flex flex-col items-center justify-center gap-1"><i class="fa-solid fa-bars text-lg"></i><span>Más</span></button>
+    </nav>
+    <div id="pos-sticky" class="hidden lg:hidden no-print fixed inset-x-0 z-20 px-3 pb-2" style="bottom:calc(64px + env(safe-area-inset-bottom))">
+      <div class="bg-slate-900 text-white rounded-2xl shadow-xl flex items-center justify-between gap-3 pl-4 pr-2 py-2">
+        <div class="leading-tight"><p id="pos-sticky-count" class="text-[11px] text-slate-300">Sin estudios</p><p id="pos-sticky-total" class="text-lg font-extrabold">$0</p></div>
+        <button type="submit" form="pos-form" class="bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-sm px-4 py-2.5 rounded-xl"><i class="fa-solid fa-check"></i> Registrar</button>
+      </div>
+    </div>
     <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-20 hidden lg:hidden"></div>
 
     <!-- Main Workspace -->
     <main class="flex-1 lg:ml-64 flex flex-col min-w-0">
       <!-- Top Bar -->
       <header class="bg-white border-b border-slate-200 sticky top-0 z-10 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 min-w-0">
           <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg hover:bg-slate-100 text-slate-600">
             <i class="fa-solid fa-bars text-lg"></i>
           </button>
-          <div>
-            <h2 id="page-title" class="text-lg sm:text-xl font-bold text-slate-900">Resumen del Laboratorio</h2>
+          <div class="min-w-0">
+            <h2 id="page-title" class="text-base sm:text-xl font-bold text-slate-900 truncate">Resumen del Laboratorio</h2>
             <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">El Castillo, Xalapa, Veracruz · Gestión Clínica y Entrega por WhatsApp</p>
           </div>
         </div>
@@ -299,24 +312,25 @@
           <button onclick="switchTab('catalog')" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl transition">
             <i class="fa-solid fa-tags text-brand-700"></i> Editar Precios
           </button>
-          <button onclick="switchTab('orders')" class="bg-brand-700 hover:bg-brand-800 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition flex items-center gap-2">
+          <button id="hdr-new" onclick="switchTab('orders')" class="hidden lg:flex bg-brand-700 hover:bg-brand-800 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition items-center gap-2">
             <i class="fa-solid fa-plus"></i><span>Nueva Orden</span>
           </button>
         </div>
       </header>
 
-      <div class="p-4 sm:p-6 space-y-6 flex-1 max-w-7xl w-full mx-auto">
+      <div class="p-3 sm:p-6 pb-40 lg:pb-6 space-y-4 sm:space-y-6 flex-1 max-w-7xl w-full mx-auto">
         <div id="tab-warning" class="hidden no-print rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-900"></div>
         <div id="dup-panel" class="hidden no-print rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm"></div>
         <div id="backup-banner" class="hidden no-print rounded-2xl border border-sky-300 bg-sky-50 p-4 text-sm text-sky-900"></div>
 
         <!-- ==================== TAB 1: DASHBOARD ==================== -->
-        <section id="tab-dashboard" class="tab-panel space-y-6">
+        <section id="tab-dashboard" class="tab-panel space-y-4 sm:space-y-6">
+          <div id="today-strip" class="no-print space-y-3"></div>
           <!-- Period Filter Bar -->
-          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200 shadow-sm flex flex-row flex-wrap items-center justify-between gap-2 sm:gap-3">
             <div>
               <h3 class="font-bold text-slate-900 text-sm">Periodo de Análisis</h3>
-              <p class="text-[11px] text-slate-500">Filtra tus ingresos, estudios y referencias por mes, año o todo el historial.</p>
+              <p class="text-[11px] text-slate-500 hidden sm:block">Filtra tus ingresos, estudios y referencias por mes, año o todo el historial.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <div class="bg-slate-100 p-1 rounded-xl flex items-center text-xs font-semibold">
@@ -342,38 +356,38 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex justify-between items-start">
+          <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-sm flex justify-between items-start">
               <div>
-                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Órdenes Registradas</p>
-                <p id="kpi-total-orders" class="text-3xl font-extrabold text-slate-900 mt-1">0</p>
+                <p class="text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Órdenes Registradas</p>
+                <p id="kpi-total-orders" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</p>
                 <p id="kpi-pending-orders" class="text-xs text-amber-600 font-medium mt-1">0 pendientes de resultado</p>
               </div>
-              <div class="w-11 h-11 rounded-xl bg-teal-50 text-brand-700 flex items-center justify-center text-lg"><i class="fa-solid fa-clipboard-list"></i></div>
+              <div class="hidden sm:flex w-11 h-11 rounded-xl bg-teal-50 text-brand-700 items-center justify-center text-lg"><i class="fa-solid fa-clipboard-list"></i></div>
             </div>
-            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex justify-between items-start">
+            <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-sm flex justify-between items-start">
               <div>
-                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Ingresos Totales (MXN)</p>
-                <p id="kpi-revenue" class="text-3xl font-extrabold text-emerald-700 mt-1">$0</p>
+                <p class="text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Ingresos Totales (MXN)</p>
+                <p id="kpi-revenue" class="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1">$0</p>
                 <p id="kpi-avg-ticket" class="text-xs text-slate-500 mt-1">Ticket promedio: $0</p>
               </div>
-              <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg"><i class="fa-solid fa-peso-sign"></i></div>
+              <div class="hidden sm:flex w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 items-center justify-center text-lg"><i class="fa-solid fa-peso-sign"></i></div>
             </div>
-            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex justify-between items-start">
+            <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-sm flex justify-between items-start">
               <div>
-                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Tomas a Domicilio</p>
-                <p id="kpi-home-count" class="text-3xl font-extrabold text-brand-700 mt-1">0</p>
+                <p class="text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Tomas a Domicilio</p>
+                <p id="kpi-home-count" class="text-2xl sm:text-3xl font-extrabold text-brand-700 mt-1">0</p>
                 <p id="kpi-home-fee-label" class="text-xs text-slate-500 mt-1">Cargo actual: $150 MXN</p>
               </div>
-              <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg"><i class="fa-solid fa-house-medical"></i></div>
+              <div class="hidden sm:flex w-11 h-11 rounded-xl bg-sky-50 text-sky-600 items-center justify-center text-lg"><i class="fa-solid fa-house-medical"></i></div>
             </div>
-            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex justify-between items-start">
+            <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-sm flex justify-between items-start">
               <div>
-                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Alertas de Stock Bajo</p>
-                <p id="kpi-lowstock" class="text-3xl font-extrabold text-rose-600 mt-1">0</p>
+                <p class="text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Alertas de Stock Bajo</p>
+                <p id="kpi-lowstock" class="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-1">0</p>
                 <p class="text-xs text-slate-500 mt-1">Insumos / tubos</p>
               </div>
-              <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg"><i class="fa-solid fa-triangle-exclamation"></i></div>
+              <div class="hidden sm:flex w-11 h-11 rounded-xl bg-rose-50 text-rose-600 items-center justify-center text-lg"><i class="fa-solid fa-triangle-exclamation"></i></div>
             </div>
           </div>
 
@@ -469,34 +483,43 @@
 
       <!-- ==================== TAB 2: NUEVA ORDEN (POS) ==================== -->
       <section id="tab-orders" class="tab-panel hidden space-y-6">
-        <form onsubmit="createOrder(event)" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <form id="pos-form" onsubmit="createOrder(event)" class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
           <!-- Patient Info -->
-          <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
+          <div class="lg:col-span-2 bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-5">
             <div>
               <h3 class="font-bold text-slate-900 text-lg">Datos del Paciente</h3>
-              <p class="text-xs text-slate-500">Registra la información básica para el folio y la entrega por WhatsApp.</p>
+              <p class="text-xs text-slate-500">Empiece por el teléfono: si ya vino, la app llena sus datos.</p>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div class="sm:col-span-2">
+            <div class="grid grid-cols-2 gap-3 sm:gap-4">
+              <div class="col-span-2 sm:col-span-1">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono / WhatsApp (10 dígitos) *</label>
+                <input id="pos-phone" type="tel" required inputmode="numeric" oninput="Features.familyHint(); Features.returningHint(); updatePOSTotal()" placeholder="2281234567" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+              </div>
+              <div class="col-span-2 sm:col-span-1">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Colonia <span class="font-normal text-slate-400">(opcional, para saber de dónde vienen)</span></label>
+                <input id="pos-colonia" type="text" list="colonia-suggestions" autocomplete="off" onblur="this.value=IkalCore.canonicalColonia(state.orders, this.value)" placeholder="Ej. El Castillo" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                <datalist id="colonia-suggestions"></datalist>
+              </div>
+              <div id="pos-returning" class="col-span-2 empty:hidden"></div>
+              <div class="col-span-2">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo del paciente *</label>
                 <input id="pos-name" type="text" required oninput="Features.familyHint()" onblur="this.value=IkalCore.tidyText(this.value)" placeholder="Ej. María Guadalupe López" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
               </div>
-              <div>
+              <div class="">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Edad (años) *</label>
                 <input id="pos-age" type="number" min="0" max="120" required placeholder="65" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
               </div>
-              <div>
+              <div class="">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Sexo *</label>
                 <select id="pos-sex" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600">
                   <option value="Femenino">Femenino</option>
                   <option value="Masculino">Masculino</option>
                 </select>
               </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono / WhatsApp (10 dígitos) *</label>
-                <input id="pos-phone" type="tel" required oninput="Features.familyHint(); updatePOSTotal()" placeholder="2281234567" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
-              </div>
-              <div>
+              <details id="pos-more" class="col-span-2 rounded-xl border border-slate-200 px-3 py-2">
+                <summary class="text-sm font-semibold text-slate-700 cursor-pointer select-none"><i class="fa-solid fa-plus-minus mr-1 text-brand-700"></i> Más datos <span class="font-normal text-slate-400">(médico, código postal, familiar)</span></summary>
+                <div class="grid grid-cols-2 gap-3 pt-3">
+              <div class="">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Médico Referente / Origen</label>
                 <input id="pos-referral" type="text" list="referral-suggestions" placeholder="Ej. Facebook El Castillo" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
                 <datalist id="referral-suggestions">
@@ -507,21 +530,18 @@
                   <option value="Farmacia El Castillo"></option>
                 </datalist>
               </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Colonia <span class="font-normal text-slate-400">(opcional, para saber de dónde vienen)</span></label>
-                <input id="pos-colonia" type="text" list="colonia-suggestions" autocomplete="off" onblur="this.value=IkalCore.canonicalColonia(state.orders, this.value)" placeholder="Ej. El Castillo" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
-                <datalist id="colonia-suggestions"></datalist>
-              </div>
-              <div>
+              <div class="">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Código postal <span class="font-normal text-slate-400">(opcional)</span></label>
                 <input id="pos-cp" type="text" inputmode="numeric" maxlength="5" placeholder="91196" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
               </div>
-              <div class="sm:col-span-2 space-y-1.5">
+              <div class="col-span-2 space-y-1.5">
                 <div id="pos-family-box" class="space-y-1"></div>
                 <div class="flex items-center gap-2"><label for="pos-family" class="text-xs font-semibold text-slate-700 whitespace-nowrap">Familiar de <span class="font-normal text-slate-400">(opcional)</span></label>
                   <input id="pos-family" type="text" list="family-suggestions" autocomplete="off" onchange="Features.pickFamily(this.value)" placeholder="Buscar paciente…" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
                   <datalist id="family-suggestions"></datalist></div>
               </div>
+                </div>
+              </details>
             </div>
 
             <details id="pos-clinical" class="p-4 rounded-xl bg-slate-50 border border-slate-200">
@@ -552,14 +572,14 @@
             <div>
               <div class="flex items-center justify-between mb-3">
                 <h4 class="font-bold text-slate-900 text-sm">Selecciona los Estudios y Paquetes</h4>
-                <input id="pos-catalog-search" type="text" oninput="renderPOSCatalog()" placeholder="Buscar estudio..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600 w-44">
+                <input id="pos-catalog-search" type="text" oninput="renderPOSCatalog()" placeholder="Buscar estudio..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600 w-36 sm:w-44">
               </div>
               <div id="pos-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1"></div>
             </div>
           </div>
 
           <!-- Order Summary -->
-          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm h-fit sticky top-20 space-y-4">
+          <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm h-fit lg:sticky lg:top-20 space-y-4">
             <h3 class="font-bold text-slate-900 text-lg">Resumen de la Orden</h3>
             <div id="pos-selected-summary" class="space-y-2 text-sm text-slate-600 min-h-[80px]">
               <p class="text-xs text-slate-400">Aún no has seleccionado estudios.</p>
@@ -627,6 +647,7 @@
 
         <!-- ==================== TAB 4: CATÁLOGO DE ESTUDIOS Y PRECIOS ==================== -->
         <section id="tab-catalog" class="tab-panel hidden space-y-5">
+          <div id="price-check"></div>
           <!-- Home Draw Fee Quick Editor -->
           <div class="bg-gradient-to-r from-teal-900 to-slate-900 text-white rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -688,6 +709,7 @@
           <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
             <h3 class="font-bold text-slate-900 text-lg mb-1">Recordatorios de seguimiento</h3>
             <p class="text-xs text-slate-500 mb-5">Según el último resultado de cada paciente: glucosa alta → 3 meses, hemoglobina baja → 2 meses, tiroides → 3 meses, colesterol, riñón o PSA → 6 meses, y todos → chequeo anual. Al enviar, el paciente sale de la lista.</p>
+            <div id="reminders-exp" class="mb-4 empty:hidden"></div>
             <div id="reminders-list" class="space-y-3"></div>
           </div>
         </section>
@@ -1049,8 +1071,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.13.1"></script>
-  <script src="cloud.js?v=3.13.1"></script>
+  <script src="core.js?v=3.14.0"></script>
+  <script src="cloud.js?v=3.14.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1598,10 +1620,14 @@
       document.getElementById(`tab-${name}`).classList.remove('hidden');
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.querySelector(`.tab-btn[data-tab="${name}"]`).classList.add('active');
+      document.querySelectorAll('.bnav').forEach(b => { const on = b.dataset.bnav === name; b.classList.toggle('text-brand-700', on); b.classList.toggle('text-slate-500', !on); });
+      document.getElementById('hdr-new')?.classList.toggle('lg:flex', name !== 'orders');
+      document.getElementById('pos-sticky')?.classList.toggle('hidden', name !== 'orders');
+      window.scrollTo(0, 0);
 
       const titles = {
         dashboard: 'Resumen del Laboratorio',
-        orders: 'Nueva Orden (POS)',
+        orders: 'Nueva orden',
         results: 'Órdenes y Resultados',
         catalog: 'Catálogo de Estudios y Precios',
         homedraws: 'Agenda a Domicilio',
@@ -1993,6 +2019,7 @@
       if (price.discount) { document.getElementById('pos-discount').textContent = '−' + formatMXN(price.discount); document.getElementById('pos-discount-label').textContent = `Descuento: ${price.promo.name} (${price.promo.pct}%)`; }
       const note = document.getElementById('pos-promo-note'); if (note) note.textContent = price.note;
       totEl.textContent = formatMXN(price.total);
+      { const st = document.getElementById('pos-sticky-total'); if (st) { st.textContent = formatMXN(price.total); const n = (state.posSelectedIds || []).length; document.getElementById('pos-sticky-count').textContent = n ? `${n} estudio${n > 1 ? 's' : ''}` : 'Sin estudios'; } }
     }
 
     function createOrder(e) {
@@ -2721,7 +2748,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.13.1"></script>
+  <script src="features.js?v=3.14.0"></script>
 </body>
 
 </html>

@@ -633,6 +633,44 @@
     const [, next] = C.changeMonthly(list[0], 400, '2027-03', 'agua2');
     eq([next.every, C.expensesForMonth([next], '2027-03').total], [2, 200], 'changing the amount keeps it bimonthly');
   });
+  test('price check: premises cost per study from the last 3 months, tests that do not pay their share first', () => {
+    const exp = [{ id: 'r', kind: 'monthly', category: 'Renta', amount: 3000, from: '2026-01' }];
+    const ords = [];
+    ['2026-10', '2026-11', '2026-12'].forEach((m, i) => { for (let k = 0; k < 10; k++) ords.push(order(`SIG-${i}-${k}`, { date: m + '-05', tests: ['bh', 'qs'] })); });
+    ords.push(order('SIG-X', { date: '2026-12-06', tests: ['bh'], status: 'Cancelada' }));
+    const oh = C.overheadPerStudy(ords, exp, '2026-12');
+    eq([oh.studies, oh.expenses, oh.perStudy, oh.months], [60, 9000, 150, 3], 'cancelled orders do not count');
+    const cat = [{ id: 'bh', name: 'BH', price: 160, reagentCost: 20 }, { id: 'qs', name: 'QS', price: 400, reagentCost: 50 },
+      { id: 'pcr', name: 'PCR', price: 300, reagentCost: 320 }];
+    const rows = C.priceCheck(cat, [], oh.perStudy);
+    eq(rows.map(r => [r.id, r.status]), [['pcr', 'loses'], ['bh', 'short'], ['qs', 'ok']]);
+    const bh = rows.find(r => r.id === 'bh');
+    eq([bh.material, bh.profit, bh.real, bh.minPrice, bh.suggested], [20, 140, -10, 170, 220], 'suggested = cost + share + 25%, rounded up to $10');
+    eq(rows.find(r => r.id === 'qs').real, 200);
+    eq(C.overheadPerStudy([], exp, '2026-12').perStudy, null, 'no studies yet: no share');
+  });
+
+  test('price check: when most tests fall short the problem is volume, not prices', () => {
+    const cat = [{ id: 'a', name: 'A', price: 100, reagentCost: 20 }, { id: 'b', name: 'B', price: 300, reagentCost: 60 }, { id: 'c', name: 'C', price: 200, reagentCost: 0 }];
+    const oh = { months: 3, studies: 30, expenses: 18000, perStudy: 600 };
+    const v = C.priceVolume(C.priceCheck(cat, [], oh.perStudy), oh);
+    eq([v.problem, v.perMonth, v.avgProfit, v.neededPerMonth], ['volume', 10, 173, 35], 'avg profit (80+240+200)/3; 6000 a month / 173');
+    const ok = C.priceVolume(C.priceCheck(cat, [], 50), { months: 3, studies: 400, expenses: 20000, perStudy: 50 });
+    eq(ok.problem, 'prices');
+  });
+
+  test('expense reminders: due day each month (or every 2 months), skip what was marked paid', () => {
+    const exp = [{ id: 'renta', kind: 'monthly', category: 'Renta', amount: 4500, from: '2026-01', dueDay: 20 },
+      { id: 'agua', kind: 'monthly', every: 2, category: 'Agua', amount: 360, from: '2026-11', dueDay: 15 },
+      { id: 'net', kind: 'monthly', category: 'Internet', amount: 399, from: '2026-01', dueDay: 2, paid: ['2026-12'] },
+      { id: 'luz', kind: 'once', category: 'Luz', amount: 900, date: '2026-12-01' },
+      { id: 'old', kind: 'monthly', category: 'Sueldos', amount: 9, from: '2026-01', to: '2026-11', dueDay: 18 }];
+    eq(C.expensesDue(exp, '2026-12-17').map(d => [d.id, d.due, d.days]), [['renta', '2026-12-20', 3]], 'agua is due in Jan, not Dec');
+    eq(C.expensesDue(exp, '2027-01-14').map(d => [d.id, d.due, d.days]), [['renta', '2027-01-20', 6], ['agua', '2027-01-15', 1], ['net', '2027-01-02', -12]].sort((a, b) => a[2] - b[2]), 'overdue first');
+    eq(C.expensesDue(exp, '2026-12-25').map(d => [d.id, d.days]), [['renta', -5]], 'unpaid rent stays until marked paid');
+    eq(C.expensesDue([{ id: 'f', kind: 'monthly', from: '2027-02', amount: 1, dueDay: 31 }], '2027-02-25').map(d => d.due), ['2027-02-28'], 'day 31 in February = last day');
+  });
+
   test('start fresh drops demo expenses and keeps the real rent', () => {
     const st = C.migrate({ expenses: [{ id: 'exp_demo_rent', kind: 'monthly', amount: 1 }, { id: 'exp_abc', kind: 'monthly', amount: 2 }] });
     eq(C.startFresh(st).expenses.map(e => e.id), ['exp_abc']);

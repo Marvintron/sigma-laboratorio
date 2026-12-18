@@ -837,6 +837,50 @@
     return [old, next];
   }
   /** What is left after running costs, and the income needed to cover them at this month's study margin. */
+  // Premises cost (rent, light…) that each study has to carry, averaged over `months` months so one big bill doesn't swing prices.
+  function overheadPerStudy(orders, expenses, month, months) {
+    months = months || 3; const ms = []; let m = month;
+    for (let i = 0; i < months; i++) { ms.push(m); m = prevMonth(m); }
+    const studies = (orders || []).filter(o => !isCancelled(o) && ms.includes((o.date || '').slice(0, 7))).reduce((n, o) => n + (o.tests || []).length, 0);
+    const exp = round2(ms.reduce((t, x) => t + expensesForMonth(expenses, x).total, 0));
+    return { months, studies, expenses: exp, perStudy: studies ? Math.round(exp / studies) : null };
+  }
+  // Each test: material cost, profit, profit after its share of the premises, and a suggested price (cost + share + 25%).
+  function priceCheck(catalog, inventory, perStudy) {
+    const share = Number(perStudy) || 0, rank = { loses: 0, short: 1, ok: 2 };
+    return (catalog || []).filter(t => t && !t.archived).map(t => {
+      const price = Number(t.price) || 0, material = studyCost(t, inventory), profit = round2(price - material), real = round2(profit - share);
+      const minPrice = Math.ceil(material + share);
+      return { id: t.id, name: t.name, price, material, profit, share, real, minPrice,
+        suggested: Math.ceil(minPrice * 1.25 / 10) * 10, status: price < material ? 'loses' : real < 0 ? 'short' : 'ok' };
+    }).sort((a, b) => rank[a.status] - rank[b.status] || a.real - b.real);
+  }
+  // If more than half the tests don't cover their share, raising prices is the wrong fix: the lab needs more studies a month.
+  function priceVolume(rows, oh) {
+    const priced = (rows || []).filter(r => r.price > 0), bad = priced.filter(r => r.status !== 'ok').length;
+    const avg = priced.length ? priced.reduce((t, r) => t + r.profit, 0) / priced.length : 0, perMonthExp = oh.expenses / (oh.months || 1);
+    return { problem: priced.length && bad > priced.length / 2 ? 'volume' : 'prices', bad, perMonth: Math.round(oh.studies / (oh.months || 1)),
+      avgProfit: Math.round(avg), neededPerMonth: avg > 0 ? Math.ceil(perMonthExp / avg) : null };
+  }
+  // Monthly costs with a due day: what is due in the next `ahead` days or overdue up to `back` days, unless marked paid for that month.
+  function expensesDue(expenses, todayStr, ahead, back) {
+    ahead = ahead == null ? 7 : ahead; back = back == null ? 20 : back;
+    const t0 = Date.UTC(+todayStr.slice(0, 4), +todayStr.slice(5, 7) - 1, +todayStr.slice(8, 10)), out = [];
+    const thisM = todayStr.slice(0, 7), months = [prevMonth(thisM), thisM, nextMonth(thisM)];
+    (expenses || []).forEach(e => {
+      if (e.kind !== 'monthly' || !e.dueDay || !e.from) return;
+      months.forEach(m => {
+        if (m < e.from || (e.to && m > e.to)) return;
+        if (Number(e.every) === 2 && monthIndex(m) % 2 !== monthIndex(e.from) % 2) return;
+        if ((e.paid || []).includes(m)) return;
+        const [y, mo] = m.split('-').map(Number), last = new Date(Date.UTC(y, mo, 0)).getUTCDate(), d = Math.min(Number(e.dueDay), last);
+        const days = Math.round((Date.UTC(y, mo - 1, d) - t0) / 86400000);
+        if (days <= ahead && days >= -back) out.push({ id: e.id, category: e.category, amount: Number(e.amount) || 0, month: m, due: `${m}-${String(d).padStart(2, '0')}`, days });
+      });
+    });
+    return out.sort((a, b) => a.days - b.days);
+  }
+  const monthIndex = m => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
   function breakEven(r, fixed) {
     const ratio = r.revenue > 0 ? r.margin / r.revenue : 0, avg = r.orders ? r.revenue / r.orders : 0;
     const be = ratio > 0 ? Math.ceil(fixed / ratio) : null;
@@ -852,7 +896,7 @@
     findDuplicateOrders, forecastItem, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,
     tidyText, coloniaKey, canonicalColonia, similarColonias, distanceKm,
-    expensesForMonth, changeMonthly, breakEven
+    expensesForMonth, changeMonthly, breakEven, overheadPerStudy, priceCheck, priceVolume, expensesDue
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.IkalCore = api;

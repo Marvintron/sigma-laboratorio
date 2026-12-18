@@ -983,7 +983,7 @@
       qcRuns.push({ id: `qcr_demo_${c.id.slice(8)}_${d}`, controlId: c.id, date: ago(d), value: Math.round((c.mean + z * c.sd) * 10) / 10, t: 0, by: 'DEMO' }); } });
     // Running costs: rent and services every month for the last 13 months, electricity every two months, a few gasoline loads.
     const m0 = ago(395).slice(0, 7), expenses = [
-      { id: 'exp_demo_renta', kind: 'monthly', category: 'Renta', amount: 4500, from: m0, note: 'Local' },
+      { id: 'exp_demo_renta', kind: 'monthly', category: 'Renta', amount: 4500, from: m0, note: 'Local', dueDay: Number(ago(-3).slice(8, 10)) },
       { id: 'exp_demo_agua', kind: 'monthly', category: 'Agua', amount: 180, from: m0 },
       { id: 'exp_demo_net', kind: 'monthly', category: 'Internet y teléfono', amount: 399, from: m0 },
       { id: 'exp_demo_contador', kind: 'monthly', category: 'Impuestos y contador', amount: 600, from: m0 }];
@@ -1486,7 +1486,7 @@
     const pts = C.groupPatients(state.orders);
     const dl = $('family-suggestions');
     if (dl && dl.dataset.n !== String(pts.length)) { dl.innerHTML = pts.map(p => `<option value="${esc(`${p.name} · ${p.phone || 'sin tel.'}`)}"></option>`).join(''); dl.dataset.n = pts.length; }
-    const same = ph.length === 10 ? pts.filter(p => p.phone === ph && p.key !== me) : [];
+    const same = ph.length === 10 && ($('pos-name')?.value || '').trim() ? pts.filter(p => p.phone === ph && p.key !== me) : [];
     const linked = posFam.familyId ? `<span class="inline-flex items-center gap-2 bg-teal-100 text-teal-900 rounded-lg px-2 py-1 text-xs font-semibold"><i class="fa-solid fa-people-roof"></i> Familiar de ${esc(posFam.label)}
         <button type="button" class="text-teal-700" title="Quitar" onclick="Features.resetFamily(); updatePOSTotal();">✕</button></span>` : '';
     const sugg = !posFam.familyId && same.length ? `<p class="text-xs text-amber-800">Este teléfono también es de: ${same.slice(0, 4).map(p => `<button type="button" class="underline font-semibold" onclick="Features.linkFamily('${esc(p.key)}')">${esc(p.name)}</button>`).join(', ')}. ¿Es familiar? Tóquelo para unirlos.</p>` : '';
@@ -1860,6 +1860,8 @@
         ${card('Ganancia real', money(be.realProfit), 'lo que queda después de gastos', be.realProfit < 0 ? 'text-rose-700' : 'text-emerald-700')}
         ${card('Costo del local por orden', be.costPerOrder != null ? money(be.costPerOrder) : '—', r.orders ? `${r.orders} órdenes en el mes` : 'sin órdenes')}
       </div>
+      ${F.dueHTML()}
+      ${(() => { const bad = priceRows().filter(r => r.status !== 'ok').length; return bad ? `<p class="text-sm rounded-xl bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2"><i class="fa-solid fa-tags"></i> ${bad} estudio${bad > 1 ? 's' : ''} no cubre${bad > 1 ? 'n' : ''} su parte del local. <a href="#" class="underline font-semibold" onclick="switchTab('catalog');return false">Revisar precios</a></p>` : ''; })()}
       ${e.total ? `<div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
         <p class="text-sm font-semibold text-slate-800">${be.breakEvenRevenue == null ? 'Todavía no hay ventas este mes para calcular cuánto falta.'
           : be.covered ? `Gastos cubiertos: con ${money(be.breakEvenRevenue)} de ingreso (unas ${be.breakEvenOrders} órdenes) ya se pagaba todo; lo demás es ganancia.`
@@ -1880,6 +1882,7 @@
               <span>Siempre el mismo monto: se captura una vez y se repite solo. <span class="text-slate-400">Si cambia con cada recibo (luz, gas), déjelo sin marcar y capture cada recibo.</span></span></label>
             <label id="exp-date-wrap" class="text-xs font-semibold text-slate-700">Fecha<input id="exp-date" type="date" value="${today()}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
             <label id="exp-from-wrap" class="text-xs font-semibold text-slate-700">Desde el mes<input id="exp-from" type="month" value="${esc(m)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
+            <label id="exp-due-wrap" class="text-xs font-semibold text-slate-700">Día de pago <span class="font-normal text-slate-400">(para avisarle)</span><input id="exp-due" type="number" min="1" max="31" inputmode="numeric" placeholder="Ej. 5" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
             <label class="col-span-2 text-xs font-semibold text-slate-700">Nota (opcional)<input id="exp-note" placeholder="Ej. recibo bimestral CFE" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
           </div>
           <button type="button" onclick="Features.addExpense()" class="${BTN} bg-brand-700 text-white"><i class="fa-solid fa-plus"></i> Guardar gasto</button>
@@ -1896,7 +1899,8 @@
         <h4 class="font-bold text-slate-900 mb-1">Gastos fijos de cada mes</h4>
         ${monthly.length ? monthly.map(x => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 text-sm">
           <span><i class="fa-solid ${catIcon(x.category)} text-slate-400 w-5"></i> <strong>${esc(x.category)}</strong> ${Number(x.every) === 2 ? `${money(x.amount)} cada 2 meses <span class="text-xs text-slate-500">(${money(x.amount / 2)} al mes)</span>` : `${money(x.amount)} al mes`} <span class="text-xs text-slate-500">desde ${esc(shortM(x.from))}${x.to ? ` hasta ${esc(shortM(x.to))}` : ''}${x.note ? ' · ' + esc(x.note) : ''}</span></span>
-          <span class="flex gap-3 text-xs"><button class="text-brand-700 font-semibold hover:underline" onclick="Features.changeExpense('${esc(x.id)}')">Cambiar monto</button>
+          <span class="flex flex-wrap gap-3 text-xs"><button class="${x.dueDay ? 'text-slate-600' : 'text-amber-700'} hover:underline" onclick="Features.setDueDay('${esc(x.id)}')"><i class="fa-regular fa-bell"></i> ${x.dueDay ? `Se paga el día ${Number(x.dueDay)}` : 'Avisarme el día de pago'}</button>
+          <button class="text-brand-700 font-semibold hover:underline" onclick="Features.changeExpense('${esc(x.id)}')">Cambiar monto</button>
           <button class="text-slate-600 hover:underline" onclick="Features.stopExpense('${esc(x.id)}')">Ya no se paga</button>
           <button class="text-rose-700 hover:underline" onclick="Features.deleteExpense('${esc(x.id)}')">Borrar</button></span></div>`).join('')
           : '<p class="text-xs text-slate-400">Aún no hay. Empiece por la renta.</p>'}
@@ -1932,7 +1936,7 @@
   F.syncExpKind = function () {
     const freq = Number($('exp-freq')?.value || 0), fixed = freq > 0 && $('exp-fixed')?.checked;
     $('exp-fixed-wrap')?.classList.toggle('hidden', freq === 0);
-    $('exp-date-wrap')?.classList.toggle('hidden', fixed); $('exp-from-wrap')?.classList.toggle('hidden', !fixed);
+    $('exp-date-wrap')?.classList.toggle('hidden', fixed); $('exp-from-wrap')?.classList.toggle('hidden', !fixed); $('exp-due-wrap')?.classList.toggle('hidden', !fixed);
     const h = $('exp-hint');
     if (h) h.textContent = fixed ? (freq === 2 ? 'Cuenta la mitad en cada mes, para que ningún mes se vea peor solo porque tocó pagar.' : 'Cuenta solo cada mes desde el mes elegido.')
       : freq === 2 ? 'Capture el recibo con la fecha en que lo pagó: la mitad cuenta en ese mes y la otra mitad en el siguiente.'
@@ -1943,7 +1947,7 @@
     if (!(amount > 0)) { showToast('Escriba el monto.', 'warning'); return; }
     const freq = Number($('exp-freq').value), kind = freq > 0 && $('exp-fixed').checked ? 'monthly' : 'once', note = $('exp-note').value.trim();
     const rec = { id: C.randomId('exp'), kind, category: expCat, amount, note, device: meta.deviceCode };
-    if (kind === 'monthly') { rec.from = $('exp-from').value || today().slice(0, 7); if (freq === 2) rec.every = 2; }
+    if (kind === 'monthly') { rec.from = $('exp-from').value || today().slice(0, 7); if (freq === 2) rec.every = 2; const dd = parseInt($('exp-due').value, 10); if (dd >= 1 && dd <= 31) rec.dueDay = dd; }
     else { rec.date = $('exp-date').value || today(); if (freq === 2) rec.months = 2; }
     const save = () => { state.expenses.push(rec); if (document.activeElement) document.activeElement.blur(); saveState(); renderAll(); showToast(`${rec.category}: ${money(amount)} ${kind === 'monthly' ? (rec.every === 2 ? 'cada 2 meses' : 'cada mes') : rec.months === 2 ? 'bimestral guardado' : 'guardado'}.`); };
     const same = kind === 'monthly' && (state.expenses || []).find(x => x.kind === 'monthly' && x.category === rec.category && (!x.to || x.to >= rec.from));
@@ -1979,10 +1983,116 @@
     });
   };
 
+
+  // ==================== 27. RECORDATORIOS DE PAGO, REVISIÓN DE PRECIOS, HOY ====================
+  const dueWhen = d => d.days < 0 ? `venció hace ${-d.days} día${d.days === -1 ? '' : 's'}` : d.days === 0 ? 'vence hoy' : d.days === 1 ? 'vence mañana' : `vence en ${d.days} días`;
+  F.dueHTML = function () {
+    const due = C.expensesDue(state.expenses, today());
+    if (!due.length) return '';
+    return `<div class="rounded-2xl border border-amber-300 bg-amber-50 p-3 space-y-1.5">
+      <p class="text-xs font-bold text-amber-900"><i class="fa-regular fa-bell"></i> Pagos del local</p>
+      ${due.map(d => `<div class="flex flex-wrap items-center justify-between gap-2 text-sm"><span class="text-amber-950"><strong>${esc(d.category)}</strong> ${money(d.amount)} · <span class="${d.days < 0 ? 'text-rose-700 font-semibold' : ''}">${dueWhen(d)}</span> <span class="text-xs text-amber-800">(${esc(d.due.slice(8))}/${esc(d.due.slice(5, 7))})</span></span>
+        <button type="button" onclick="Features.markExpPaid('${esc(d.id)}','${esc(d.month)}')" class="text-xs font-semibold bg-white border border-amber-300 text-amber-900 rounded-lg px-2.5 py-1"><i class="fa-solid fa-check"></i> Ya se pagó</button></div>`).join('')}
+    </div>`;
+  };
+  F.markExpPaid = function (id, month) {
+    const x = state.expenses.find(e => e.id === id); if (!x) return;
+    x.paid = [...new Set([...(x.paid || []), month])].sort().slice(-24);
+    saveState(); renderAll(); showToast(`${x.category}: marcado como pagado.`);
+  };
+  F.setDueDay = function (id) {
+    const x = state.expenses.find(e => e.id === id); if (!x) return;
+    formModal(`Día de pago: ${x.category}`, `
+      <p class="text-sm text-slate-600 mb-3">La app le avisa en Inicio unos días antes, hasta que toque "Ya se pagó".${Number(x.every) === 2 ? ' Como es cada 2 meses, avisa un mes sí y otro no.' : ''}</p>
+      <label class="text-xs font-semibold text-slate-700">Día del mes (1 a 31, vacío = no avisar)<input id="dd-day" type="number" min="1" max="31" inputmode="numeric" value="${x.dueDay || ''}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>`, () => {
+      const d = parseInt($('dd-day').value, 10);
+      if (d >= 1 && d <= 31) x.dueDay = d; else delete x.dueDay;
+      saveState(); renderAll(); showToast(x.dueDay ? `Le avisaremos del pago de ${x.category} cada día ${d}.` : 'Sin aviso.');
+    });
+  };
+  const priceRows = () => {
+    const oh = C.overheadPerStudy(state.orders, state.expenses, today().slice(0, 7));
+    if (oh.perStudy == null || !oh.expenses) return [];
+    const rows = C.priceCheck(state.catalog, state.inventory, oh.perStudy);
+    return C.priceVolume(rows, oh).problem === 'volume' ? [] : rows;
+  };
+  F.renderPriceCheck = function () {
+    const el = $('price-check'); if (!el) return;
+    const oh = C.overheadPerStudy(state.orders, state.expenses, today().slice(0, 7));
+    const box = inner => `<div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm"><h3 class="font-bold text-slate-900">¿Mis precios cubren el local?</h3>${inner}</div>`;
+    if (!oh.expenses) { el.innerHTML = box(`<p class="text-sm text-slate-500 mt-1">Primero capture renta, luz y demás en <a href="#" class="underline text-brand-700" onclick="switchTab('expenses');return false">Gastos del local</a>. Con eso la app calcula cuánto le toca pagar a cada estudio.</p>`); return; }
+    if (oh.perStudy == null) { el.innerHTML = box('<p class="text-sm text-slate-500 mt-1">Aún no hay estudios en los últimos 3 meses para repartir los gastos.</p>'); return; }
+    const rows = C.priceCheck(state.catalog, state.inventory, oh.perStudy), noCost = rows.filter(r => !r.material).length, vol = C.priceVolume(rows, oh);
+    const bad = vol.problem === 'volume' ? [] : rows.filter(r => r.status !== 'ok');
+    const tag = { loses: '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">PIERDE</span>', short: '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">NO CUBRE</span>', ok: '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">BIEN</span>' };
+    const row = r => `<div class="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_repeat(4,6rem)_auto] gap-x-3 gap-y-0.5 items-center border-t border-slate-100 py-2 text-sm">
+        <span class="font-semibold text-slate-800">${tag[r.status]} ${esc(r.name)}</span>
+        <span class="sm:hidden text-right font-bold ${r.real < 0 ? 'text-rose-700' : 'text-emerald-700'}">${money(r.real)}</span>
+        <span class="hidden sm:block text-right">${money(r.price)}</span><span class="hidden sm:block text-right text-slate-500">${r.material ? money(r.material) : '<span class="text-amber-700">sin costo</span>'}</span>
+        <span class="hidden sm:block text-right text-slate-500">${money(r.share)}</span><span class="hidden sm:block text-right font-bold ${r.real < 0 ? 'text-rose-700' : 'text-emerald-700'}">${money(r.real)}</span>
+        <span class="col-span-2 sm:col-span-1 text-xs text-slate-500 sm:text-right"><span class="sm:hidden">Cobra ${money(r.price)} · material ${money(r.material)} · local ${money(r.share)}. </span>${r.status !== 'ok' && vol.problem !== 'volume' ? `<button type="button" class="text-brand-700 font-semibold underline" onclick="Features.useSuggested('${esc(r.id)}', ${r.suggested})">Subir a ${money(r.suggested)}</button>` : ''}</span></div>`;
+    el.innerHTML = box(`
+      <p class="text-xs text-slate-500 mt-1 mb-2">Cada estudio carga ${money(oh.perStudy)} de renta, luz y demás (gastos de los últimos 3 meses ÷ ${oh.studies} estudios). "Queda" es lo que deja después de material y local.${noCost ? ` <span class="text-amber-700">${noCost} estudio(s) no tienen costo de reactivo: póngalo abajo para que el cálculo sea real.</span>` : ''}</p>
+      <div class="hidden sm:grid grid-cols-[1fr_repeat(4,6rem)_auto] gap-x-3 text-[10px] uppercase font-semibold text-slate-500"><span>Estudio</span><span class="text-right">Precio</span><span class="text-right">Material</span><span class="text-right">Local</span><span class="text-right">Queda</span><span></span></div>
+      ${vol.problem === 'volume' ? `<div class="rounded-xl bg-sky-50 border border-sky-200 text-sky-950 text-sm p-3 my-2">
+          <p class="font-bold">El problema no son los precios: faltan estudios.</p>
+          <p class="mt-1">Hoy se hacen unos <strong>${vol.perMonth}</strong> estudios al mes y los gastos del local se reparten entre muy pocos. Con lo que deja en promedio cada estudio (${money(vol.avgProfit)}), hacen falta unos <strong>${vol.neededPerMonth} estudios al mes</strong> para cubrir el local. Subir precios espantaría pacientes; mejor promociones, médicos que refieran y tomas a domicilio.</p></div>
+        <details class="mt-1"><summary class="text-xs text-slate-500 cursor-pointer py-1">Ver cada estudio</summary>${rows.map(row).join('')}</details>`
+        : `${bad.length ? bad.map(row).join('') : '<p class="text-sm text-emerald-700 py-2"><i class="fa-solid fa-circle-check"></i> Todos los estudios cubren su material y su parte del local.</p>'}
+      ${rows.length > bad.length ? `<details class="mt-1"><summary class="text-xs text-slate-500 cursor-pointer py-1">Ver los ${rows.length - bad.length} que están bien</summary>${rows.filter(r => r.status === 'ok').map(row).join('')}</details>` : ''}`}
+      <p class="text-[11px] text-slate-400 mt-2">Precio sugerido = material + parte del local + 25% de ganancia, redondeado a $10. Compárelo también con lo que cobran otros laboratorios de la zona.</p>`);
+  };
+  F.useSuggested = function (id, price) {
+    const t = state.catalog.find(x => x.id === id); if (!t) return;
+    openConfirmModal(`Nuevo precio: ${t.name}`, `Pasa de ${money(t.price)} a ${money(price)} para las órdenes nuevas. Las órdenes ya registradas no cambian.`, () => {
+      t.price = price; saveState(); renderAll(); showToast(`${t.name}: ahora ${money(price)}.`);
+    });
+  };
+  F.returningHint = function () {
+    const el = $('pos-returning'); if (!el) return;
+    const ph = String($('pos-phone')?.value || '').replace(/\D/g, '').slice(-10);
+    if (ph.length !== 10 || ($('pos-name')?.value || '').trim()) { el.innerHTML = ''; return; }
+    const pts = C.groupPatients(state.orders).filter(p => p.phone === ph).slice(0, 4);
+    el.innerHTML = pts.length ? `<div class="rounded-xl bg-teal-50 border border-teal-200 p-2.5"><p class="text-xs font-semibold text-teal-900 mb-1.5"><i class="fa-solid fa-user-check"></i> Ya vino antes. ¿Es…?</p><div class="flex flex-wrap gap-1.5">
+      ${pts.map(p => `<button type="button" onclick="Features.useReturning('${esc(p.key)}')" class="text-left text-sm bg-white border border-teal-300 rounded-lg px-3 py-1.5"><strong>${esc(p.name)}</strong> <span class="text-xs text-slate-500">${p.visits.length} visita${p.visits.length > 1 ? 's' : ''}</span></button>`).join('')}</div></div>` : '';
+  };
+  F.useReturning = function (key) {
+    const p = C.groupPatients(state.orders).find(x => x.key === key); if (!p) return;
+    const v = p.visits.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
+    const yrs = Math.floor((Date.parse(today()) - Date.parse(v.date || today())) / (365.25 * 86400000));
+    const set = (id, val) => { if ($(id) && val != null && val !== '') $(id).value = val; };
+    set('pos-name', v.patientName); set('pos-age', v.age ? Number(v.age) + Math.max(0, yrs) : ''); set('pos-sex', v.sex);
+    set('pos-colonia', v.colonia); set('pos-cp', v.cp); set('pos-referral', v.referral); set('pos-blood', v.bloodType);
+    $('pos-returning').innerHTML = `<p class="text-xs text-teal-800"><i class="fa-solid fa-circle-check"></i> Datos de la última visita (${esc(v.date || '')}). Revise la edad.</p>`;
+    F.familyHint(); if (typeof updatePOSTotal === 'function') updatePOSTotal();
+  };
+  F.renderToday = function () {
+    const el = $('today-strip'); if (!el) return;
+    const d = today(), m = d.slice(0, 7);
+    const todays = state.orders.filter(o => (o.date || '') === d && !C.isCancelled(o));
+    const cashToday = (state.payments || []).filter(p => (p.date || '') === d).reduce((t, p) => t + (Number(p.amount) || 0), 0);
+    const pending = state.orders.filter(o => o.status === 'Pendiente').length;
+    const r = C.monthlyReport(state.orders, state.payments, state.catalog, state.inventory, m), e = C.expensesForMonth(state.expenses, m), be = C.breakEven(r, e.total);
+    const pct = be.breakEvenRevenue ? Math.min(100, Math.round(r.revenue / be.breakEvenRevenue * 100)) : null;
+    const bad = priceRows().filter(x => x.status !== 'ok').length;
+    const tile = (label, value, sub, onclick, cls) => `<button type="button" onclick="${onclick}" class="text-left bg-white rounded-2xl border border-slate-200 shadow-sm p-3 active:scale-[.98] transition"><p class="text-[10px] uppercase font-semibold text-slate-500">${label}</p><p class="text-xl font-extrabold ${cls || 'text-slate-900'}">${value}</p><p class="text-[11px] text-slate-500 truncate">${sub}</p></button>`;
+    el.innerHTML = `
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        ${tile('Hoy', todays.length + (todays.length === 1 ? ' orden' : ' órdenes'), todays.length ? money(todays.reduce((t, o) => t + (Number(o.total) || 0), 0)) + ' vendido' : 'Toque + para registrar', "switchTab('orders')")}
+        ${tile('Cobrado hoy', money(cashToday), 'ver caja', "switchTab('cash')", 'text-emerald-700')}
+        ${tile('Por entregar', pending, pending ? 'resultados pendientes' : 'todo al día', "switchTab('results')", pending ? 'text-amber-600' : 'text-slate-900')}
+        ${tile('Gastos del mes', pct == null ? (e.total ? money(e.total) : '—') : pct + '%', pct == null ? (e.total ? 'aún sin ventas' : 'agregar renta, luz…') : be.covered ? 'gastos cubiertos' : `cubierto · faltan ${money(be.breakEvenRevenue - r.revenue)}`, "switchTab('expenses')", pct == null ? 'text-slate-900' : be.covered ? 'text-emerald-700' : 'text-amber-600')}
+      </div>
+      ${pct != null ? `<div class="h-1.5 rounded-full bg-slate-200 overflow-hidden -mt-1"><div class="h-1.5 ${be.covered ? 'bg-emerald-500' : 'bg-amber-500'}" style="width:${pct}%"></div></div>` : ''}
+      ${F.dueHTML()}
+      ${bad ? `<button type="button" onclick="switchTab('catalog')" class="w-full text-left text-sm rounded-xl bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2"><i class="fa-solid fa-tags"></i> ${bad} estudio${bad > 1 ? 's' : ''} no cubre${bad > 1 ? 'n' : ''} su parte del local · <span class="underline font-semibold">revisar precios</span></button>` : ''}`;
+    const rem = $('reminders-exp'); if (rem) rem.innerHTML = F.dueHTML();
+  };
+
   F.renderAll = function () {
     renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras(); renderMonthly(); renderFollowUps();
     F.renderQC(); F.fillNomSettings(); F.renderDuplicates(); F.renderTrends(); F.renderBackupBanner(); renderSnapshots();
-    F.renderPromoSettings(); F.renderZones(); F.fillColonias(); F.familyHint(); F.renderExpenses();
+    F.renderPromoSettings(); F.renderZones(); F.fillColonias(); F.familyHint(); F.renderExpenses(); F.renderToday(); F.renderPriceCheck();
   };
   F.clinicalBadge = function (o) {
     const L = F.clinicalLines(o); if (o.diagnosis) L.push(['Motivo', o.diagnosis]);
