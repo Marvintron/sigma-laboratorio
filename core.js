@@ -641,6 +641,19 @@
 
   // ---------- v3.10: duplicate visits, inventory forecast, study trends ----------
   const normName = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  /** One search rule for every list: ignores accents and capitals; 3+ digits also match the phone. */
+  function searchMatch(q, texts, phone) {
+    const nq = normName(q); if (!nq) return true;
+    if ((texts || []).some(t => normName(t).includes(nq))) return true;
+    const dq = String(q).replace(/\D/g, '');
+    return dq.length >= 3 && String(phone || '').replace(/\D/g, '').includes(dq);
+  }
+  /** The patient's newest privacy consent ({at, how, by}) from any of their orders, or null. Asked once per patient. */
+  function consentFor(orders, key) {
+    let best = null;
+    (orders || []).forEach(o => { if (o.consent && o.consent.at && patientKey(o) === key && (!best || o.consent.at > best.at)) best = o.consent; });
+    return best;
+  }
   const phone10 = o => { const p = String(o.phone || '').replace(/\D/g, '').slice(-10); return p.length === 10 ? p : ''; };
   /** Same patient (phone or normalized name), same day, at least one study in common = probably typed twice (e.g. PC + phone). */
   function findDuplicateOrders(orders) {
@@ -939,7 +952,7 @@
   const api = {
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
-    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, cashClose, groupPatients,
+    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, searchMatch, consentFor, cashClose, groupPatients,
     studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
     findDuplicateOrders, forecastItem, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,

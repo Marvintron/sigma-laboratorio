@@ -91,7 +91,7 @@
         <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
           <i class="fa-solid fa-flask-vial text-brand-700"></i> Agregar Nuevo Estudio o Paquete
         </h3>
-        <button onclick="closeNewTestModal()" class="text-slate-400 hover:text-slate-700 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeNewTestModal()" class="text-slate-500 hover:text-slate-700 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
       <form onsubmit="addNewTest(event)" class="space-y-4">
         <div>
@@ -147,7 +147,7 @@
         <h3 id="inv-modal-title" class="text-lg font-bold text-slate-900 flex items-center gap-2">
           <i class="fa-solid fa-vials text-brand-700"></i> Nuevo Insumo / Reactivo
         </h3>
-        <button type="button" onclick="closeInventoryModal()" class="text-slate-400 hover:text-slate-700 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button type="button" onclick="closeInventoryModal()" class="text-slate-500 hover:text-slate-700 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
       <form onsubmit="saveInventoryItem(event)" class="space-y-4">
         <input id="inv-edit-id" type="hidden" value="">
@@ -210,7 +210,7 @@
         <img src="icon.svg" data-logo alt="" class="w-10 h-10 rounded-xl shadow-lg">
         <div class="leading-tight min-w-0">
           <h1 id="sidebar-lab-name" class="text-white font-bold text-sm truncate">Sigma Laboratorio</h1>
-          <p class="text-[11px] text-teal-400 font-medium">El Castillo, Xalapa</p>
+          <p class="text-xs text-teal-400 font-medium">El Castillo, Xalapa</p>
         </div>
       </div>
 
@@ -226,7 +226,7 @@
         <button onclick="switchTab('results')" data-tab="results" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-file-medical w-5 text-center text-slate-400"></i>
           <span>Órdenes y Resultados</span>
-          <span id="badge-pending" class="ml-auto text-[11px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+          <span id="badge-pending" class="ml-auto text-xs bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-semibold">0</span>
         </button>
         <button onclick="switchTab('patients')" data-tab="patients" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-users w-5 text-center text-slate-400"></i>
@@ -247,22 +247,22 @@
         <button onclick="switchTab('homedraws')" data-tab="homedraws" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-house-medical w-5 text-center text-slate-400"></i>
           <span>Agenda a Domicilio</span>
-          <span id="badge-homedraws" class="ml-auto text-[11px] bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+          <span id="badge-homedraws" class="ml-auto text-xs bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-full font-semibold">0</span>
         </button>
         <button onclick="switchTab('reminders')" data-tab="reminders" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-brands fa-whatsapp w-5 text-center text-slate-400"></i>
           <span>Recordatorios</span>
-          <span id="badge-followups" class="ml-auto hidden text-[11px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+          <span id="badge-followups" class="ml-auto hidden text-xs bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-semibold">0</span>
         </button>
         <button onclick="switchTab('qc')" data-tab="qc" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-chart-line w-5 text-center text-slate-400"></i>
           <span>Control de calidad</span>
-          <span id="badge-qc" class="ml-auto hidden text-[11px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+          <span id="badge-qc" class="ml-auto hidden text-xs bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full font-semibold">0</span>
         </button>
         <button onclick="switchTab('inventory')" data-tab="inventory" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-vials w-5 text-center text-slate-400"></i>
           <span>Inventario e Insumos</span>
-          <span id="badge-lowstock" class="ml-auto hidden text-[11px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+          <span id="badge-lowstock" class="ml-auto hidden text-xs bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full font-semibold">0</span>
         </button>
         <button onclick="switchTab('settings')" data-tab="settings" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-gear w-5 text-center text-slate-400"></i>
@@ -270,7 +270,7 @@
         </button>
       </nav>
 
-      <div class="p-4 border-t border-slate-800 text-[11px] text-slate-400 space-y-1">
+      <div class="p-4 border-t border-slate-800 text-xs text-slate-400 space-y-1">
         <a href="manual.html" target="_blank" class="w-full mb-2 flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-book"></i> Manual de uso</a>
         <button id="install-btn" type="button" onclick="installApp()" class="hidden w-full mb-2 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-download mr-1"></i> Instalar app en este equipo</button>
         <p id="sidebar-qc-name" class="font-semibold text-slate-200 truncate">Q.C. Jaqueline Acevedo Herrera</p>
@@ -279,7 +279,7 @@
     </aside>
 
     <!-- Mobile Backdrop -->
-    <nav id="bottom-nav" class="lg:hidden no-print fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-slate-200 grid grid-cols-5 text-[11px] font-semibold text-slate-500" style="padding-bottom:env(safe-area-inset-bottom)">
+    <nav id="bottom-nav" class="lg:hidden no-print fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-slate-200 grid grid-cols-5 text-xs font-semibold text-slate-500" style="padding-bottom:env(safe-area-inset-bottom)">
       <button type="button" data-bnav="dashboard" onclick="switchTab('dashboard')" class="bnav h-16 flex flex-col items-center justify-center gap-1"><i class="fa-solid fa-house text-lg"></i><span>Inicio</span></button>
       <button type="button" data-bnav="results" onclick="switchTab('results')" class="bnav h-16 flex flex-col items-center justify-center gap-1"><i class="fa-solid fa-flask-vial text-lg"></i><span>Resultados</span></button>
       <button type="button" data-bnav="orders" onclick="switchTab('orders')" class="bnav h-16 flex flex-col items-center justify-center gap-1" aria-label="Nueva orden"><span class="w-12 h-12 -mt-6 rounded-full bg-brand-700 text-white flex items-center justify-center shadow-lg ring-4 ring-white"><i class="fa-solid fa-plus text-xl"></i></span><span>Nueva</span></button>
@@ -288,7 +288,7 @@
     </nav>
     <div id="pos-sticky" class="hidden lg:hidden no-print fixed inset-x-0 z-20 px-3 pb-2" style="bottom:calc(64px + env(safe-area-inset-bottom))">
       <div class="bg-slate-900 text-white rounded-2xl shadow-xl flex items-center justify-between gap-3 pl-4 pr-2 py-2">
-        <div class="leading-tight"><p id="pos-sticky-count" class="text-[11px] text-slate-300">Sin estudios</p><p id="pos-sticky-total" class="text-lg font-extrabold">$0</p></div>
+        <div class="leading-tight"><p id="pos-sticky-count" class="text-xs text-slate-300">Sin estudios</p><p id="pos-sticky-total" class="text-lg font-extrabold">$0</p></div>
         <button type="submit" form="pos-form" class="bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-sm px-4 py-2.5 rounded-xl"><i class="fa-solid fa-check"></i> Registrar</button>
       </div>
     </div>
@@ -298,7 +298,7 @@
         <h3 class="font-bold text-lg text-slate-900">Sigma ya está abierta en otra ventana</h3>
         <p id="window-lock-msg" class="text-sm text-slate-600">Para no perder datos, solo una ventana o pestaña puede usarse a la vez en este equipo.</p>
         <button type="button" onclick="Features.takeWindow()" class="w-full bg-brand-700 hover:bg-brand-800 text-white font-bold py-3 rounded-xl">Usar aquí (la otra se pausa)</button>
-        <p class="text-[11px] text-slate-400">O cierre esta pestaña y siga en la otra.</p>
+        <p class="text-xs text-slate-500">O cierre esta pestaña y siga en la otra.</p>
       </div>
     </div>
     <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-20 hidden lg:hidden"></div>
@@ -317,7 +317,7 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <button type="button" id="net-pill" onclick="Features.explainNet()" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-full bg-slate-100 text-slate-600"><span class="w-2 h-2 rounded-full bg-slate-400"></span><span>…</span></button>
+          <button type="button" id="net-pill" onclick="Features.explainNet()" class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-full bg-slate-100 text-slate-600"><span class="w-2 h-2 rounded-full bg-slate-400"></span><span>…</span></button>
           <button onclick="switchTab('catalog')" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl transition">
             <i class="fa-solid fa-tags text-brand-700"></i> Editar Precios
           </button>
@@ -340,7 +340,7 @@
           <div class="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200 shadow-sm flex flex-row flex-wrap items-center justify-between gap-2 sm:gap-3">
             <div>
               <h3 class="font-bold text-slate-900 text-sm">Periodo de Análisis</h3>
-              <p class="text-[11px] text-slate-500 hidden sm:block">Filtra tus ingresos, estudios y referencias por mes, año o todo el historial.</p>
+              <p class="text-xs text-slate-500 hidden sm:block">Filtra tus ingresos, estudios y referencias por mes, año o todo el historial.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <div class="bg-slate-100 p-1 rounded-xl flex items-center text-xs font-semibold">
@@ -369,7 +369,7 @@
           <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
             <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-sm flex justify-between items-start">
               <div>
-                <p class="text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Órdenes Registradas</p>
+                <p class="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Órdenes Registradas</p>
                 <p id="kpi-total-orders" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</p>
                 <p id="kpi-pending-orders" class="text-xs text-amber-600 font-medium mt-1">0 pendientes de resultado</p>
               </div>
@@ -377,7 +377,7 @@
             </div>
             <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-sm flex justify-between items-start">
               <div>
-                <p class="text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Ingresos Totales (MXN)</p>
+                <p class="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Ingresos Totales (MXN)</p>
                 <p id="kpi-revenue" class="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1">$0</p>
                 <p id="kpi-avg-ticket" class="text-xs text-slate-500 mt-1">Ticket promedio: $0</p>
               </div>
@@ -385,7 +385,7 @@
             </div>
             <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-sm flex justify-between items-start">
               <div>
-                <p class="text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Tomas a Domicilio</p>
+                <p class="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Tomas a Domicilio</p>
                 <p id="kpi-home-count" class="text-2xl sm:text-3xl font-extrabold text-brand-700 mt-1">0</p>
                 <p id="kpi-home-fee-label" class="text-xs text-slate-500 mt-1">Cargo actual: $150 MXN</p>
               </div>
@@ -393,7 +393,7 @@
             </div>
             <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-sm flex justify-between items-start">
               <div>
-                <p class="text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Alertas de Stock Bajo</p>
+                <p class="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Alertas de Stock Bajo</p>
                 <p id="kpi-lowstock" class="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-1">0</p>
                 <p class="text-xs text-slate-500 mt-1">Insumos / tubos</p>
               </div>
@@ -437,7 +437,7 @@
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-            <div><h3 class="font-bold text-slate-900">Reporte mensual</h3><p class="text-[11px] text-slate-500">Comparado con el mes anterior. La ganancia usa el costo de reactivo + tubo de cada estudio (Catálogo → Costo).</p></div>
+            <div><h3 class="font-bold text-slate-900">Reporte mensual</h3><p class="text-xs text-slate-500">Comparado con el mes anterior. La ganancia usa el costo de reactivo + tubo de cada estudio (Catálogo → Costo).</p></div>
             <div class="flex flex-wrap gap-2"><input id="monthly-month" type="month" onchange="Features.renderMonthly()" class="px-2 py-1 rounded-lg border border-slate-300 text-xs">
               <button onclick="Features.monthlyCSV()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white"><i class="fa-solid fa-file-excel"></i> CSV</button>
               <button onclick="Features.monthlyWhatsApp()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 text-white"><i class="fa-brands fa-whatsapp"></i> Enviarme el resumen</button></div>
@@ -446,7 +446,7 @@
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-            <div><h3 class="font-bold text-slate-900">Tendencias de estudios (12 meses)</h3><p class="text-[11px] text-slate-500">Cuántas veces se pidió cada estudio por mes. Más oscuro = más pedidos. Sirve para ver temporadas y planear compras.</p></div>
+            <div><h3 class="font-bold text-slate-900">Tendencias de estudios (12 meses)</h3><p class="text-xs text-slate-500">Cuántas veces se pidió cada estudio por mes. Más oscuro = más pedidos. Sirve para ver temporadas y planear compras.</p></div>
             <div class="flex flex-wrap gap-2"><input id="trends-month" type="month" onchange="Features.renderTrends()" class="px-2 py-1 rounded-lg border border-slate-300 text-xs" title="Último mes de la tabla">
               <button onclick="Features.trendsCSV()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white"><i class="fa-solid fa-file-excel"></i> CSV</button></div>
           </div>
@@ -454,7 +454,7 @@
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-            <div><h3 class="font-bold text-slate-900">¿De dónde vienen los pacientes?</h3><p class="text-[11px] text-slate-500">Por colonia. Sirve para decidir dónde repartir volantes o hacer campañas.</p></div>
+            <div><h3 class="font-bold text-slate-900">¿De dónde vienen los pacientes?</h3><p class="text-xs text-slate-500">Por colonia. Sirve para decidir dónde repartir volantes o hacer campañas.</p></div>
             <div class="flex flex-wrap items-center gap-2">
               <select id="zones-period" onchange="Features.renderZones()" class="px-2 py-1 rounded-lg border border-slate-300 text-xs"><option value="1">Último mes</option><option value="3">3 meses</option><option value="12" selected>12 meses</option><option value="all">Todo</option></select>
               <button type="button" id="zones-map-btn" onclick="Features.openMap()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-brand-700 text-white disabled:opacity-50" title="Necesita internet"><i class="fa-solid fa-map-location-dot"></i> Ver mapa</button>
@@ -467,8 +467,8 @@
               <select id="map-place" onchange="Features.placeColonia(this.value)" class="px-2 py-1 rounded-lg border border-slate-300 text-xs max-w-[16rem]"></select>
             </div>
             <div id="zones-map" class="h-[420px] rounded-xl border border-slate-200 z-0"></div>
-            <p id="zones-map-msg" class="text-[11px] mt-1 text-slate-500"></p>
-            <p class="text-[10px] text-slate-400">Para ubicar las colonias solo se envía a OpenStreetMap el nombre de la colonia, el CP y la ciudad; nunca nombres ni teléfonos.</p>
+            <p id="zones-map-msg" class="text-xs mt-1 text-slate-500"></p>
+            <p class="text-[11px] text-slate-500">Para ubicar las colonias solo se envía a OpenStreetMap el nombre de la colonia, el CP y la ciudad; nunca nombres ni teléfonos.</p>
           </div>
           <div id="zones-bands"></div>
           <div id="zones-report"></div>
@@ -506,7 +506,7 @@
                 <input id="pos-phone" type="tel" required inputmode="numeric" oninput="Features.familyHint(); Features.returningHint(); updatePOSTotal()" placeholder="2281234567" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
               </div>
               <div class="col-span-2 sm:col-span-1">
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Colonia <span class="font-normal text-slate-400">(opcional, para saber de dónde vienen)</span></label>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Colonia <span class="font-normal text-slate-500">(opcional, para saber de dónde vienen)</span></label>
                 <input id="pos-colonia" type="text" list="colonia-suggestions" autocomplete="off" onblur="this.value=IkalCore.canonicalColonia(state.orders, this.value)" placeholder="Ej. El Castillo" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
                 <datalist id="colonia-suggestions"></datalist>
               </div>
@@ -526,8 +526,13 @@
                   <option value="Masculino">Masculino</option>
                 </select>
               </div>
+              <div id="pos-consent-box" class="col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <label class="flex items-start gap-2 text-sm text-slate-800 cursor-pointer"><input id="pos-consent" type="checkbox" class="mt-1 w-4 h-4" onchange="document.getElementById('pos-consent-box').classList.remove('ring-2','ring-amber-500')">
+                  <span><strong>Firmó el aviso de privacidad</strong><span id="pos-consent-note" class="block text-xs text-slate-600 mt-0.5"></span></span></label>
+                <button type="button" onclick="Features.consentForPOS()" class="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 border border-brand-700/30 bg-white px-3 py-1.5 rounded-lg"><i class="fa-solid fa-print"></i> Imprimir formato con sus datos</button>
+              </div>
               <details id="pos-more" class="col-span-2 rounded-xl border border-slate-200 px-3 py-2">
-                <summary class="text-sm font-semibold text-slate-700 cursor-pointer select-none"><i class="fa-solid fa-plus-minus mr-1 text-brand-700"></i> Más datos <span class="font-normal text-slate-400">(médico, código postal, familiar)</span></summary>
+                <summary class="text-sm font-semibold text-slate-700 cursor-pointer select-none"><i class="fa-solid fa-plus-minus mr-1 text-brand-700"></i> Más datos <span class="font-normal text-slate-500">(médico, código postal, familiar)</span></summary>
                 <div class="grid grid-cols-2 gap-3 pt-3">
               <div class="">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Médico Referente / Origen</label>
@@ -541,12 +546,12 @@
                 </datalist>
               </div>
               <div class="">
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Código postal <span class="font-normal text-slate-400">(opcional)</span></label>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Código postal <span class="font-normal text-slate-500">(opcional)</span></label>
                 <input id="pos-cp" type="text" inputmode="numeric" maxlength="5" placeholder="91196" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
               </div>
               <div class="col-span-2 space-y-1.5">
                 <div id="pos-family-box" class="space-y-1"></div>
-                <div class="flex items-center gap-2"><label for="pos-family" class="text-xs font-semibold text-slate-700 whitespace-nowrap">Familiar de <span class="font-normal text-slate-400">(opcional)</span></label>
+                <div class="flex items-center gap-2"><label for="pos-family" class="text-xs font-semibold text-slate-700 whitespace-nowrap">Familiar de <span class="font-normal text-slate-500">(opcional)</span></label>
                   <input id="pos-family" type="text" list="family-suggestions" autocomplete="off" onchange="Features.pickFamily(this.value)" placeholder="Buscar paciente…" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
                   <datalist id="family-suggestions"></datalist></div>
               </div>
@@ -592,7 +597,7 @@
           <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm h-fit lg:sticky lg:top-20 space-y-4">
             <h3 class="font-bold text-slate-900 text-lg">Resumen de la Orden</h3>
             <div id="pos-selected-summary" class="space-y-2 text-sm text-slate-600 min-h-[80px]">
-              <p class="text-xs text-slate-400">Aún no has seleccionado estudios.</p>
+              <p class="text-xs text-slate-500">Aún no has seleccionado estudios.</p>
             </div>
             <div class="border-t border-slate-200 pt-4 space-y-2">
               <div class="flex justify-between text-xs text-slate-500">
@@ -601,7 +606,7 @@
               </div>
               <div id="pos-promo-wrap" class="hidden">
                 <select id="pos-promo" onchange="updatePOSTotal()" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white"><option value="">Sin promoción</option></select>
-                <p id="pos-promo-note" class="text-[11px] text-amber-700 mt-1"></p>
+                <p id="pos-promo-note" class="text-xs text-amber-700 mt-1"></p>
               </div>
               <div id="pos-discount-row" class="hidden flex justify-between text-xs text-rose-700 font-semibold">
                 <span id="pos-discount-label">Descuento</span>
@@ -618,14 +623,18 @@
             </div>
             <div class="grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Pagado ahora (MXN)</label>
-                <input id="pos-paid" type="number" min="0" step="1" placeholder="Todo" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Pagado ahora (MXN) *</label>
+                <div class="flex gap-1.5 mb-1.5">
+                  <button type="button" onclick="setPOSPaid('all')" class="flex-1 text-xs font-bold py-1.5 rounded-lg border border-emerald-600 text-emerald-700 hover:bg-emerald-50">Todo</button>
+                  <button type="button" onclick="setPOSPaid('none')" class="flex-1 text-xs font-bold py-1.5 rounded-lg border border-amber-600 text-amber-700 hover:bg-amber-50">Nada</button>
+                </div>
+                <input id="pos-paid" type="number" min="0" step="1" placeholder="o el anticipo" oninput="this.classList.remove('ring-2','ring-amber-500')" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Forma de pago</label>
                 <select id="pos-paymethod" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option></select>
               </div>
-              <p class="col-span-2 text-[11px] text-slate-500">Vacío = pagó todo. Escribe 0 o un anticipo si paga después; queda en "Caja y Cobranza".</p>
+              <p class="col-span-2 text-xs text-slate-600">Toque <strong>Todo</strong> si pagó completo, <strong>Nada</strong> si paga después, o escriba el anticipo. Lo que falte queda en "Caja y Cobranza".</p>
             </div>
             <button type="submit" class="w-full bg-brand-700 hover:bg-brand-800 text-white font-bold py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2">
               <i class="fa-solid fa-check-circle"></i> Registrar Orden y Descontar Stock
@@ -640,13 +649,13 @@
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col max-h-[75vh]">
             <div class="p-4 border-b border-slate-100 space-y-2">
               <div class="flex items-center justify-between gap-2"><h3 class="font-bold text-slate-900 text-sm">Lista de Órdenes</h3>
-                <button onclick="Features.printWorklist()" class="text-[11px] font-semibold text-brand-700 hover:underline" title="Imprime las órdenes pendientes agrupadas por área"><i class="fa-solid fa-list-check"></i> Lista de trabajo</button></div>
-              <input id="orders-search" type="text" oninput="renderOrdersList()" onkeydown="if (event.key === 'Enter') { event.preventDefault(); document.querySelector('#results-order-list button')?.click(); }" placeholder="Buscar por paciente o folio..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600">
+                <button onclick="Features.printWorklist()" class="text-xs font-semibold text-brand-700 hover:underline" title="Imprime las órdenes pendientes agrupadas por área"><i class="fa-solid fa-list-check"></i> Lista de trabajo</button></div>
+              <input id="orders-search" type="text" oninput="renderOrdersList()" onkeydown="if (event.key === 'Enter') { event.preventDefault(); document.querySelector('#results-order-list button')?.click(); }" placeholder="Buscar por nombre, teléfono o folio..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600">
             </div>
             <div id="results-order-list" class="divide-y divide-slate-100 overflow-y-auto flex-1"></div>
           </div>
           <div id="results-workspace" class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm min-h-[300px]">
-            <div class="h-full flex flex-col items-center justify-center text-center text-slate-400 py-12">
+            <div class="h-full flex flex-col items-center justify-center text-center text-slate-500 py-12">
               <i class="fa-solid fa-file-medical text-4xl mb-3 text-slate-300"></i>
               <p class="font-semibold text-sm text-slate-600">Selecciona una orden de la izquierda</p>
               <p class="text-xs mt-1">Podrás capturar resultados, imprimir en PDF o enviar directo por WhatsApp.</p>
@@ -781,7 +790,7 @@
                   <option value="30" class="text-slate-900">Margen +30%</option>
                 </select>
                 <div class="bg-emerald-500/20 border border-emerald-400/30 px-4 py-1.5 rounded-xl text-right">
-                  <p class="text-[10px] text-emerald-200 uppercase font-semibold">Presupuesto Est. Compra</p>
+                  <p class="text-[11px] text-emerald-200 uppercase font-semibold">Presupuesto Est. Compra</p>
                   <p id="calc-total-budget" class="text-base font-extrabold text-emerald-300">$0 MXN</p>
                 </div>
               </div>
@@ -910,6 +919,13 @@
                 <input id="nom-method" type="text" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></div>
               <div><label class="block text-xs font-semibold text-slate-700 mb-1">Leyenda al pie del reporte</label>
                 <input id="nom-footer" type="text" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></div>
+              <div><label class="block text-xs font-semibold text-slate-700 mb-1">Aviso de privacidad (sale en el formato de consentimiento)</label>
+                <textarea id="nom-privacy" rows="6" placeholder="Vacío = se usa el texto sugerido, armado con los datos del laboratorio." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></textarea>
+                <div class="flex flex-wrap gap-2 mt-1.5">
+                  <button type="button" onclick="Features.usePrivacyDefault()" class="text-xs font-semibold text-brand-700 border border-brand-700/30 px-3 py-1.5 rounded-lg">Poner texto sugerido para editar</button>
+                  <button type="button" onclick="Features.consentPDF()" class="text-xs font-semibold text-white bg-brand-700 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-print"></i> Imprimir formato en blanco</button>
+                </div>
+                <p class="text-xs text-slate-500 mt-1">El texto sugerido es un punto de partida: revíselo con su abogado o contador.</p></div>
               <div><label class="block text-xs font-semibold text-slate-700 mb-1">Avisar si un resultado cambia más de este % contra la visita anterior</label>
                 <input id="nom-delta" type="number" min="1" step="1" class="w-28 px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></div>
               <label class="flex items-center gap-2 text-xs text-slate-700"><input id="nom-notes" type="checkbox" class="rounded"> Imprimir notas de interpretación (NOM-015, NOM-037) bajo cada resultado</label>
@@ -919,7 +935,7 @@
                 <div class="flex flex-wrap items-center gap-3"><input id="nom-sig-file" type="file" accept="image/*" onchange="Features.loadSignature(this)" class="text-xs">
                 <img id="nom-sig-prev" alt="Firma" class="hidden h-12 border border-slate-200 rounded bg-white">
                 <button id="nom-sig-clear" type="button" onclick="Features.clearSignature()" class="hidden text-xs text-rose-600 font-semibold">Quitar firma</button></div>
-                <p class="text-[11px] text-slate-400 mt-1">Una foto de la firma en papel blanco. Sale arriba de la línea de firma en los PDF.</p></div>
+                <p class="text-xs text-slate-500 mt-1">Una foto de la firma en papel blanco. Sale arriba de la línea de firma en los PDF.</p></div>
               <div class="flex flex-wrap gap-2 pt-1">
                 <button type="button" onclick="Features.saveNomSettings()" class="bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm px-5 py-2.5 rounded-xl">Guardar datos sanitarios</button>
                 <button type="button" onclick="Features.openNomEditor()" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold text-sm px-4 py-2.5 rounded-xl"><i class="fa-solid fa-scale-balanced"></i> Criterios NOM (rangos, notas, críticos)</button>
@@ -936,23 +952,23 @@
                   <p class="text-slate-600">Todo se guarda <strong>en este equipo</strong> al instante, aunque no haya internet (<span id="settings-storage-mode">IndexedDB</span>).</p>
                   <div class="flex flex-wrap items-end gap-2">
                     <div>
-                      <label class="block text-[11px] font-semibold text-slate-700 mb-1">Código de este equipo (va en el folio)</label>
+                      <label class="block text-xs font-semibold text-slate-700 mb-1">Código de este equipo (va en el folio)</label>
                       <input id="set-devicecode" maxlength="6" class="w-28 px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-mono uppercase outline-none focus:ring-2 focus:ring-brand-600">
                     </div>
                     <button type="button" onclick="saveDeviceCode()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg">Guardar código</button>
                   </div>
-                  <p id="settings-device-status" class="text-[11px] text-slate-700"></p>
-                  <p class="text-[11px] text-slate-500">Próximo folio: <span id="settings-next-folio" class="font-mono font-semibold text-slate-800"></span>. Usa un código distinto en la PC y en el celular (ej. PC y CEL) para que nunca se repitan folios.</p>
+                  <p id="settings-device-status" class="text-xs text-slate-700"></p>
+                  <p class="text-xs text-slate-500">Próximo folio: <span id="settings-next-folio" class="font-mono font-semibold text-slate-800"></span>. Usa un código distinto en la PC y en el celular (ej. PC y CEL) para que nunca se repitan folios.</p>
                 </div>
 
                 <div class="border-t border-slate-100 pt-3 space-y-2">
                   <p class="text-sm font-semibold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-cloud text-brand-700"></i> Nube (opcional, Firebase gratis)</p>
                   <p id="sync-status-text" class="text-xs text-slate-600">Nube no configurada.</p>
-                  <p id="sync-pending" class="text-[11px] text-slate-500"></p>
+                  <p id="sync-pending" class="text-xs text-slate-500"></p>
                   <details class="text-xs">
                     <summary class="cursor-pointer font-semibold text-brand-700">1. Configuración del proyecto Firebase</summary>
-                    <p class="text-[11px] text-slate-500 my-1">Pega el objeto <code>firebaseConfig</code> de tu proyecto (Consola Firebase → Configuración del proyecto → Tus apps → Web). Ver <code>wiki/cloud-setup.md</code>.</p>
-                    <textarea id="cloud-config" rows="5" class="w-full font-mono text-[11px] px-2 py-1.5 rounded-lg border border-slate-300" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+                    <p class="text-xs text-slate-500 my-1">Pega el objeto <code>firebaseConfig</code> de tu proyecto (Consola Firebase → Configuración del proyecto → Tus apps → Web). Ver <code>wiki/cloud-setup.md</code>.</p>
+                    <textarea id="cloud-config" rows="5" class="w-full font-mono text-xs px-2 py-1.5 rounded-lg border border-slate-300" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
                     <button type="button" onclick="IkalCloud.saveConfig()" class="mt-1 bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Guardar configuración</button>
                   </details>
                   <div id="cloud-auth" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -994,7 +1010,7 @@
                     <input type="file" accept=".csv" onchange="importCSV(event)" class="hidden">
                   </label>
                 </div>
-                <div class="bg-teal-50/70 border border-teal-200 rounded-xl p-3 text-[11px] text-teal-900 space-y-1">
+                <div class="bg-teal-50/70 border border-teal-200 rounded-xl p-3 text-xs text-teal-900 space-y-1">
                   <p class="font-bold"><i class="fa-solid fa-circle-info mr-1"></i> ¿Cómo usarlo con Google Drive?</p>
                   <p>1. Crea una carpeta llamada <strong>Sigma Laboratorio Respaldos</strong> en tu Google Drive.</p>
                   <p>2. Al terminar el día, presiona <strong>Guardar Respaldo (JSON)</strong> y súbelo ahí.</p>
@@ -1074,7 +1090,7 @@
               <div class="p-3 border-b border-slate-100"><input id="patients-search" type="text" oninput="Features.renderAll()" placeholder="Buscar por nombre o teléfono..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600"></div>
               <div id="patients-list" class="divide-y divide-slate-100 overflow-y-auto"></div>
             </div>
-            <div id="patient-detail" class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5"><p class="text-sm text-slate-400">Elige un paciente para ver su historial, tendencias y saldo.</p></div>
+            <div id="patient-detail" class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5"><p class="text-sm text-slate-500">Elige un paciente para ver su historial, tendencias y saldo.</p></div>
           </div>
         </section>
 
@@ -1096,8 +1112,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.17.3"></script>
-  <script src="cloud.js?v=3.17.3"></script>
+  <script src="core.js?v=3.18.0"></script>
+  <script src="cloud.js?v=3.18.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1789,15 +1805,15 @@
               <div class="bg-brand-700 h-2 rounded-full" style="width:${pct}%"></div>
             </div>
           </div>`;
-      }).join('') || '<p class="text-xs text-slate-400">Sin órdenes registradas aún.</p>';
+      }).join('') || '<p class="text-xs text-slate-500">Sin órdenes registradas aún.</p>';
 
       document.getElementById('dash-lowstock').innerHTML = lowItems.map(i => `
         <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 flex justify-between items-center">
           <div class="min-w-0 pr-2">
             <p class="text-xs font-bold text-rose-900 truncate">${esc(i.name)}</p>
-            <p class="text-[11px] text-rose-700">Stock: <strong>${i.stock}</strong> / Mín: ${i.min}</p>
+            <p class="text-xs text-rose-700">Stock: <strong>${i.stock}</strong> / Mín: ${i.min}</p>
           </div>
-          <button onclick="restockItem('${i.id}', 20)" class="text-[11px] bg-white border border-rose-300 text-rose-700 hover:bg-rose-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition">+20</button>
+          <button onclick="restockItem('${i.id}', 20)" class="text-xs bg-white border border-rose-300 text-rose-700 hover:bg-rose-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition">+20</button>
         </div>
       `).join('') || '<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">Inventario en niveles óptimos.</div>';
 
@@ -1822,7 +1838,7 @@
               <div class="w-full max-w-[38px] bg-gradient-to-t from-brand-700 to-teal-400 rounded-t-lg transition-all duration-300" style="height:${hPct}%" title="${label}: ${formatMXN(monthMap[k])}"></div>
               <span class="text-[9px] text-slate-500 font-medium mt-1.5 whitespace-nowrap">${label}</span>
             </div>`;
-        }).join('') : '<p class="text-xs text-slate-400 m-auto">Sin datos suficientes para graficar este periodo.</p>';
+        }).join('') : '<p class="text-xs text-slate-500 m-auto">Sin datos suficientes para graficar este periodo.</p>';
       }
 
       // Service Split (Domicilio vs En Lab)
@@ -1836,7 +1852,7 @@
             <div class="bg-brand-700 h-full" style="width:${homePct}%"></div>
             <div class="bg-sky-400 h-full" style="width:${labPct}%"></div>
           </div>
-          <div class="flex justify-between text-[11px] font-semibold">
+          <div class="flex justify-between text-xs font-semibold">
             <span class="text-brand-800"><i class="fa-solid fa-house-medical mr-1"></i> Domicilio: ${homeCount} (${homePct}%)</span>
             <span class="text-sky-700"><i class="fa-solid fa-flask mr-1"></i> En Lab: ${labCount} (${labPct}%)</span>
           </div>`;
@@ -1852,7 +1868,7 @@
           const cat = state.catalog.find(c => c.id === tid);
           const name = cat ? cat.name : tid;
           return `<div class="flex justify-between items-center text-xs"><span class="text-slate-700 truncate pr-2">${name}</span><span class="font-bold bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md">${cnt}</span></div>`;
-        }).join('') || '<p class="text-xs text-slate-400">Sin estudios aún.</p>';
+        }).join('') || '<p class="text-xs text-slate-500">Sin estudios aún.</p>';
       }
     }
     // ==================== INVENTARIO Y PROYECCIÓN ====================
@@ -1862,8 +1878,8 @@
       tbody.innerHTML = state.inventory.map(item => {
         const isLow = item.stock <= item.min;
         const statusBadge = isLow
-          ? '<span class="bg-rose-100 text-rose-700 font-bold text-[10px] px-2 py-0.5 rounded-full">Stock Bajo</span>'
-          : '<span class="bg-emerald-100 text-emerald-700 font-bold text-[10px] px-2 py-0.5 rounded-full">Óptimo</span>';
+          ? '<span class="bg-rose-100 text-rose-700 font-bold text-[11px] px-2 py-0.5 rounded-full">Stock Bajo</span>'
+          : '<span class="bg-emerald-100 text-emerald-700 font-bold text-[11px] px-2 py-0.5 rounded-full">Óptimo</span>';
         return `
           <tr class="hover:bg-slate-50">
             <td class="px-4 py-3 font-semibold text-slate-900">${esc(item.name)}${Features.expiryBadge(item)}</td>
@@ -1873,10 +1889,10 @@
             <td class="px-4 py-3 text-xs font-medium text-slate-700">${formatMXN(item.unitCost)}</td>
             <td class="px-4 py-3">${statusBadge}</td>
             <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
-              <button onclick="openInventoryModal('${item.id}')" title="Editar insumo, precio o stock" class="text-[11px] bg-slate-100 text-slate-700 hover:bg-brand-700 hover:text-white font-bold px-2.5 py-1 rounded-lg transition"><i class="fa-solid fa-pen"></i></button>
-              <button onclick="restockItem('${item.id}', 10)" class="text-[11px] bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition">+10</button>
-              <button onclick="useItem('${item.id}', 1)" class="text-[11px] bg-amber-50 text-amber-700 hover:bg-amber-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition">-1</button>
-              <button onclick="deleteInventoryItem('${item.id}')" title="Eliminar" class="text-[11px] bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition"><i class="fa-solid fa-trash"></i></button>
+              <button onclick="openInventoryModal('${item.id}')" title="Editar insumo, precio o stock" class="text-xs bg-slate-100 text-slate-700 hover:bg-brand-700 hover:text-white font-bold px-2.5 py-1 rounded-lg transition"><i class="fa-solid fa-pen"></i></button>
+              <button onclick="restockItem('${item.id}', 10)" class="text-xs bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition">+10</button>
+              <button onclick="useItem('${item.id}', 1)" class="text-xs bg-amber-50 text-amber-700 hover:bg-amber-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition">-1</button>
+              <button onclick="deleteInventoryItem('${item.id}')" title="Eliminar" class="text-xs bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition"><i class="fa-solid fa-trash"></i></button>
             </td>
           </tr>`;
       }).join('');
@@ -2019,17 +2035,17 @@
       if (feeBadge) feeBadge.textContent = `+${formatMXN(state.settings.homeDrawFee)} MXN`;
       const q = (document.getElementById('pos-catalog-search')?.value || '').toLowerCase();
       const items = state.catalog.filter(t =>
-        (t.name || '').toLowerCase().includes(q) || (t.category || '').toLowerCase().includes(q)
+        C.searchMatch(q, [t.name, t.category])
       );
       el.innerHTML = items.map(t => {
         const selected = state.posSelectedIds.includes(t.id);
-        const only = t.sex === 'F' ? '<span class="ml-1 px-1.5 rounded bg-pink-50 text-pink-700 text-[10px] font-semibold">Solo mujeres</span>' : t.sex === 'M' ? '<span class="ml-1 px-1.5 rounded bg-sky-50 text-sky-700 text-[10px] font-semibold">Solo hombres</span>' : '';
+        const only = t.sex === 'F' ? '<span class="ml-1 px-1.5 rounded bg-pink-50 text-pink-700 text-[11px] font-semibold">Solo mujeres</span>' : t.sex === 'M' ? '<span class="ml-1 px-1.5 rounded bg-sky-50 text-sky-700 text-[11px] font-semibold">Solo hombres</span>' : '';
         const off = C.sexMismatch(t, document.getElementById('pos-sex')?.value) && !selected;
         return `
           <button type="button" onclick="togglePOSTest('${t.id}')" class="text-left border rounded-xl p-3 flex justify-between items-center gap-2 transition ${selected ? 'border-brand-700 bg-teal-50 ring-2 ring-brand-600/30' : 'border-slate-200 bg-white hover:border-slate-300'}">
             <div class="min-w-0">
               <p class="font-semibold text-xs text-slate-900 truncate">${esc(t.name)}</p>
-              <p class="text-[11px] text-slate-500">${esc(t.category)}${only} · ${esc(t.fasting)}</p>
+              <p class="text-xs text-slate-500">${esc(t.category)}${only} · ${esc(t.fasting)}</p>
             </div>
             <span class="font-bold text-xs whitespace-nowrap ${off ? 'opacity-40 ' : ''}${selected ? 'text-brand-800' : 'text-slate-700'}">${formatMXN(t.price)}</span>
           </button>`;
@@ -2038,6 +2054,12 @@
     }
 
     const sexWord = s => s === 'F' ? 'mujeres' : 'hombres';
+    function setPOSPaid(kind) {
+      const el = document.getElementById('pos-paid'); if (!el) return;
+      const fee = document.getElementById('pos-homedraw')?.checked ? Number(state.settings.homeDrawFee || 0) : 0;
+      el.value = kind === 'all' ? Features.posPrice(state.posSelectedIds, fee).total : 0;
+      el.classList.remove('ring-2', 'ring-amber-500');
+    }
     function togglePOSTest(id) {
       const idx = state.posSelectedIds.indexOf(id);
       const t = state.catalog.find(x => x.id === id);
@@ -2070,7 +2092,7 @@
 
       summaryEl.innerHTML = selectedTests.length
         ? selectedTests.map(t => `<div class="flex justify-between items-center text-xs"><span class="truncate pr-2 text-slate-700 font-medium">• ${esc(t.name)}</span><span class="font-bold text-slate-900">${formatMXN(t.price)}</span></div>`).join('')
-        : '<p class="text-xs text-slate-400">Aún no has seleccionado estudios.</p>';
+        : '<p class="text-xs text-slate-500">Aún no has seleccionado estudios.</p>';
 
       const price = Features.posPrice(state.posSelectedIds, fee);
       if (subEl) subEl.textContent = formatMXN(subtotal);
@@ -2103,6 +2125,13 @@
       // Sex may have been changed after picking the studies: catch e.g. a Papanicolaou on a man before it is saved.
       const wrongSex = selectedTests.filter(t => C.sexMismatch(t, sex));
       if (wrongSex.length) { showToast(`${wrongSex.map(t => t.name).join(', ')}: solo para ${sexWord(wrongSex[0].sex)}. Revise "Sexo" o quite el estudio.`, 'warning'); return; }
+      // No guessing on money: the old empty box meant "paid in full" and could hide a debt.
+      const paidEl = document.getElementById('pos-paid');
+      if (paidEl && paidEl.value.trim() === '') {
+        showToast('¿Cuánto pagó ahora? Toque "Todo", "Nada" o escriba el anticipo.', 'warning');
+        paidEl.classList.add('ring-2', 'ring-amber-500'); paidEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
+      }
+      if (!Features.consentReady()) return;
       const price = Features.posPrice(state.posSelectedIds, homeDraw ? Number(state.settings.homeDrawFee || 0) : 0);
       const total = price.total;
 
@@ -2160,7 +2189,7 @@
       if (!tbody) return;
       const q = (document.getElementById('catalog-filter')?.value || '').toLowerCase();
       const rows = state.catalog.filter(t =>
-        (t.name || '').toLowerCase().includes(q) || (t.category || '').toLowerCase().includes(q)
+        C.searchMatch(q, [t.name, t.category])
       );
       tbody.innerHTML = rows.map(t => `
         <tr class="hover:bg-slate-50">
@@ -2169,7 +2198,7 @@
           <td class="px-4 py-2.5"><input type="text" id="cat-fast-${t.id}" value="${esc(t.fasting)}" class="w-full px-2 py-1 rounded-lg border border-transparent hover:border-slate-300 focus:border-brand-600 text-xs text-slate-600 outline-none"></td>
           <td class="px-4 py-2.5"><input type="number" id="cat-price-${t.id}" value="${t.price}" class="w-24 px-2 py-1 rounded-lg border border-slate-300 text-sm font-bold text-right outline-none focus:ring-2 focus:ring-brand-600"></td>
           <td class="px-4 py-2.5 whitespace-nowrap"><input type="number" min="0" step="0.5" id="cat-cost-${t.id}" value="${t.reagentCost || ''}" placeholder="0" class="w-20 px-2 py-1 rounded-lg border border-slate-300 text-sm text-right outline-none focus:ring-2 focus:ring-brand-600">
-            ${(() => { const c = C.studyCost(t, state.inventory), g = Number(t.price || 0) - c; return `<span class="block text-[11px] ${g < 0 ? 'text-rose-700' : 'text-emerald-700'}">${t.reagentCost ? '' : 'solo tubo · '}${formatMXN(g)} (${t.price ? Math.round(g / t.price * 100) : 0}%)</span>`; })()}</td>
+            ${(() => { const c = C.studyCost(t, state.inventory), g = Number(t.price || 0) - c; return `<span class="block text-xs ${g < 0 ? 'text-rose-700' : 'text-emerald-700'}">${t.reagentCost ? '' : 'solo tubo · '}${formatMXN(g)} (${t.price ? Math.round(g / t.price * 100) : 0}%)</span>`; })()}</td>
           <td class="px-4 py-2.5 text-right whitespace-nowrap">
             <button onclick="Features.rangeEditor('${t.id}')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1 rounded-lg transition mr-1"><i class="fa-solid fa-sliders"></i> Rangos</button>
             <button onclick="saveCatalogItem('${t.id}')" class="text-xs bg-brand-700 hover:bg-brand-800 text-white font-semibold px-3 py-1 rounded-lg transition">Guardar</button>
@@ -2250,16 +2279,16 @@
         const notes = [f.seasonal && Math.abs(f.factor - 1) >= 0.1 ? `temporada ×${f.factor}` : '', f.expiringUnused ? `${f.expiringUnused} caducarán sin usarse` : '', `entrega ${lead} día(s)`].filter(Boolean).join(' · ');
         return `
           <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5"><p class="font-semibold text-slate-900">${esc(item.name)}</p><p class="text-[10px] text-slate-400">${esc(notes)}</p></td>
+            <td class="px-4 py-2.5"><p class="font-semibold text-slate-900">${esc(item.name)}</p><p class="text-[11px] text-slate-500">${esc(notes)}</p></td>
             <td class="px-4 py-2.5 text-center text-slate-700">${f.daily ? f.daily.toFixed(1) : '0'} ${esc(item.unit)}</td>
-            <td class="px-4 py-2.5 text-center font-bold ${item.stock <= item.min ? 'text-rose-600' : 'text-slate-800'}">${item.stock}${f.expiringUnused ? `<span class="block text-[10px] font-normal text-amber-700">útil ${f.usable}</span>` : ''}</td>
-            <td class="px-4 py-2.5 text-center">${f.daysLeft === null ? '<span class="text-xs text-slate-400">sin uso</span>' : `${f.daysLeft} día(s)`}</td>
+            <td class="px-4 py-2.5 text-center font-bold ${item.stock <= item.min ? 'text-rose-600' : 'text-slate-800'}">${item.stock}${f.expiringUnused ? `<span class="block text-[11px] font-normal text-amber-700">útil ${f.usable}</span>` : ''}</td>
+            <td class="px-4 py-2.5 text-center">${f.daysLeft === null ? '<span class="text-xs text-slate-500">sin uso</span>' : `${f.daysLeft} día(s)`}</td>
             <td class="px-4 py-2.5 text-center">${f.orderBy ? `<span class="${late ? 'bg-rose-100 text-rose-700 font-bold' : 'text-slate-700'} text-xs px-2 py-0.5 rounded-full">${late ? 'Hoy' : esc(fmtDay(f.orderBy))}</span>` : '—'}</td>
             <td class="px-4 py-2.5 text-center font-semibold text-brand-700">${f.demand}</td>
             <td class="px-4 py-2.5 text-center">
               ${f.toBuy > 0 ? `<span class="bg-amber-100 text-amber-800 font-bold text-xs px-2.5 py-0.5 rounded-full">Comprar ${f.toBuy}</span>` : '<span class="text-xs text-emerald-600 font-semibold">Cubierto</span>'}
             </td>
-            <td class="px-4 py-2.5 text-right font-bold ${estCost > 0 ? 'text-slate-900' : 'text-slate-400'}">${formatMXN(estCost)}</td>
+            <td class="px-4 py-2.5 text-right font-bold ${estCost > 0 ? 'text-slate-900' : 'text-slate-500'}">${formatMXN(estCost)}</td>
           </tr>`;
       }).join('');
 
@@ -2271,7 +2300,7 @@
       const q = (document.getElementById('mov-search')?.value || '').toLowerCase();
       const typeFilter = document.getElementById('mov-type-filter')?.value || 'all';
       const list = (state.movements || []).filter(m => {
-        const matchText = (m.itemName || '').toLowerCase().includes(q) || (m.reason || '').toLowerCase().includes(q);
+        const matchText = C.searchMatch(q, [m.itemName, m.reason]);
         const matchType = typeFilter === 'all' || m.type === typeFilter;
         return matchText && matchType;
       });
@@ -2285,20 +2314,20 @@
         const devIcon = dev.includes('Celular') ? 'fa-mobile-screen-button text-teal-600' : dev.includes('Tablet') ? 'fa-tablet-screen-button text-indigo-600' : 'fa-desktop text-slate-500';
         const signed = m.type === 'entrada' ? Number(m.qty) : m.type === 'salida' ? -Number(m.qty) : Number(m.qty);
         const badge = m.type === 'entrada'
-          ? '<span class="bg-emerald-100 text-emerald-700 font-bold text-[10px] px-2 py-0.5 rounded-full">Entrada</span>'
+          ? '<span class="bg-emerald-100 text-emerald-700 font-bold text-[11px] px-2 py-0.5 rounded-full">Entrada</span>'
           : m.type === 'ajuste'
-            ? '<span class="bg-slate-200 text-slate-700 font-bold text-[10px] px-2 py-0.5 rounded-full">Ajuste</span>'
-            : '<span class="bg-amber-100 text-amber-700 font-bold text-[10px] px-2 py-0.5 rounded-full">Salida</span>';
+            ? '<span class="bg-slate-200 text-slate-700 font-bold text-[11px] px-2 py-0.5 rounded-full">Ajuste</span>'
+            : '<span class="bg-amber-100 text-amber-700 font-bold text-[11px] px-2 py-0.5 rounded-full">Salida</span>';
         return `
           <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 text-xs text-slate-700 whitespace-nowrap font-medium">${dt} <span class="text-slate-400 font-normal">· ${tm}</span></td>
+            <td class="px-4 py-2.5 text-xs text-slate-700 whitespace-nowrap font-medium">${dt} <span class="text-slate-500 font-normal">· ${tm}</span></td>
             <td class="px-4 py-2.5 font-medium text-slate-900">${esc(m.itemName)}</td>
             <td class="px-4 py-2.5">${badge}</td>
             <td class="px-4 py-2.5 text-center font-bold ${signed >= 0 ? 'text-emerald-700' : 'text-amber-700'}">${signed >= 0 ? '+' : ''}${signed}</td>
             <td class="px-4 py-2.5 text-xs text-slate-600 whitespace-nowrap"><span class="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-0.5 rounded-lg font-medium"><i class="fa-solid ${devIcon}"></i> ${esc(dev)}</span></td>
             <td class="px-4 py-2.5 text-xs text-slate-600">${esc(m.reason)}</td>
           </tr>`;
-      }).join('') + (list.length > shown.length ? `<tr><td colspan="6" class="text-center py-3 text-[11px] text-slate-400">Mostrando los ${shown.length} más recientes de ${list.length}. Use la búsqueda para ver los demás.</td></tr>` : '') || '<tr><td colspan="6" class="text-center py-6 text-xs text-slate-400">Sin movimientos registrados.</td></tr>';
+      }).join('') + (list.length > shown.length ? `<tr><td colspan="6" class="text-center py-3 text-xs text-slate-500">Mostrando los ${shown.length} más recientes de ${list.length}. Use la búsqueda para ver los demás.</td></tr>` : '') || '<tr><td colspan="6" class="text-center py-6 text-xs text-slate-500">Sin movimientos registrados.</td></tr>';
     }
 
     function exportInventoryCSV() {
@@ -2327,20 +2356,20 @@
       const el = document.getElementById('results-order-list');
       if (!el) return;
       const q = (document.getElementById('orders-search')?.value || '').toLowerCase();
-      const all = state.orders.filter(o => !q || (o.patientName || '').toLowerCase().includes(q) || o.id.toLowerCase().includes(q));
+      const all = state.orders.filter(o => C.searchMatch(q, [o.patientName, o.id], o.phone));
       // Without a search, show pending orders plus the newest ones; drawing every order of several years freezes phones.
       const MAX = 200, list = q ? all.slice(0, MAX) : all.filter(o => o.status === 'Pendiente').concat(all.filter(o => o.status !== 'Pendiente')).slice(0, MAX);
-      const more = all.length > list.length ? `<p class="text-center py-3 text-[11px] text-slate-400">Mostrando ${list.length} de ${all.length}. Busque por nombre o folio para ver las demás.</p>` : '';
+      const more = all.length > list.length ? `<p class="text-center py-3 text-xs text-slate-500">Mostrando ${list.length} de ${all.length}. Busque por nombre o folio para ver las demás.</p>` : '';
       el.innerHTML = list.map(o => `
-        <button onclick="state.selectedOrderId='${o.id}'; renderOrdersList(); renderResultsWorkspace();" class="w-full text-left p-4 hover:bg-slate-50 transition ${state.selectedOrderId === o.id ? 'bg-teal-50/70 border-l-4 border-brand-700' : ''}">
+        <button onclick="state.selectedOrderId='${o.id}'; renderOrdersList(); renderResultsWorkspace(); Features.jumpTo('results-workspace');" class="w-full text-left p-4 hover:bg-slate-50 transition ${state.selectedOrderId === o.id ? 'bg-teal-50/70 border-l-4 border-brand-700' : ''}">
           <div class="flex justify-between items-center mb-1">
             <span class="font-mono text-xs font-bold text-brand-700">${o.id}</span>
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${o.status === 'Completado' ? 'bg-emerald-100 text-emerald-700' : o.status === 'Cancelada' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${o.status}</span>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${o.status === 'Completado' ? 'bg-emerald-100 text-emerald-700' : o.status === 'Cancelada' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${o.status}</span>
           </div>
-          <p class="font-semibold text-sm text-slate-900 truncate ${C.isCancelled(o) ? 'line-through text-slate-400' : ''}">${esc(o.patientName)}</p>
+          <p class="font-semibold text-sm text-slate-900 truncate ${C.isCancelled(o) ? 'line-through text-slate-500' : ''}">${esc(o.patientName)}</p>
           <p class="text-xs text-slate-500 mt-0.5">${formatMXN(o.total)}${o.discount ? ` <span class="text-rose-600">(−${formatMXN(o.discount)})</span>` : ''} · ${o.date}${Features.balanceBadge(o)}</p>
         </button>
-      `).join('') + more || '<p class="text-center py-8 text-xs text-slate-400">No hay órdenes.</p>';
+      `).join('') + more || '<p class="text-center py-8 text-xs text-slate-500">No hay órdenes.</p>';
     }
 
     function renderResultsWorkspace() {
@@ -2361,16 +2390,16 @@
                 const ev = C.evaluateResult(p, val, order.sex);
                 const isOut = !!ev.flag;
                 const flagColor = ev.flag === 'low' ? 'text-sky-600' : ev.flag === 'abnormal' ? 'text-amber-600' : 'text-rose-600';
-                const flag = (isOut ? `<span class="text-[11px] font-bold ${flagColor}">${C.FLAG_LABEL[ev.flag]}</span>` : '') + (ev.critical ? ' <span class="text-[10px] font-bold bg-rose-600 text-white px-1.5 py-0.5 rounded">CRÍTICO</span>' : '');
+                const flag = (isOut ? `<span class="text-xs font-bold ${flagColor}">${C.FLAG_LABEL[ev.flag]}</span>` : '') + (ev.critical ? ' <span class="text-[11px] font-bold bg-rose-600 text-white px-1.5 py-0.5 rounded">CRÍTICO</span>' : '');
                 const dc = C.deltaCheck(state.orders, order, p.key, Features.S().deltaPct);
                 const dl = (p.options || []).length ? `<datalist id="dl-${esc(p.key)}">${p.options.map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>` : '';
                 return `
                   <div class="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div class="sm:w-2/5">
                       <p class="text-sm font-medium text-slate-800">${esc(p.label)}</p>
-                      <p class="text-[11px] text-slate-400">Ref${p.byS ? ` (${esc(order.sex)})` : ''}: ${esc(ev.ref)} ${esc(p.unit)}</p>${p.note ? `
-                      <p class="text-[10px] text-slate-400 italic">${esc(p.note)}</p>` : ''}${dc ? `
-                      <p class="text-[10px] ${dc.flagged ? 'text-amber-700 font-semibold' : 'text-slate-400'}">Anterior: ${esc(String(dc.prev))} (${esc(dc.prevDate)}) · cambio ${dc.change > 0 ? '+' : ''}${dc.change}%${dc.flagged ? ' · revise' : ''}</p>` : ''}
+                      <p class="text-xs text-slate-500">Ref${p.byS ? ` (${esc(order.sex)})` : ''}: ${esc(ev.ref)} ${esc(p.unit)}</p>${p.note ? `
+                      <p class="text-[11px] text-slate-500 italic">${esc(p.note)}</p>` : ''}${dc ? `
+                      <p class="text-[11px] ${dc.flagged ? 'text-amber-700 font-semibold' : 'text-slate-500'}">Anterior: ${esc(String(dc.prev))} (${esc(dc.prevDate)}) · cambio ${dc.change > 0 ? '+' : ''}${dc.change}%${dc.flagged ? ' · revise' : ''}</p>` : ''}
                     </div>
                     <div class="flex items-center gap-2 sm:w-1/2">
                       <input type="text" data-param="${esc(p.key)}" ${dl ? `list="dl-${esc(p.key)}" placeholder="Elegir o escribir…"` : ''} value="${esc(val)}" class="res-inp w-full px-3 py-1.5 rounded-lg border text-sm font-semibold outline-none ${isOut ? 'border-rose-400 bg-rose-50 text-rose-700' : 'border-slate-300 focus:ring-2 focus:ring-brand-600'}">${dl}
@@ -2384,14 +2413,14 @@
       }).join('');
 
       ws.dataset.orderId = order.id;
-      ws.innerHTML = `
+      ws.innerHTML = `<button type="button" onclick="Features.jumpTo('orders-search')" class="lg:hidden mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700"><i class="fa-solid fa-arrow-up"></i> Volver a la lista</button>
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
           <div>
             <span class="font-mono text-xs font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${order.id}</span>
             <h3 class="text-xl font-bold text-slate-900 mt-1">${esc(order.patientName)}</h3>
             <p class="text-xs text-slate-500">${order.age} años · ${esc(order.sex)} · WhatsApp: ${esc(order.phone)}${order.colonia ? ` · Col. ${esc(order.colonia)}` : ''}${order.discount ? ` · <span class="text-rose-700">${esc(order.promoName || 'Descuento')} −${formatMXN(order.discount)}</span>` : ''}</p>
             ${Features.clinicalBadge(order)}
-            ${order.completedAt ? `<p class="text-[11px] text-emerald-700 mt-1"><i class="fa-solid fa-circle-check"></i> Validado por ${esc(order.validatedBy || '')} · ${esc(Features.fmtDT(order.completedAt))}</p>` : ''}
+            ${order.completedAt ? `<p class="text-xs text-emerald-700 mt-1"><i class="fa-solid fa-circle-check"></i> Validado por ${esc(order.validatedBy || '')} · ${esc(Features.fmtDT(order.completedAt))}</p>` : ''}
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="saveResults('${order.id}', false)" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-xl">Guardar</button>
@@ -2497,9 +2526,9 @@
           <div class="border-t border-slate-300 pt-3">
           <p class="font-bold text-sm">${esc(state.settings.qcName)}</p>
           <p class="text-xs text-slate-500">Responsable Sanitario · Céd. Prof. ${esc(state.settings.cedula)}</p>
-          ${o.completedAt ? `<p class="text-[11px] text-slate-500">Resultados validados por ${esc(o.validatedBy || state.settings.qcName)} · ${esc(Features.fmtDT(o.completedAt))}</p>` : ''}</div>
+          ${o.completedAt ? `<p class="text-xs text-slate-500">Resultados validados por ${esc(o.validatedBy || state.settings.qcName)} · ${esc(Features.fmtDT(o.completedAt))}</p>` : ''}</div>
         </div>
-        <p class="text-center text-[11px] text-slate-400 mt-6">${esc(Features.S().legalFooter)}</p>`;
+        <p class="text-center text-xs text-slate-500 mt-6">${esc(Features.S().legalFooter)}</p>`;
       window.print();
     }
 
@@ -2514,7 +2543,7 @@
           <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 space-y-2">
             <div class="flex justify-between items-center">
               <span class="font-mono text-xs font-bold text-brand-700">${o.id}</span>
-              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${o.status === 'Completado' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${o.status}</span>
+              <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${o.status === 'Completado' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${o.status}</span>
             </div>
             <p class="font-bold text-slate-900">${esc(o.patientName)} (${o.age} años)</p>
             <p class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> ${esc(o.address || 'El Castillo, Xalapa')}</p>
@@ -2524,7 +2553,7 @@
               <button onclick="state.selectedOrderId='${o.id}'; switchTab('results'); renderResultsWorkspace();" class="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold hover:bg-slate-100">Resultados</button>
             </div>
           </div>`;
-      }).join('') || '<p class="text-sm text-slate-400">No hay tomas a domicilio programadas.</p>';
+      }).join('') || '<p class="text-sm text-slate-500">No hay tomas a domicilio programadas.</p>';
     }
 
     // ==================== RECORDATORIOS 3 MESES ====================
@@ -2752,7 +2781,7 @@
         <p>• Mismo resultado sin importar el orden de combinación: <strong>${ok ? 'Sí' : 'No'}</strong></p>
         <p>• Duplicados al combinar dos veces: <strong>${again.stats.added}</strong></p>
         <p>• Tamaño del respaldo con 1,500 órdenes: <strong>${kb} KB</strong></p>
-        <p class="text-[11px] text-indigo-700 pt-1">Se ejecutó sobre una copia. Tus datos reales no se modificaron.</p>`;
+        <p class="text-xs text-indigo-700 pt-1">Se ejecutó sobre una copia. Tus datos reales no se modificaron.</p>`;
     }
 
     function exportCSV() {
@@ -2813,7 +2842,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.17.3"></script>
+  <script src="features.js?v=3.18.0"></script>
 </body>
 
 </html>

@@ -1,8 +1,8 @@
 // Sigma Laboratorio service worker: the app opens with no internet after the first visit.
 // Own files: network first (always fresh when online), cache fallback.
 // CDN files (Tailwind, fonts, icons, Firebase SDK): cache first, refreshed in background.
-const VERSION = 'sigma-lab-v3.17.3';
-const SHELL = ['./', './index.html', './core.js?v=3.17.3', './cloud.js?v=3.17.3', './features.js?v=3.17.3', './manual.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
+const VERSION = 'sigma-lab-v3.18.0';
+const SHELL = ['./', './index.html', './core.js?v=3.18.0', './cloud.js?v=3.18.0', './features.js?v=3.18.0', './manual.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 const CDN = ['https://cdn.tailwindcss.com', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
   'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
@@ -30,10 +30,21 @@ self.addEventListener('fetch', e => {
 
   if (url.origin === location.origin) {
     // no-cache: always revalidate with the server so index.html and core.js never mix versions
-    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => {
+    // Network first, but on weak data don't leave a blank screen: after 3 s use the saved copy of this exact
+    // file (same ?v=, so versions never mix) and let the download finish in the background for next time.
+    const net = fetch(req, { cache: 'no-cache' }).then(r => {
       if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
       return r;
-    }).catch(() => caches.match(req).then(r => r || caches.match(req, { ignoreSearch: true })).then(r => r || caches.match('./index.html'))));
+    });
+    net.catch(() => {});
+    const offline = () => caches.match(req).then(r => r || caches.match(req, { ignoreSearch: true })).then(r => r || caches.match('./index.html'));
+    e.respondWith((async () => {
+      try {
+        const first = await Promise.race([net, new Promise(res => setTimeout(res, 3000, null))]);
+        if (first) return first;
+        return (await caches.match(req)) || await net; // slow network: exact saved copy, or keep waiting
+      } catch (err) { return offline(); }
+    })());
     return;
   }
   e.respondWith(caches.match(req).then(hit => {

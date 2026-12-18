@@ -704,6 +704,26 @@
     eq(changed, ['psa']);
   });
 
+  test('search ignores accents and capitals, and finds phones with or without spaces', () => {
+    eq(C.searchMatch('ramirez', ['María Ramírez López']), true);
+    eq(C.searchMatch('MARIA', ['María Ramírez López']), true);
+    eq(C.searchMatch('sig-2026', ['Otro', 'SIG-2026-PC-001']), true);
+    eq(C.searchMatch('228 123 45', ['Juan'], '2281234567'), true, 'phone typed with spaces');
+    eq(C.searchMatch('22', ['Juan'], '2281234567'), false, 'two digits are too few to mean a phone');
+    eq(C.searchMatch('lopez', ['Juan Pérez'], '2281234567'), false);
+    eq(C.searchMatch('', ['x']), true, 'empty search shows everything');
+  });
+
+  test('privacy consent is asked once per patient and found on later visits', () => {
+    const a = order('A', { patientName: 'Ana Ruiz', phone: '2281111111', date: '2026-01-10', consent: { at: '2026-01-10T10:00:00Z', how: 'papel' } });
+    const b = order('B', { patientName: 'Ana Ruiz', phone: '2281111111', date: '2026-05-02' });
+    const c = order('C', { patientName: 'Luis Díaz', phone: '2282222222', date: '2026-05-02' });
+    eq(C.consentFor([a, b, c], C.patientKey(b)).how, 'papel');
+    eq(C.consentFor([a, b, c], C.patientKey(c)), null);
+    const later = order('D', { patientName: 'Ana Ruiz', phone: '2281111111', date: '2026-06-01', consent: { at: '2026-06-01T09:00:00Z', how: 'whatsapp' } });
+    eq(C.consentFor([a, later], C.patientKey(a)).how, 'whatsapp', 'the newest consent wins');
+  });
+
   test('expense reminders: due day each month (or every 2 months), skip what was marked paid', () => {
     const exp = [{ id: 'renta', kind: 'monthly', category: 'Renta', amount: 4500, from: '2026-01', dueDay: 20 },
       { id: 'agua', kind: 'monthly', every: 2, category: 'Agua', amount: 360, from: '2026-11', dueDay: 15 },

@@ -16,7 +16,7 @@
   // NOM / report settings added in v3.9. Read through these defaults instead of writing them into state:
   // writing them on load would re-stamp settings on every device and could overwrite a newer edit when syncing.
   F.NOM_DEFAULTS = { logo: 'original', promos: [], mapCity: 'Xalapa, Veracruz', avisoFuncionamiento: '', methodNote: 'según los métodos de este laboratorio',
-    legalFooter: 'Los resultados deben ser interpretados por su médico tratante.', printNomNotes: true, printFlags: false, pediatricWarning: true, deltaPct: 30, signature: '' };
+    legalFooter: 'Los resultados deben ser interpretados por su médico tratante.', printNomNotes: true, printFlags: false, privacyNotice: '', pediatricWarning: true, deltaPct: 30, signature: '' };
   F.S = () => Object.assign({}, F.NOM_DEFAULTS, state.settings);
   const fmtDT = F.fmtDT = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${localDateStr(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const today = () => localDateStr();
@@ -65,6 +65,9 @@
   /** Called by createOrder() before the order is saved. */
   F.onCreateOrder = function (order) {
     order.payTracked = true;
+    const cb = $('pos-consent');
+    if (cb && cb.checked && !cb.dataset.prior) order.consent = { at: new Date().toISOString(), how: 'papel', by: meta.deviceCode };
+    if (cb) { cb.checked = false; delete cb.dataset.prior; $('pos-consent-box')?.classList.remove('ring-2', 'ring-amber-500'); setTimeout(F.updateConsentBox, 50); }
     const raw = String($('pos-paid')?.value ?? '').trim();
     const amt = raw === '' ? order.total : Math.max(0, Math.min(order.total, Number(raw) || 0));
     if (amt > 0) addPayment(order.id, amt, $('pos-paymethod')?.value || 'Efectivo');
@@ -90,7 +93,7 @@
 
   F.balanceBadge = function (o) {
     const b = F.balance(o);
-    return b > 0 ? `<span class="text-[10px] font-bold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full ml-1">Debe ${money(b)}</span>` : '';
+    return b > 0 ? `<span class="text-[11px] font-bold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full ml-1">Debe ${money(b)}</span>` : '';
   };
 
   function renderCash() {
@@ -103,7 +106,7 @@
     const name = id => (state.orders.find(o => o.id === id) || {}).patientName || '—';
     el.innerHTML = `
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="bg-white rounded-2xl p-4 border border-slate-200"><p class="text-xs text-slate-500">Cobrado el ${esc(day)}</p><p class="text-2xl font-extrabold text-emerald-700">${money(close.total)}</p><p class="text-[11px] text-slate-400">${close.count} pago(s)</p></div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200"><p class="text-xs text-slate-500">Cobrado el ${esc(day)}</p><p class="text-2xl font-extrabold text-emerald-700">${money(close.total)}</p><p class="text-xs text-slate-500">${close.count} pago(s)</p></div>
         ${METHODS.map(m => `<div class="bg-white rounded-2xl p-4 border border-slate-200"><p class="text-xs text-slate-500">${m}</p><p class="text-xl font-bold text-slate-900">${money(close.byMethod[m] || 0)}</p></div>`).join('')}
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
@@ -111,11 +114,11 @@
           <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center"><h3 class="font-bold text-sm">Pagos del día</h3>
             <div class="flex gap-2"><button onclick="Features.cashCSV()" class="${BTN} bg-emerald-600 text-white"><i class="fa-solid fa-file-excel"></i> CSV</button>
             <button onclick="Features.cashWhatsApp()" class="${BTN} bg-slate-800 text-white"><i class="fa-brands fa-whatsapp"></i> Enviarme el corte</button></div></div>
-          <table class="w-full text-sm"><tbody>${pays.map(p => `<tr class="border-b border-slate-100"><td class="px-4 py-2 text-xs text-slate-500">${new Date(p.time || p.date).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</td><td class="px-2 py-2 font-mono text-xs hidden sm:table-cell">${esc(p.orderId)}</td><td class="px-2 py-2">${esc(name(p.orderId))}</td><td class="px-2 py-2 text-xs">${esc(p.method)}</td><td class="px-4 py-2 text-right font-bold">${money(p.amount)}</td></tr>`).join('') || '<tr><td class="px-4 py-6 text-center text-xs text-slate-400">Sin pagos este día.</td></tr>'}</tbody></table>
+          <table class="w-full text-sm"><tbody>${pays.map(p => `<tr class="border-b border-slate-100"><td class="px-4 py-2 text-xs text-slate-500">${new Date(p.time || p.date).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</td><td class="px-2 py-2 font-mono text-xs hidden sm:table-cell">${esc(p.orderId)}</td><td class="px-2 py-2">${esc(name(p.orderId))}</td><td class="px-2 py-2 text-xs">${esc(p.method)}</td><td class="px-4 py-2 text-right font-bold">${money(p.amount)}</td></tr>`).join('') || '<tr><td class="px-4 py-6 text-center text-xs text-slate-500">Sin pagos este día.</td></tr>'}</tbody></table>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
           <div class="px-4 py-3 border-b border-slate-100 flex justify-between"><h3 class="font-bold text-sm">Por cobrar</h3><span class="text-sm font-bold text-rose-700">${money(totalOwed)}</span></div>
-          <div class="divide-y divide-slate-100">${owed.map(x => `<div class="px-4 py-2 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-sm font-semibold truncate">${esc(x.o.patientName)}</p><p class="text-[11px] text-slate-500 font-mono">${esc(x.o.id)} · ${esc(x.o.date)}</p></div><div class="flex items-center gap-2"><span class="text-sm font-bold text-rose-700">${money(x.b)}</span><button onclick="Features.payDialog('${esc(x.o.id)}')" class="${BTN} bg-brand-700 text-white">Cobrar</button></div></div>`).join('') || '<p class="px-4 py-6 text-center text-xs text-slate-400">Nadie debe. 🎉</p>'}</div>
+          <div class="divide-y divide-slate-100">${owed.map(x => `<div class="px-4 py-2 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-sm font-semibold truncate">${esc(x.o.patientName)}</p><p class="text-xs text-slate-500 font-mono">${esc(x.o.id)} · ${esc(x.o.date)}</p></div><div class="flex items-center gap-2"><span class="text-sm font-bold text-rose-700">${money(x.b)}</span><button onclick="Features.payDialog('${esc(x.o.id)}')" class="${BTN} bg-brand-700 text-white">Cobrar</button></div></div>`).join('') || '<p class="px-4 py-6 text-center text-xs text-slate-500">Nadie debe. 🎉</p>'}</div>
         </div>
       </div>`;
   }
@@ -137,13 +140,13 @@
   function renderPatients() {
     const list = $('patients-list'); if (!list) return;
     const q = ($('patients-search')?.value || '').toLowerCase();
-    const pts = C.groupPatients(state.orders).filter(p => !q || (p.name || '').toLowerCase().includes(q) || p.phone.includes(q));
+    const pts = C.groupPatients(state.orders).filter(p => C.searchMatch(q, [p.name], p.phone));
     list.innerHTML = pts.slice(0, 300).map(p => {
       const owed = p.visits.reduce((s, o) => s + F.balance(o), 0);
       return `<button onclick="Features.showPatient('${esc(p.key)}')" class="w-full text-left p-3 hover:bg-slate-50 ${selectedPatient === p.key ? 'bg-teal-50/70 border-l-4 border-brand-700' : ''}">
-        <p class="font-semibold text-sm text-slate-900 truncate">${esc(p.name)}${owed > 0 ? ` <span class="text-[10px] font-bold text-rose-700">debe ${money(owed)}</span>` : ''}</p>
-        <p class="text-[11px] text-slate-500">${p.visits.length} visita(s) · última ${esc(p.lastDate)} · ${esc(p.phone || 'sin tel.')}</p></button>`;
-    }).join('') || '<p class="p-6 text-center text-xs text-slate-400">Sin pacientes.</p>';
+        <p class="font-semibold text-sm text-slate-900 truncate">${esc(p.name)}${owed > 0 ? ` <span class="text-[11px] font-bold text-rose-700">debe ${money(owed)}</span>` : ''}</p>
+        <p class="text-xs text-slate-500">${p.visits.length} visita(s) · última ${esc(p.lastDate)} · ${esc(p.phone || 'sin tel.')}</p></button>`;
+    }).join('') || '<p class="p-6 text-center text-xs text-slate-500">Sin pacientes.</p>';
     if (selectedPatient) F.showPatient(selectedPatient, true);
   }
 
@@ -154,11 +157,18 @@
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="inline-block"><polyline points="${pts}" fill="none" stroke="#0f766e" stroke-width="2"/></svg>`;
   }
 
+  // Phones show list and detail stacked: after a tap, scroll to the detail (and the detail has a way back).
+  F.jumpTo = function (id) {
+    if (window.innerWidth >= 1024) return;
+    const el = $(id); if (!el) return;
+    el.style.scrollMarginTop = '76px';
+    setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+  };
   F.showPatient = function (key, quiet) {
     selectedPatient = key;
     const p = C.groupPatients(state.orders).find(x => x.key === key);
     const el = $('patient-detail'); if (!p || !el) return;
-    if (!quiet) renderPatients();
+    if (!quiet) { renderPatients(); F.jumpTo('patient-detail'); }
     const owed = p.visits.reduce((s, o) => s + F.balance(o), 0);
     // Trends: every result key with numeric values in 2+ visits
     const series = {};
@@ -175,8 +185,8 @@
     const trendRows = Object.entries(series).filter(([, s]) => s.length >= 2).map(([label, s]) => `
       <tr class="border-b border-slate-100"><td class="px-3 py-2 text-sm font-medium">${esc(label)}</td>
       <td class="px-3 py-2">${sparkline(s.map(x => x.v))}</td>
-      <td class="px-3 py-2 text-xs">${s.map(x => `<span class="${x.flag ? 'text-rose-700 font-bold' : ''}">${esc(x.raw)}</span> <span class="text-slate-400">${esc(x.date.slice(2))}</span>`).join(' → ')}</td></tr>`).join('');
-    el.innerHTML = `
+      <td class="px-3 py-2 text-xs">${s.map(x => `<span class="${x.flag ? 'text-rose-700 font-bold' : ''}">${esc(x.raw)}</span> <span class="text-slate-500">${esc(x.date.slice(2))}</span>`).join(' → ')}</td></tr>`).join('');
+    el.innerHTML = `<button type="button" onclick="Features.jumpTo('patients-search')" class="lg:hidden mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700"><i class="fa-solid fa-arrow-up"></i> Volver a la lista</button>
       <div class="flex flex-wrap justify-between gap-3 pb-3 border-b border-slate-100">
         <div><h3 class="text-xl font-bold text-slate-900">${esc(p.name)}</h3>
           <p class="text-xs text-slate-500">${esc(p.age)} años · ${esc(p.sex)} · WhatsApp ${esc(p.phone || '—')}</p>
@@ -186,7 +196,7 @@
         <div class="flex gap-2 items-start"><button onclick="Features.historyPDF('${esc(p.key)}')" class="${BTN} bg-white border border-emerald-600 text-emerald-700"><i class="fa-solid fa-chart-line"></i> Historial PDF</button><button onclick="Features.newOrderFor('${esc(p.key)}')" class="${BTN} bg-brand-700 text-white"><i class="fa-solid fa-plus"></i> Nueva orden</button></div>
       </div>
       <h4 class="font-bold text-sm mt-4 mb-2">Tendencias</h4>
-      ${trendRows ? `<table class="w-full">${trendRows}</table>` : '<p class="text-xs text-slate-400">Se muestran cuando un mismo estudio tiene resultados en 2 o más visitas.</p>'}
+      ${trendRows ? `<table class="w-full">${trendRows}</table>` : '<p class="text-xs text-slate-500">Se muestran cuando un mismo estudio tiene resultados en 2 o más visitas.</p>'}
       <h4 class="font-bold text-sm mt-4 mb-2">Visitas</h4>
       <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl">${p.visits.map(o => `
         <button onclick="state.selectedOrderId='${esc(o.id)}'; switchTab('results'); renderOrdersList(); renderResultsWorkspace();" class="w-full text-left px-3 py-2 hover:bg-slate-50 flex justify-between gap-2">
@@ -279,8 +289,8 @@
       <td class="p-1"><input class="${cell}" data-f="note" placeholder="ej. 100–125: glucosa alterada (NOM-015)" value="${esc(p.note || '')}"></td>
       <td class="p-1"><button type="button" class="text-rose-600 text-xs px-1" onclick="this.closest('tr').remove()" title="Quitar"><i class="fa-solid fa-trash"></i></button></td></tr>`;
     formModal(`Rangos de referencia · ${t.name}`, `
-      <p class="text-[11px] text-slate-500 mb-2">Mín/Máx generales se usan si el sexo no aplica. F/M = rangos por sexo (opcional). "Normal" y "Opciones" son para resultados de texto (sepáralos con |). Crít. = valores críticos (aviso inmediato). Nota = texto de interpretación (NOM) que sale bajo el resultado. Los resultados ya capturados no cambian.</p>
-      <div class="overflow-x-auto"><table class="w-full text-left min-w-[1200px]"><thead class="text-[10px] uppercase text-slate-500"><tr>
+      <p class="text-xs text-slate-500 mb-2">Mín/Máx generales se usan si el sexo no aplica. F/M = rangos por sexo (opcional). "Normal" y "Opciones" son para resultados de texto (sepáralos con |). Crít. = valores críticos (aviso inmediato). Nota = texto de interpretación (NOM) que sale bajo el resultado. Los resultados ya capturados no cambian.</p>
+      <div class="overflow-x-auto"><table class="w-full text-left min-w-[1200px]"><thead class="text-[11px] uppercase text-slate-500"><tr>
         <th class="p-1">Parámetro</th><th class="p-1">Unidad</th><th class="p-1">Mín</th><th class="p-1">Máx</th><th class="p-1">Texto ref.</th><th class="p-1">F mín</th><th class="p-1">F máx</th><th class="p-1">M mín</th><th class="p-1">M máx</th><th class="p-1">Normal</th><th class="p-1">Opciones</th><th class="p-1">Crít. bajo</th><th class="p-1">Crít. alto</th><th class="p-1">Nota (NOM)</th><th></th></tr></thead>
         <tbody id="re-body">${(t.params || []).map(row).join('')}</tbody></table></div>
       <button type="button" id="re-add" class="mt-2 ${BTN} bg-slate-100 text-slate-700"><i class="fa-solid fa-plus"></i> Agregar parámetro</button>`,
@@ -321,15 +331,15 @@
   F.daysToExpiry = item => item.expiry ? Math.round((new Date(item.expiry + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 86400000) : null;
   F.expiryBadge = function (item) {
     const d = F.daysToExpiry(item); if (d === null) return '';
-    if (d < 0) return `<span class="ml-1 text-[10px] font-bold bg-rose-600 text-white px-1.5 py-0.5 rounded-full">Caducado</span>`;
-    if (d <= 30) return `<span class="ml-1 text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">Caduca en ${d} d</span>`;
-    return `<span class="ml-1 text-[10px] text-slate-400">cad. ${esc(item.expiry)}</span>`;
+    if (d < 0) return `<span class="ml-1 text-[11px] font-bold bg-rose-600 text-white px-1.5 py-0.5 rounded-full">Caducado</span>`;
+    if (d <= 30) return `<span class="ml-1 text-[11px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">Caduca en ${d} d</span>`;
+    return `<span class="ml-1 text-[11px] text-slate-500">cad. ${esc(item.expiry)}</span>`;
   };
   function renderExpiryAlerts() {
     const el = $('dash-expiry'); if (!el) return;
     const soon = state.inventory.map(i => ({ i, d: F.daysToExpiry(i) })).filter(x => x.d !== null && x.d <= 30).sort((a, b) => a.d - b.d);
     el.innerHTML = soon.map(x => `<div class="p-2.5 rounded-xl ${x.d < 0 ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'} border text-xs flex justify-between"><span class="font-semibold truncate pr-2">${esc(x.i.name)}</span><span class="font-bold whitespace-nowrap">${x.d < 0 ? 'Caducado' : `${x.d} días`}</span></div>`).join('')
-      || '<p class="text-xs text-slate-400">Ningún insumo caduca en los próximos 30 días (agrega la fecha en Inventario → Editar).</p>';
+      || '<p class="text-xs text-slate-500">Ningún insumo caduca en los próximos 30 días (agrega la fecha en Inventario → Editar).</p>';
   }
 
   // ==================== 5. PDF PARA WHATSAPP ====================
@@ -555,9 +565,9 @@
     const inp = $('doctor-month'); if (inp && !inp.value) inp.value = today().slice(0, 7);
     const rows = doctorRows(inp ? inp.value : today().slice(0, 7));
     const tot = rows.reduce((s, r) => s + r.revenue, 0);
-    el.innerHTML = rows.length ? `<table class="w-full text-sm"><thead class="text-[11px] uppercase text-slate-500"><tr><th class="text-left py-1.5">Médico / canal</th><th>Pacientes</th><th>Órdenes</th><th class="text-right">Ingresos</th><th class="text-right">%</th></tr></thead><tbody>
+    el.innerHTML = rows.length ? `<table class="w-full text-sm"><thead class="text-xs uppercase text-slate-500"><tr><th class="text-left py-1.5">Médico / canal</th><th>Pacientes</th><th>Órdenes</th><th class="text-right">Ingresos</th><th class="text-right">%</th></tr></thead><tbody>
       ${rows.map(r => `<tr class="border-t border-slate-100"><td class="py-1.5">${esc(r.referral)}</td><td class="text-center">${r.patients.size}</td><td class="text-center">${r.orders}</td><td class="text-right font-semibold">${money(r.revenue)}</td><td class="text-right text-slate-500">${tot ? Math.round(r.revenue / tot * 100) : 0}%</td></tr>`).join('')}</tbody></table>`
-      : '<p class="text-xs text-slate-400">Sin órdenes en ese mes.</p>';
+      : '<p class="text-xs text-slate-500">Sin órdenes en ese mes.</p>';
   }
   F.renderDoctorReport = renderDoctorReport;
   F.doctorCSV = function () {
@@ -591,7 +601,7 @@
         <input id="lock-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" class="w-full text-center text-2xl tracking-[0.5em] px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-brand-600">
         <p id="lock-msg" class="text-xs text-rose-600 min-h-[1em]"></p>
         <button class="w-full bg-brand-700 text-white font-semibold py-2.5 rounded-xl">Entrar</button>
-        <details class="text-[11px] text-slate-400 text-left"><summary class="cursor-pointer">¿Olvidaste tu PIN?</summary>
+        <details class="text-xs text-slate-500 text-left"><summary class="cursor-pointer">¿Olvidaste tu PIN?</summary>
           Borra los datos del sitio en el navegador y vuelve a abrir la app; después recupera tus datos con la nube o con "Combinar" tu último respaldo. Sin respaldo, lo de este equipo se pierde.</details>
       </form>`;
       document.body.appendChild(o);
@@ -743,7 +753,7 @@
       <span><strong>${esc(x.day)}</strong> ${new Date(x.at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })} · ${x.kind === 'first' ? 'inicio del día' : 'última del día'} · ${x.orders} órdenes</span>
       <span class="flex gap-2"><button class="text-brand-700 font-semibold hover:underline" onclick="Features.downloadSnapshot(${x.at})">Descargar</button>
       <button class="text-rose-700 font-semibold hover:underline" onclick="Features.restoreSnapshot(${x.at})">Restaurar</button></span></div>`).join('')
-      : '<p class="text-xs text-slate-400">Se crea la primera copia unos minutos después del primer cambio.</p>';
+      : '<p class="text-xs text-slate-500">Se crea la primera copia unos minutos después del primer cambio.</p>';
   }
   const findSnap = async at => ((await idb.get(SNAP_KEY).catch(() => null)) || []).find(x => x.at === at);
   F.downloadSnapshot = async function (at) {
@@ -810,7 +820,7 @@
   // ==================== 9. REPORTE MENSUAL ====================
   const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   const monthName = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 15).toLocaleDateString('es-MX', { month: 'long', year: 'numeric' }); };
-  const chg = v => v == null ? '<span class="text-slate-400">sin datos del mes anterior</span>' : `<span class="${v >= 0 ? 'text-emerald-700' : 'text-rose-700'} font-semibold">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}%</span> vs mes anterior`;
+  const chg = v => v == null ? '<span class="text-slate-500">sin datos del mes anterior</span>' : `<span class="${v >= 0 ? 'text-emerald-700' : 'text-rose-700'} font-semibold">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}%</span> vs mes anterior`;
   const curMonth = () => ($('monthly-month') && $('monthly-month').value) || today().slice(0, 7);
   const report = () => C.monthlyReport(state.orders, state.payments, state.catalog, state.inventory, curMonth());
   function renderMonthly() {
@@ -818,8 +828,8 @@
     const inp = $('monthly-month'); if (inp && !inp.value) inp.value = today().slice(0, 7);
     const r = report();
     r.exp = C.expensesForMonth(state.expenses, r.month); r.be = C.breakEven(r, r.exp.total);
-    if (!r.orders) { el.innerHTML = `<p class="text-sm text-slate-400">Sin órdenes en ${esc(monthName(r.month))}.</p>`; return; }
-    const card = (label, value, sub) => `<div class="rounded-xl border border-slate-200 p-3"><p class="text-[11px] uppercase text-slate-500 font-semibold">${label}</p><p class="text-xl font-extrabold text-slate-900">${value}</p><p class="text-[11px] text-slate-500">${sub || ''}</p></div>`;
+    if (!r.orders) { el.innerHTML = `<p class="text-sm text-slate-500">Sin órdenes en ${esc(monthName(r.month))}.</p>`; return; }
+    const card = (label, value, sub) => `<div class="rounded-xl border border-slate-200 p-3"><p class="text-xs uppercase text-slate-500 font-semibold">${label}</p><p class="text-xl font-extrabold text-slate-900">${value}</p><p class="text-xs text-slate-500">${sub || ''}</p></div>`;
     const maxDay = Math.max(...r.byWeekday, 1);
     const marginPct = r.revenue ? Math.round(r.margin / r.revenue * 100) : 0;
     el.innerHTML = `
@@ -838,7 +848,7 @@
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
         <div class="lg:col-span-2 overflow-x-auto"><h4 class="text-xs font-bold uppercase text-slate-500 mb-1">Estudios del mes</h4>
-          <table class="w-full text-sm"><thead class="text-[11px] uppercase text-slate-500"><tr><th class="text-left py-1">Estudio</th><th>Cant.</th><th class="text-right">Ingreso</th><th class="text-right">Costo</th><th class="text-right">Ganancia</th></tr></thead><tbody>
+          <table class="w-full text-sm"><thead class="text-xs uppercase text-slate-500"><tr><th class="text-left py-1">Estudio</th><th>Cant.</th><th class="text-right">Ingreso</th><th class="text-right">Costo</th><th class="text-right">Ganancia</th></tr></thead><tbody>
           ${r.topStudies.slice(0, 12).map(s => `<tr class="border-t border-slate-100"><td class="py-1">${esc(s.name)}</td><td class="text-center">${s.count}</td><td class="text-right">${money(s.revenue)}</td><td class="text-right text-slate-500">${money(s.cost)}</td><td class="text-right font-semibold ${s.profit < 0 ? 'text-rose-700' : 'text-emerald-700'}">${money(s.profit)}</td></tr>`).join('')}
           </tbody></table></div>
         <div><h4 class="text-xs font-bold uppercase text-slate-500 mb-1">Días con más órdenes</h4>
@@ -873,11 +883,11 @@
     el.innerHTML = list.map(d => `
       <div class="border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div><p class="font-bold text-slate-900 text-sm">${esc(d.name)} <span class="text-slate-500 font-normal">· ${esc(d.age)} años</span>
-          <span class="ml-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${color[d.rule.id] || ''}">${esc(d.rule.label)}</span></p>
+          <span class="ml-1 text-xs font-semibold px-2 py-0.5 rounded-full ${color[d.rule.id] || ''}">${esc(d.rule.label)}</span></p>
           <p class="text-xs text-slate-500">Última visita ${esc(d.lastDate)} (hace ${d.days} días)${d.flagged.length ? ' · Fuera de rango: ' + esc(d.flagged.join(', ')) : ''}</p></div>
         <div class="flex gap-2"><button onclick="Features.sendFollowUp('${esc(d.key)}', '${d.rule.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-sm"></i> Enviar</button>
           <button onclick="Features.markFollowUp('${esc(d.key)}', '${d.rule.id}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl" title="Quitar de la lista sin enviar">Listo</button></div>
-      </div>`).join('') || '<p class="text-sm text-slate-400">No hay pacientes por recordar hoy.</p>';
+      </div>`).join('') || '<p class="text-sm text-slate-500">No hay pacientes por recordar hoy.</p>';
   }
   F.renderFollowUps = renderFollowUps;
   F.markFollowUp = function (key, ruleId, quiet) {
@@ -1083,7 +1093,7 @@
   F.fillNomSettings = function () {
     const S = F.S(); if (!$('nom-aviso')) return;
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#nom-card')) return; // don't overwrite while typing
-    $('nom-aviso').value = S.avisoFuncionamiento; $('nom-method').value = S.methodNote; $('nom-footer').value = S.legalFooter;
+    $('nom-aviso').value = S.avisoFuncionamiento; $('nom-method').value = S.methodNote; $('nom-footer').value = S.legalFooter; if ($('nom-privacy')) $('nom-privacy').value = S.privacyNotice || '';
     $('nom-delta').value = S.deltaPct; $('nom-notes').checked = !!S.printNomNotes; $('nom-flags').checked = !!S.printFlags; $('nom-pedi').checked = !!S.pediatricWarning;
     showSig(sigPending !== null ? sigPending : S.signature);
   };
@@ -1107,6 +1117,7 @@
     st.avisoFuncionamiento = $('nom-aviso').value.trim();
     st.methodNote = $('nom-method').value.trim();
     st.legalFooter = $('nom-footer').value.trim();
+    if ($('nom-privacy')) st.privacyNotice = $('nom-privacy').value.trim();
     st.deltaPct = Math.max(1, Number($('nom-delta').value) || F.NOM_DEFAULTS.deltaPct);
     st.printNomNotes = $('nom-notes').checked; st.printFlags = $('nom-flags').checked; st.pediatricWarning = $('nom-pedi').checked;
     if (sigPending !== null) { st.signature = sigPending; sigPending = null; }
@@ -1118,11 +1129,11 @@
     state.catalog.forEach(t => (t.params || []).forEach(p => { if (p.note || p.critLow != null || p.critHigh != null) rows.push([t, p]); }));
     const cell = 'w-full px-1.5 py-1 rounded border border-slate-300 text-xs';
     formModal('Criterios NOM: rangos, notas y valores críticos', `
-      <p class="text-[11px] text-slate-500 mb-2">Cada renglón es un parámetro de un estudio. Si la norma cambia, corrija aquí. Los rangos por sexo se editan en Catálogo → Rangos.</p>
-      <div class="overflow-x-auto"><table class="w-full text-left min-w-[1000px]"><thead class="text-[10px] uppercase text-slate-500"><tr>
+      <p class="text-xs text-slate-500 mb-2">Cada renglón es un parámetro de un estudio. Si la norma cambia, corrija aquí. Los rangos por sexo se editan en Catálogo → Rangos.</p>
+      <div class="overflow-x-auto"><table class="w-full text-left min-w-[1000px]"><thead class="text-[11px] uppercase text-slate-500"><tr>
       <th class="p-1">Estudio</th><th class="p-1">Parámetro</th><th class="p-1">Unidad</th><th class="p-1">Mín</th><th class="p-1">Máx</th><th class="p-1">Texto ref.</th><th class="p-1">Crít. bajo</th><th class="p-1">Crít. alto</th><th class="p-1">Nota (NOM)</th></tr></thead><tbody id="nom-body">
       ${rows.map(([t, p], i) => `<tr class="border-b border-slate-100" data-i="${i}">
-        <td class="p-1 text-[11px] text-slate-500">${esc(t.name)}</td><td class="p-1 text-xs font-semibold">${esc(p.label)}${p.byS ? ' <span class="text-[10px] text-slate-400">(por sexo)</span>' : ''}</td>
+        <td class="p-1 text-xs text-slate-500">${esc(t.name)}</td><td class="p-1 text-xs font-semibold">${esc(p.label)}${p.byS ? ' <span class="text-[11px] text-slate-500">(por sexo)</span>' : ''}</td>
         <td class="p-1 w-20"><input class="${cell}" data-f="unit" value="${esc(p.unit || '')}"></td>
         <td class="p-1 w-16"><input class="${cell}" data-f="min" type="number" step="any" value="${p.min ?? ''}"></td>
         <td class="p-1 w-16"><input class="${cell}" data-f="max" type="number" step="any" value="${p.max ?? ''}"></td>
@@ -1261,38 +1272,38 @@
       <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
         <h3 class="font-bold text-slate-900">Controles del día</h3>
         <p class="text-xs text-slate-500 mb-3">Pase el control (material de control de su proveedor) antes de los pacientes y registre el valor. La app aplica las reglas de Westgard: <b>amarillo</b> = revise, <b>rojo</b> = no reporte pacientes de ese analito hasta corregir.</p>
-        <div class="overflow-x-auto"><table class="w-full text-sm whitespace-nowrap min-w-[640px]"><thead class="text-[11px] uppercase text-slate-500"><tr><th class="text-left py-1">Analito</th><th>Nivel</th><th>Lote</th><th>Media ± DE</th><th>Último</th><th>Hoy</th><th>Estado</th><th></th></tr></thead><tbody>
+        <div class="overflow-x-auto"><table class="w-full text-sm whitespace-nowrap min-w-[640px]"><thead class="text-xs uppercase text-slate-500"><tr><th class="text-left py-1">Analito</th><th>Nivel</th><th>Lote</th><th>Media ± DE</th><th>Último</th><th>Hoy</th><th>Estado</th><th></th></tr></thead><tbody>
         ${ctrls.map(c => { const st = F.qcStatus(c), [cls, txt] = QC_BADGE[st.state];
           return `<tr class="border-t border-slate-100 ${c.id === qcSel ? 'bg-teal-50/60' : ''}"><td class="py-1.5 font-semibold">${esc(c.analyte)}</td><td class="text-center">${esc(c.level || '')}</td><td class="text-center text-xs">${esc(c.lot || '')}</td>
           <td class="text-center">${esc(String(c.mean))} ± ${esc(String(c.sd))} ${esc(c.unit || '')}</td><td class="text-center text-xs">${st.last ? esc(st.last.r.date) + ': ' + esc(String(st.last.r.value)) : '—'}</td>
           <td class="text-center">${st.today ? '<i class="fa-solid fa-check text-emerald-600"></i>' : '<span class="text-xs text-amber-600">Falta</span>'}</td>
-          <td class="text-center"><span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${cls}">${txt}</span></td>
-          <td class="text-right whitespace-nowrap"><button class="${BTN} bg-slate-100 text-slate-700" onclick="Features.qcSelect('${esc(c.id)}')">Ver</button> <button class="${BTN} text-rose-600" title="Eliminar control" onclick="Features.qcDeleteControl('${esc(c.id)}')"><i class="fa-solid fa-trash"></i></button></td></tr>`; }).join('') || '<tr><td colspan="8" class="py-4 text-center text-xs text-slate-400">Aún no hay controles. Agregue el primero abajo.</td></tr>'}
+          <td class="text-center"><span class="text-xs font-bold px-2 py-0.5 rounded-full ${cls}">${txt}</span></td>
+          <td class="text-right whitespace-nowrap"><button class="${BTN} bg-slate-100 text-slate-700" onclick="Features.qcSelect('${esc(c.id)}')">Ver</button> <button class="${BTN} text-rose-600" title="Eliminar control" onclick="Features.qcDeleteControl('${esc(c.id)}')"><i class="fa-solid fa-trash"></i></button></td></tr>`; }).join('') || '<tr><td colspan="8" class="py-4 text-center text-xs text-slate-500">Aún no hay controles. Agregue el primero abajo.</td></tr>'}
         </tbody></table></div>
         <details class="mt-3" ${ctrls.length ? '' : 'open'}><summary class="text-xs font-semibold text-brand-700 cursor-pointer">+ Agregar control</summary>
           <div class="flex flex-wrap gap-2 mt-2 items-end">
-            <div><label class="block text-[11px] text-slate-600">Analito</label><input id="qc-analyte" list="qc-analytes" class="${inp} w-40" placeholder="Glucosa"><datalist id="qc-analytes">${analytes.map(a => `<option value="${esc(a)}">`).join('')}</datalist></div>
-            <div><label class="block text-[11px] text-slate-600">Nivel</label><select id="qc-level" class="${inp}"><option>N1</option><option>N2</option><option>N3</option></select></div>
-            <div><label class="block text-[11px] text-slate-600">Lote</label><input id="qc-lot" class="${inp} w-24"></div>
-            <div><label class="block text-[11px] text-slate-600">Media</label><input id="qc-mean" type="number" step="any" class="${inp} w-20"></div>
-            <div><label class="block text-[11px] text-slate-600">DE</label><input id="qc-sd" type="number" step="any" class="${inp} w-20"></div>
-            <div><label class="block text-[11px] text-slate-600">Unidad</label><input id="qc-unit" class="${inp} w-20" placeholder="mg/dL"></div>
+            <div><label class="block text-xs text-slate-600">Analito</label><input id="qc-analyte" list="qc-analytes" class="${inp} w-40" placeholder="Glucosa"><datalist id="qc-analytes">${analytes.map(a => `<option value="${esc(a)}">`).join('')}</datalist></div>
+            <div><label class="block text-xs text-slate-600">Nivel</label><select id="qc-level" class="${inp}"><option>N1</option><option>N2</option><option>N3</option></select></div>
+            <div><label class="block text-xs text-slate-600">Lote</label><input id="qc-lot" class="${inp} w-24"></div>
+            <div><label class="block text-xs text-slate-600">Media</label><input id="qc-mean" type="number" step="any" class="${inp} w-20"></div>
+            <div><label class="block text-xs text-slate-600">DE</label><input id="qc-sd" type="number" step="any" class="${inp} w-20"></div>
+            <div><label class="block text-xs text-slate-600">Unidad</label><input id="qc-unit" class="${inp} w-20" placeholder="mg/dL"></div>
             <button class="${BTN} bg-brand-700 text-white" onclick="Features.qcAddControl()">Agregar</button>
-          </div><p class="text-[11px] text-slate-400 mt-1">Media y DE vienen en el inserto del control, o calcúlelas con sus primeras 20 corridas.</p></details>
+          </div><p class="text-xs text-slate-500 mt-1">Media y DE vienen en el inserto del control, o calcúlelas con sus primeras 20 corridas.</p></details>
       </div>
       ${sel ? `<div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
         <div class="flex flex-wrap items-end justify-between gap-3 mb-2">
           <div><h3 class="font-bold text-slate-900">${esc(sel.analyte)} · ${esc(sel.level || '')} ${sel.lot ? '· lote ' + esc(sel.lot) : ''}</h3><p class="text-xs text-slate-500">Gráfica de Levey-Jennings (últimas 30 corridas)</p></div>
           <div class="flex flex-wrap gap-2 items-end">
-            <div><label class="block text-[11px] text-slate-600">Fecha</label><input id="qc-date" type="date" value="${today()}" class="${inp}"></div>
-            <div><label class="block text-[11px] text-slate-600">Valor (${esc(sel.unit || '')})</label><input id="qc-value" type="number" step="any" class="${inp} w-24"></div>
+            <div><label class="block text-xs text-slate-600">Fecha</label><input id="qc-date" type="date" value="${today()}" class="${inp}"></div>
+            <div><label class="block text-xs text-slate-600">Valor (${esc(sel.unit || '')})</label><input id="qc-value" type="number" step="any" class="${inp} w-24"></div>
             <button class="${BTN} bg-brand-700 text-white" onclick="Features.qcAddRun()">Registrar corrida</button>
           </div></div>
         ${ljChart(sel)}
         <div id="qc-runs" class="mt-3 max-h-64 overflow-y-auto">${F.qcEvaluate(sel).slice(-15).reverse().map(e => `<div class="flex items-center gap-3 border-t border-slate-100 py-1.5 text-xs">
           <span class="font-mono shrink-0">${esc(e.r.date)}</span><span class="font-semibold shrink-0 w-20">${esc(String(e.r.value))} ${esc(sel.unit || '')}</span>
           <span class="flex-1 ${e.v.some(v => v.reject) ? 'text-rose-700 font-semibold' : e.v.length ? 'text-amber-700' : 'text-emerald-700'}">${e.v.length ? esc(e.v.map(v => v.rule + ': ' + v.text).join(' · ')) : 'En control'}</span>
-          <button class="text-slate-400 hover:text-rose-600" title="Borrar corrida" onclick="Features.qcDeleteRun('${esc(e.r.id)}')"><i class="fa-solid fa-xmark"></i></button></div>`).join('') || '<p class="text-xs text-slate-400">Sin corridas todavía.</p>'}</div>
+          <button class="text-slate-500 hover:text-rose-600" title="Borrar corrida" onclick="Features.qcDeleteRun('${esc(e.r.id)}')"><i class="fa-solid fa-xmark"></i></button></div>`).join('') || '<p class="text-xs text-slate-500">Sin corridas todavía.</p>'}</div>
       </div>` : ''}`;
   };
   F.qcSelect = id => { qcSel = id; F.renderQC(); };
@@ -1330,9 +1341,9 @@
     const el = $('trends-report'); if (!el) return;
     const inp = $('trends-month'); if (inp && !inp.value) inp.value = today().slice(0, 7);
     const t = trends();
-    if (!t.rows.length) { el.innerHTML = '<p class="text-sm text-slate-400">Aún no hay órdenes en estos 12 meses.</p>'; return; }
+    if (!t.rows.length) { el.innerHTML = '<p class="text-sm text-slate-500">Aún no hay órdenes en estos 12 meses.</p>'; return; }
     const max = Math.max(1, ...t.rows.flatMap(r => r.counts));
-    const cell = v => { const a = v / max; return `<td class="text-center text-[11px] px-1 py-1 ${a > 0.55 ? 'text-white font-bold' : 'text-slate-700'}" style="background:rgba(15,118,110,${v ? (0.08 + a * 0.85).toFixed(2) : 0})">${v || ''}</td>`; };
+    const cell = v => { const a = v / max; return `<td class="text-center text-xs px-1 py-1 ${a > 0.55 ? 'text-white font-bold' : 'text-slate-700'}" style="background:rgba(15,118,110,${v ? (0.08 + a * 0.85).toFixed(2) : 0})">${v || ''}</td>`; };
     const chg = v => v == null ? '<span class="text-slate-300">—</span>' : `<span class="${v > 0 ? 'text-emerald-700' : v < 0 ? 'text-rose-700' : 'text-slate-500'} font-semibold">${v > 0 ? '↑' : v < 0 ? '↓' : ''}${Math.abs(v)}%</span>`;
     const hasPrev = t.rows.some(r => r.prevTotal);
     const movers = t.rows.filter(r => r.recentChange != null && r.counts.slice(-6).reduce((a, b) => a + b, 0) >= 4);
@@ -1345,15 +1356,15 @@
         ${up.length ? `<span class="bg-emerald-50 text-emerald-800 rounded-lg px-2 py-1">Subiendo (últimos 3 meses vs 3 anteriores): ${up.map(r => `<strong>${esc(r.name)}</strong> ${chg(r.recentChange)}`).join(', ')}</span>` : ''}
         ${down.length ? `<span class="bg-rose-50 text-rose-800 rounded-lg px-2 py-1">Bajando: ${down.map(r => `<strong>${esc(r.name)}</strong> ${chg(r.recentChange)}`).join(', ')}</span>` : ''}
       </div>
-      <div class="overflow-x-auto"><table class="w-full text-sm whitespace-nowrap"><thead class="text-[10px] uppercase text-slate-500"><tr>
+      <div class="overflow-x-auto"><table class="w-full text-sm whitespace-nowrap"><thead class="text-[11px] uppercase text-slate-500"><tr>
         <th class="text-left py-1 pr-2 sticky left-0 bg-white">Estudio</th>${t.months.map(m => `<th class="px-1 font-semibold">${esc(shortMonth(m))}</th>`).join('')}
         <th class="px-2">Total</th><th class="px-2">Pico</th>${hasPrev ? '<th class="px-2">vs año anterior</th>' : ''}</tr></thead><tbody>
         ${t.rows.map(r => `<tr class="border-t border-slate-100"><td class="py-1 pr-2 text-xs font-medium text-slate-800 sticky left-0 bg-white max-w-[220px] truncate" title="${esc(r.name)}">${esc(r.name)}</td>
-          ${r.counts.map(cell).join('')}<td class="text-center text-xs font-bold px-2">${r.total}</td><td class="text-center text-[11px] text-slate-500 px-2">${r.peak ? esc(shortMonth(r.peak)) : ''}</td>
-          ${hasPrev ? `<td class="text-center text-xs px-2">${chg(r.change)} <span class="text-[10px] text-slate-400">(${r.prevTotal})</span></td>` : ''}</tr>`).join('')}
-        <tr class="border-t-2 border-slate-300"><td class="py-1 pr-2 text-xs font-bold sticky left-0 bg-white">Todos</td>${t.monthTotals.map(v => `<td class="text-center text-[11px] font-bold">${v || ''}</td>`).join('')}<td class="text-center text-xs font-bold">${t.monthTotals.reduce((a, b) => a + b, 0)}</td><td></td>${hasPrev ? '<td></td>' : ''}</tr>
+          ${r.counts.map(cell).join('')}<td class="text-center text-xs font-bold px-2">${r.total}</td><td class="text-center text-xs text-slate-500 px-2">${r.peak ? esc(shortMonth(r.peak)) : ''}</td>
+          ${hasPrev ? `<td class="text-center text-xs px-2">${chg(r.change)} <span class="text-[11px] text-slate-500">(${r.prevTotal})</span></td>` : ''}</tr>`).join('')}
+        <tr class="border-t-2 border-slate-300"><td class="py-1 pr-2 text-xs font-bold sticky left-0 bg-white">Todos</td>${t.monthTotals.map(v => `<td class="text-center text-xs font-bold">${v || ''}</td>`).join('')}<td class="text-center text-xs font-bold">${t.monthTotals.reduce((a, b) => a + b, 0)}</td><td></td>${hasPrev ? '<td></td>' : ''}</tr>
       </tbody></table></div>
-      ${hasPrev ? '' : '<p class="text-[11px] text-slate-400 mt-2">La comparación con el año anterior aparece cuando haya datos de hace más de 12 meses.</p>'}`;
+      ${hasPrev ? '' : '<p class="text-xs text-slate-500 mt-2">La comparación con el año anterior aparece cuando haya datos de hace más de 12 meses.</p>'}`;
   };
   F.trendsCSV = function () {
     const t = trends();
@@ -1464,18 +1475,18 @@
         ${others.length ? `<label class="col-span-2 flex items-center gap-2 text-xs text-slate-700"><input id="eo-all" type="checkbox" checked class="w-4 h-4 accent-teal-700"> Corregir también nombre, teléfono, sexo y colonia en sus otras ${others.length} orden(es)</label>` : ''}
       </div>
       <h4 class="font-bold text-sm mt-4 mb-1">Estudios</h4>
-      <p class="text-[11px] text-slate-500 mb-1">Quitar un estudio regresa su tubo al inventario. No se puede quitar uno que ya tiene resultados.</p>
+      <p class="text-xs text-slate-500 mb-1">Quitar un estudio regresa su tubo al inventario. No se puede quitar uno que ya tiene resultados.</p>
       <div class="space-y-1">${(o.tests || []).map(t => { const locked = (state.catalog.find(c => c.id === t)?.params || []).some(p => String((o.results || {})[p.key] ?? '').trim());
-        return `<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="eo-test w-4 h-4 accent-teal-700" value="${esc(t)}" checked ${locked ? 'disabled' : ''}> ${esc(testName(t))}${locked ? ' <span class="text-[10px] text-slate-400">(con resultados)</span>' : ''}</label>`; }).join('')}</div>
+        return `<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="eo-test w-4 h-4 accent-teal-700" value="${esc(t)}" checked ${locked ? 'disabled' : ''}> ${esc(testName(t))}${locked ? ' <span class="text-[11px] text-slate-500">(con resultados)</span>' : ''}</label>`; }).join('')}</div>
       <select id="eo-add" class="mt-2 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="">+ Agregar estudio…</option>${state.catalog.filter(t => !(o.tests || []).includes(t.id)).map(t => `<option value="${esc(t.id)}">${esc(t.name)} · ${money(t.price)}</option>`).join('')}</select>
       <label class="block text-xs font-semibold text-slate-700 mt-3">Promoción<select id="eo-promo" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="">Sin promoción</option>${promos.map(p => `<option value="${esc(p.id)}" ${p.id === o.promoId ? 'selected' : ''}>${esc(p.name)} (${p.pct}%)</option>`).join('')}</select></label>
-      <p class="text-[11px] text-slate-500 mt-1">El total se recalcula solo si cambia estudios o promoción. Pagado hasta hoy: ${money(paidOf(id))}.</p>
+      <p class="text-xs text-slate-500 mt-1">El total se recalcula solo si cambia estudios o promoción. Pagado hasta hoy: ${money(paidOf(id))}.</p>
       <div class="mt-4 pt-3 border-t border-slate-200 flex flex-wrap gap-2">
         ${C.isCancelled(o) ? `<button type="button" class="${BTN} bg-emerald-600 text-white" onclick="Features.reactivateOrder('${esc(id)}')">Reactivar orden</button>`
           : `<button type="button" class="${BTN} bg-white border border-rose-400 text-rose-700" onclick="Features.cancelOrder('${esc(id)}')"><i class="fa-solid fa-ban"></i> Cancelar orden…</button>`}
         ${canDelete ? `<button type="button" class="${BTN} bg-rose-600 text-white" onclick="Features.deleteOrder('${esc(id)}')"><i class="fa-solid fa-trash"></i> Eliminar (capturada por error)</button>` : ''}
       </div>
-      ${canDelete ? '' : '<p class="text-[11px] text-slate-500 mt-1">Eliminar solo es posible si no tiene resultados ni pagos. Si no, use Cancelar: queda el registro pero no cuenta.</p>'}`,
+      ${canDelete ? '' : '<p class="text-xs text-slate-500 mt-1">Eliminar solo es posible si no tiene resultados ni pagos. Si no, use Cancelar: queda el registro pero no cuenta.</p>'}`,
     () => {
       const name = C.tidyText($('eo-name').value); if (!name) { showToast('Escriba el nombre.', 'warning'); return false; }
       const tests = [...document.querySelectorAll('.eo-test')].filter(c => c.checked).map(c => c.value);
@@ -1545,7 +1556,7 @@
       if (state.selectedOrderId === id) state.selectedOrderId = null;
       const m = $('feature-modal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
       saveState(); renderAll();
-      if (!state.selectedOrderId && $('results-workspace')) $('results-workspace').innerHTML = '<p class="text-center py-16 text-sm text-slate-400">Seleccione una orden.</p>';
+      if (!state.selectedOrderId && $('results-workspace')) $('results-workspace').innerHTML = '<p class="text-center py-16 text-sm text-slate-500">Seleccione una orden.</p>';
       showToast(`Orden ${id} eliminada.`);
     });
   };
@@ -1631,7 +1642,7 @@
     return `<div class="text-xs text-slate-700 mt-1 flex flex-wrap items-center gap-2"><i class="fa-solid fa-people-roof text-brand-700"></i>
       ${others.length ? `Familia: ${others.map(m => `<button class="underline" onclick="Features.showPatient('${esc(m.key)}')">${esc(m.name)}</button>`).join(', ')} · gastan juntos ${money(fam.spent)}
         <button class="text-rose-700 hover:underline" onclick="Features.leaveFamily('${esc(p.key)}')">Quitar a ${esc(p.name)} de la familia</button>`
-      : '<span class="text-slate-400">Sin familia registrada.</span>'}
+      : '<span class="text-slate-500">Sin familia registrada.</span>'}
       <input list="family-suggestions" placeholder="Agregar familiar…" class="px-2 py-1 rounded-lg border border-slate-300 text-xs w-48" onchange="Features.joinFamily('${esc(p.key)}', this.value)"></div>`;
   };
   F.joinFamily = function (key, value) {
@@ -1658,11 +1669,11 @@
     const used = id => state.orders.filter(o => o.promoId === id && !C.isCancelled(o)).length;
     el.innerHTML = list.length ? list.map(p => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 text-xs">
       <span><strong class="text-sm">${esc(p.name)}</strong> · −${p.pct}% ${p.kind === 'family' ? `al familiar que viene ${p.withinDays ? `dentro de ${p.withinDays} días` : 'el mismo día'}` : 'en toda la orden (sin cargo a domicilio)'}
-        <br><span class="text-slate-500">${p.start || p.end ? `${esc(p.start || '…')} a ${esc(p.end || '…')}` : 'Sin fechas'} · ${C.promoActive(p, d) ? '<span class="text-emerald-700 font-semibold">Activa hoy</span>' : '<span class="text-slate-400">No activa hoy</span>'} · ${used(p.id) ? `usada ${used(p.id)} ${used(p.id) === 1 ? 'vez' : 'veces'}` : 'sin usar'}</span></span>
+        <br><span class="text-slate-500">${p.start || p.end ? `${esc(p.start || '…')} a ${esc(p.end || '…')}` : 'Sin fechas'} · ${C.promoActive(p, d) ? '<span class="text-emerald-700 font-semibold">Activa hoy</span>' : '<span class="text-slate-500">No activa hoy</span>'} · ${used(p.id) ? `usada ${used(p.id)} ${used(p.id) === 1 ? 'vez' : 'veces'}` : 'sin usar'}</span></span>
       <span class="flex gap-2"><button class="text-brand-700 font-semibold hover:underline" onclick="Features.editPromo('${esc(p.id)}')">Editar</button>
       <button class="text-slate-600 hover:underline" onclick="Features.togglePromo('${esc(p.id)}')">${p.active === false ? 'Encender' : 'Apagar'}</button>
       ${used(p.id) ? '' : `<button class="text-rose-700 hover:underline" onclick="Features.deletePromo('${esc(p.id)}')">Borrar</button>`}</span></div>`).join('')
-      : '<p class="text-xs text-slate-400">Aún no hay promociones.</p>';
+      : '<p class="text-xs text-slate-500">Aún no hay promociones.</p>';
   };
   const savePromos = list => { state.settings.promos = list; saveState(); renderAll(); };
   F.editPromo = function (id) {
@@ -1676,7 +1687,7 @@
         <div class="grid grid-cols-2 gap-3">${field('Descuento %', 'pr-pct', p.pct, 'type="number" min="1" max="100"')}
           <span id="pr-days-wrap">${field('Días para venir (0 = mismo día)', 'pr-days', p.withinDays || 0, 'type="number" min="0" max="365"')}</span>
           ${field('Desde (opcional)', 'pr-start', p.start, 'type="date"')}${field('Hasta (opcional)', 'pr-end', p.end, 'type="date"')}</div>
-        <p class="text-[11px] text-slate-500">El descuento se aplica a los estudios, no al cargo de toma a domicilio. Una orden lleva una sola promoción.</p>
+        <p class="text-xs text-slate-500">El descuento se aplica a los estudios, no al cargo de toma a domicilio. Una orden lleva una sola promoción.</p>
       </div>`, () => {
       const name = $('pr-name').value.trim(), pct = Math.round(Number($('pr-pct').value));
       if (!name || !(pct > 0 && pct <= 100)) { showToast('Escriba nombre y un descuento de 1 a 100%.', 'warning'); return false; }
@@ -1705,10 +1716,10 @@
     const z = C.zoneReport(state.orders, from, to);
     const known = z.filter(r => r.colonia), unknown = z.find(r => !r.colonia);
     const totalPts = z.reduce((s, r) => s + r.patients, 0), max = Math.max(1, ...known.map(r => r.patients));
-    el.innerHTML = !z.length ? '<p class="text-sm text-slate-400">No hay órdenes en este periodo.</p>' : `
-      ${unknown ? `<p class="text-[11px] text-amber-700 mb-2">${unknown.patients} de ${totalPts} pacientes no tienen colonia capturada. Al capturarla en cada orden este reporte se vuelve más útil.</p>` : ''}
-      <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left py-1">Colonia</th><th class="text-left">CP</th><th class="hidden sm:table-cell"></th><th class="px-2">Pacientes</th><th class="px-2">Nuevos</th><th class="px-2">Órdenes</th><th class="px-2 text-right">Ingreso</th><th class="px-2">Domicilio</th>${geo && geo.lab ? '<th class="px-2">Km</th>' : ''}</tr></thead><tbody>
-      ${z.map(r => `<tr class="border-t border-slate-100"><td class="py-1.5 text-xs font-medium ${r.colonia ? 'text-slate-800' : 'text-slate-400 italic'}">${esc(r.colonia || 'Sin colonia')}</td><td class="text-xs text-slate-500">${esc(r.cp)}</td>
+    el.innerHTML = !z.length ? '<p class="text-sm text-slate-500">No hay órdenes en este periodo.</p>' : `
+      ${unknown ? `<p class="text-xs text-amber-700 mb-2">${unknown.patients} de ${totalPts} pacientes no tienen colonia capturada. Al capturarla en cada orden este reporte se vuelve más útil.</p>` : ''}
+      <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-[11px] uppercase text-slate-500"><tr><th class="text-left py-1">Colonia</th><th class="text-left">CP</th><th class="hidden sm:table-cell"></th><th class="px-2">Pacientes</th><th class="px-2">Nuevos</th><th class="px-2">Órdenes</th><th class="px-2 text-right">Ingreso</th><th class="px-2">Domicilio</th>${geo && geo.lab ? '<th class="px-2">Km</th>' : ''}</tr></thead><tbody>
+      ${z.map(r => `<tr class="border-t border-slate-100"><td class="py-1.5 text-xs font-medium ${r.colonia ? 'text-slate-800' : 'text-slate-500 italic'}">${esc(r.colonia || 'Sin colonia')}</td><td class="text-xs text-slate-500">${esc(r.cp)}</td>
         <td class="w-1/4 min-w-[80px] hidden sm:table-cell">${r.colonia ? `<div class="h-2 rounded bg-teal-600" style="width:${Math.max(4, r.patients / max * 100).toFixed(0)}%"></div>` : ''}</td>
         <td class="text-center font-bold">${r.patients}</td><td class="text-center text-emerald-700">${r.newPatients}</td><td class="text-center">${r.orders}</td><td class="text-right px-2">${money(r.revenue)}</td><td class="text-center">${r.homeDraws || ''}</td>${geo && geo.lab ? `<td class="text-center text-xs text-slate-500">${r.colonia && F.colGeo(r.key) ? C.distanceKm(geo.lab, F.colGeo(r.key)) : ''}</td>` : ''}</tr>`).join('')}
       </tbody></table></div>`;
@@ -1717,8 +1728,8 @@
     if (ab) ab.innerHTML = `<i class="fa-solid fa-broom"></i> Ordenar nombres y colonias${sim ? ` <span class="bg-amber-400 text-slate-900 rounded-full px-1.5">${sim}</span>` : ''}`;
     if (map) F.drawMap(); else if (geo && geo.lab) renderDistanceBands(z.filter(r => r.colonia));
     const pel = $('promo-report');
-    if (pel) pel.innerHTML = !pr.length ? '<p class="text-xs text-slate-400">Ninguna promoción usada en este periodo. Créelas en Configuración → Promociones.</p>'
-      : `<table class="w-full text-sm"><thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left py-1">Promoción</th><th>Usos</th><th>Pacientes nuevos</th><th class="text-right">Descuento dado</th><th class="text-right">Ingreso</th></tr></thead><tbody>
+    if (pel) pel.innerHTML = !pr.length ? '<p class="text-xs text-slate-500">Ninguna promoción usada en este periodo. Créelas en Configuración → Promociones.</p>'
+      : `<table class="w-full text-sm"><thead class="text-[11px] uppercase text-slate-500"><tr><th class="text-left py-1">Promoción</th><th>Usos</th><th>Pacientes nuevos</th><th class="text-right">Descuento dado</th><th class="text-right">Ingreso</th></tr></thead><tbody>
         ${pr.map(r => `<tr class="border-t border-slate-100"><td class="py-1.5 text-xs font-medium">${esc(r.name)}</td><td class="text-center">${r.uses}</td><td class="text-center text-emerald-700 font-semibold">${r.newPatients}</td><td class="text-right text-rose-700">${money(r.discount)}</td><td class="text-right">${money(r.revenue)}</td></tr>`).join('')}</tbody></table>`;
   };
   /** CSV that Google My Maps can import: one pin per colonia, sized by patients. */
@@ -1739,15 +1750,15 @@
     formModal('Ordenar nombres y colonias', `
       <p class="text-xs text-slate-600 mb-3">Desde ahora la app ya guarda los nombres y colonias ordenados al registrar. Esto arregla lo que ya estaba capturado.</p>
       <label class="flex gap-2 text-sm mb-2"><input id="td-names" type="checkbox" ${names.length ? 'checked' : 'disabled'} class="w-4 h-4 mt-0.5 accent-teal-700">
-        <span><strong>${names.length}</strong> nombre(s) en minúsculas, MAYÚSCULAS o con espacios de más.${names.length ? `<br><span class="text-[11px] text-slate-500">${ex(names, o => o.patientName, o => C.tidyText(o.patientName))}</span>` : ''}</span></label>
+        <span><strong>${names.length}</strong> nombre(s) en minúsculas, MAYÚSCULAS o con espacios de más.${names.length ? `<br><span class="text-xs text-slate-500">${ex(names, o => o.patientName, o => C.tidyText(o.patientName))}</span>` : ''}</span></label>
       <label class="flex gap-2 text-sm mb-2"><input id="td-cols" type="checkbox" ${cols.length ? 'checked' : 'disabled'} class="w-4 h-4 mt-0.5 accent-teal-700">
-        <span><strong>${cols.length}</strong> orden(es) con una colonia escrita distinto a la forma más usada.${cols.length ? `<br><span class="text-[11px] text-slate-500">${ex(cols, o => o.colonia, o => C.canonicalColonia(state.orders, o.colonia))}</span>` : ''}</span></label>
+        <span><strong>${cols.length}</strong> orden(es) con una colonia escrita distinto a la forma más usada.${cols.length ? `<br><span class="text-xs text-slate-500">${ex(cols, o => o.colonia, o => C.canonicalColonia(state.orders, o.colonia))}</span>` : ''}</span></label>
       <h4 class="font-bold text-sm mt-4 mb-1">¿Son la misma colonia?</h4>
-      <p class="text-[11px] text-slate-500 mb-2">Nombres parecidos, probablemente con una letra mal escrita. Marque solo los que sí son la misma.</p>
+      <p class="text-xs text-slate-500 mb-2">Nombres parecidos, probablemente con una letra mal escrita. Marque solo los que sí son la misma.</p>
       ${groups.length ? groups.map((g, i) => `<label class="flex gap-2 text-sm border-t border-slate-100 py-2"><input type="checkbox" class="td-group w-4 h-4 mt-0.5 accent-teal-700" data-i="${i}">
-        <span>${g.members.map(m => `<strong>${esc(m.spelling)}</strong> <span class="text-slate-400">(${m.count})</span>`).join(' · ')}<br>
-        <span class="text-[11px] text-slate-500">Unir como</span> <select class="td-as text-xs border border-slate-300 rounded px-1" data-i="${i}">${g.members.map(m => `<option>${esc(m.spelling)}</option>`).join('')}</select></span></label>`).join('')
-        : '<p class="text-xs text-slate-400">No se encontraron colonias parecidas.</p>'}`, () => {
+        <span>${g.members.map(m => `<strong>${esc(m.spelling)}</strong> <span class="text-slate-500">(${m.count})</span>`).join(' · ')}<br>
+        <span class="text-xs text-slate-500">Unir como</span> <select class="td-as text-xs border border-slate-300 rounded px-1" data-i="${i}">${g.members.map(m => `<option>${esc(m.spelling)}</option>`).join('')}</select></span></label>`).join('')
+        : '<p class="text-xs text-slate-500">No se encontraron colonias parecidas.</p>'}`, () => {
       let n = 0;
       if ($('td-names')?.checked) names.forEach(o => { o.patientName = C.tidyText(o.patientName); n++; });
       if ($('td-cols')?.checked) { const fix = cols.map(o => [o, C.canonicalColonia(state.orders, o.colonia)]); fix.forEach(([o, c]) => { o.colonia = c; n++; }); }
@@ -1778,7 +1789,7 @@
   }
   function renderNet() {
     const el = $('net-pill'); if (!el) return;
-    el.className = `inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold px-2.5 py-1.5 rounded-full ${F.online ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-300'}`;
+    el.className = `inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold px-2.5 py-1.5 rounded-full ${F.online ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-300'}`;
     el.innerHTML = `<span class="w-2 h-2 rounded-full ${F.online ? 'bg-emerald-500' : 'bg-slate-400'}"></span><span>${F.online ? 'En línea' : 'Sin internet'}</span>`;
     el.title = F.online ? 'Hay internet: WhatsApp, mapa, nube y Drive funcionan.' : 'Sin internet: todo se guarda en este equipo. WhatsApp, el mapa y la sincronización esperan a que vuelva.';
     const mb = $('zones-map-btn'); if (mb) mb.disabled = !F.online;
@@ -1818,7 +1829,7 @@
     await loadCss('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css');
     await loadJs('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js');
   }
-  const mapMsg = (t, kind) => { const el = $('zones-map-msg'); if (el) { el.textContent = t; el.className = `text-[11px] mt-1 ${kind === 'warn' ? 'text-amber-700' : 'text-slate-500'}`; } };
+  const mapMsg = (t, kind) => { const el = $('zones-map-msg'); if (el) { el.textContent = t; el.className = `text-xs mt-1 ${kind === 'warn' ? 'text-amber-700' : 'text-slate-500'}`; } };
   F.openMap = async function () {
     if (!F.online) { F.explainNet(); return; }
     const box = $('zones-map-wrap'); if (!box) return;
@@ -1900,8 +1911,8 @@
     const bands = [[0, 2, 'Menos de 2 km'], [2, 5, '2 a 5 km'], [5, 10, '5 a 10 km'], [10, 1e9, 'Más de 10 km']].map(b => ({ label: b[2], min: b[0], max: b[1], n: 0, nw: 0 }));
     let located = 0;
     z.forEach(r => { const g = F.colGeo(r.key); if (!g) return; const km = C.distanceKm(geo.lab, g); const b = bands.find(x => km >= x.min && km < x.max); b.n += r.patients; b.nw += r.newPatients; located += r.patients; });
-    el.innerHTML = !located ? '' : `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">${bands.map(b => `<div class="rounded-xl border border-slate-200 p-2"><p class="text-[10px] uppercase text-slate-500">${b.label}</p>
-      <p class="text-lg font-extrabold text-slate-900">${Math.round(b.n / located * 100)}%</p><p class="text-[11px] text-slate-500">${b.n} pacientes · ${b.nw} nuevos</p></div>`).join('')}</div>`;
+    el.innerHTML = !located ? '' : `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">${bands.map(b => `<div class="rounded-xl border border-slate-200 p-2"><p class="text-[11px] uppercase text-slate-500">${b.label}</p>
+      <p class="text-lg font-extrabold text-slate-900">${Math.round(b.n / located * 100)}%</p><p class="text-xs text-slate-500">${b.n} pacientes · ${b.nw} nuevos</p></div>`).join('')}</div>`;
   }
 
   // ==================== 26. GASTOS DEL LOCAL ====================
@@ -1932,7 +1943,7 @@
     const once = e.items.filter(x => x.kind === 'once').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const homeFees = state.orders.filter(o => o.homeDraw && !C.isCancelled(o) && (o.date || '').startsWith(m)).reduce((s2, o) => s2 + (o.fee != null ? Number(o.fee) : Number(state.settings.homeDrawFee || 0)), 0);
     const transport = (e.byCategory.find(c => c.category === 'Gasolina y transporte') || {}).amount || 0;
-    const card = (label, value, sub, cls) => `<div class="rounded-xl border border-slate-200 bg-white p-3"><p class="text-[11px] uppercase text-slate-500 font-semibold">${label}</p><p class="text-xl font-extrabold ${cls || 'text-slate-900'}">${value}</p><p class="text-[11px] text-slate-500">${sub || ''}</p></div>`;
+    const card = (label, value, sub, cls) => `<div class="rounded-xl border border-slate-200 bg-white p-3"><p class="text-xs uppercase text-slate-500 font-semibold">${label}</p><p class="text-xl font-extrabold ${cls || 'text-slate-900'}">${value}</p><p class="text-xs text-slate-500">${sub || ''}</p></div>`;
     const months = []; let mm2 = m; for (let i = 0; i < 6; i++) { months.unshift(mm2); mm2 = (([y, mo]) => mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`)(mm2.split('-').map(Number)); }
     const hist = months.map(x => { const rr = monthReport(x), ee = C.expensesForMonth(state.expenses, x).total; return { m: x, rev: rr.revenue, margin: rr.margin, exp: ee, real: Math.round(rr.margin - ee) }; });
     const maxH = Math.max(1, ...hist.map(h => Math.max(h.rev, h.exp)));
@@ -1967,48 +1978,48 @@
             <label class="text-xs font-semibold text-slate-700">¿Cada cuánto se paga?<select id="exp-freq" onchange="Features.syncExpKind()" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
               <option value="1">Cada mes</option><option value="2">Cada 2 meses (bimestral)</option><option value="0">Una sola vez</option></select></label>
             <label id="exp-fixed-wrap" class="col-span-2 flex items-center gap-2 text-xs text-slate-700"><input id="exp-fixed" type="checkbox" onchange="Features.syncExpKind()" class="w-4 h-4 accent-teal-700">
-              <span>Siempre el mismo monto: se captura una vez y se repite solo. <span class="text-slate-400">Si cambia con cada recibo (luz, gas), déjelo sin marcar y capture cada recibo.</span></span></label>
+              <span>Siempre el mismo monto: se captura una vez y se repite solo. <span class="text-slate-500">Si cambia con cada recibo (luz, gas), déjelo sin marcar y capture cada recibo.</span></span></label>
             <label id="exp-date-wrap" class="text-xs font-semibold text-slate-700">Fecha<input id="exp-date" type="date" value="${today()}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
             <label id="exp-from-wrap" class="text-xs font-semibold text-slate-700">Desde el mes<input id="exp-from" type="month" value="${esc(m)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
-            <label id="exp-due-wrap" class="text-xs font-semibold text-slate-700">Día de pago <span class="font-normal text-slate-400">(para avisarle)</span><input id="exp-due" type="number" min="1" max="31" inputmode="numeric" placeholder="Ej. 5" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
+            <label id="exp-due-wrap" class="text-xs font-semibold text-slate-700">Día de pago <span class="font-normal text-slate-500">(para avisarle)</span><input id="exp-due" type="number" min="1" max="31" inputmode="numeric" placeholder="Ej. 5" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
             <label class="col-span-2 text-xs font-semibold text-slate-700">Nota (opcional)<input id="exp-note" placeholder="Ej. recibo bimestral CFE" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
           </div>
           <button type="button" onclick="Features.addExpense()" class="${BTN} bg-brand-700 text-white"><i class="fa-solid fa-plus"></i> Guardar gasto</button>
-          <p id="exp-hint" class="text-[11px] text-slate-500"></p>
+          <p id="exp-hint" class="text-xs text-slate-500"></p>
         </div>
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
           <h4 class="font-bold text-slate-900 mb-2">Gastos de ${esc(monthName(m))} por tipo</h4>
-          ${e.byCategory.length ? e.byCategory.map(c => `<div class="flex items-center gap-2 text-xs my-1.5"><i class="fa-solid ${catIcon(c.category)} w-4 text-slate-400"></i><span class="w-36 truncate">${esc(c.category)}</span>
+          ${e.byCategory.length ? e.byCategory.map(c => `<div class="flex items-center gap-2 text-xs my-1.5"><i class="fa-solid ${catIcon(c.category)} w-4 text-slate-500"></i><span class="w-36 truncate">${esc(c.category)}</span>
             <div class="flex-1 bg-slate-100 rounded h-3"><div class="bg-rose-400 h-3 rounded" style="width:${Math.round(c.amount / e.total * 100)}%"></div></div><span class="w-20 text-right font-semibold">${money(c.amount)}</span></div>`).join('')
-            : '<p class="text-xs text-slate-400">Sin gastos este mes.</p>'}
+            : '<p class="text-xs text-slate-500">Sin gastos este mes.</p>'}
         </div>
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
         <h4 class="font-bold text-slate-900 mb-1">Gastos fijos de cada mes</h4>
         ${monthly.length ? monthly.map(x => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 text-sm">
-          <span><i class="fa-solid ${catIcon(x.category)} text-slate-400 w-5"></i> <strong>${esc(x.category)}</strong> ${Number(x.every) === 2 ? `${money(x.amount)} cada 2 meses <span class="text-xs text-slate-500">(${money(x.amount / 2)} al mes)</span>` : `${money(x.amount)} al mes`} <span class="text-xs text-slate-500">desde ${esc(shortM(x.from))}${x.to ? ` hasta ${esc(shortM(x.to))}` : ''}${x.note ? ' · ' + esc(x.note) : ''}</span></span>
+          <span><i class="fa-solid ${catIcon(x.category)} text-slate-500 w-5"></i> <strong>${esc(x.category)}</strong> ${Number(x.every) === 2 ? `${money(x.amount)} cada 2 meses <span class="text-xs text-slate-500">(${money(x.amount / 2)} al mes)</span>` : `${money(x.amount)} al mes`} <span class="text-xs text-slate-500">desde ${esc(shortM(x.from))}${x.to ? ` hasta ${esc(shortM(x.to))}` : ''}${x.note ? ' · ' + esc(x.note) : ''}</span></span>
           <span class="flex flex-wrap gap-3 text-xs"><button class="${x.dueDay ? 'text-slate-600' : 'text-amber-700'} hover:underline" onclick="Features.setDueDay('${esc(x.id)}')"><i class="fa-regular fa-bell"></i> ${x.dueDay ? `Se paga el día ${Number(x.dueDay)}` : 'Avisarme el día de pago'}</button>
           <button class="text-brand-700 font-semibold hover:underline" onclick="Features.changeExpense('${esc(x.id)}')">Cambiar monto</button>
           <button class="text-slate-600 hover:underline" onclick="Features.stopExpense('${esc(x.id)}')">Ya no se paga</button>
           <button class="text-rose-700 hover:underline" onclick="Features.deleteExpense('${esc(x.id)}')">Borrar</button></span></div>`).join('')
-          : '<p class="text-xs text-slate-400">Aún no hay. Empiece por la renta.</p>'}
+          : '<p class="text-xs text-slate-500">Aún no hay. Empiece por la renta.</p>'}
         ${ended.length ? `<details class="mt-2 text-xs text-slate-500"><summary class="cursor-pointer">Gastos que ya terminaron (${ended.length})</summary>${ended.map(x => `<p class="py-0.5">${esc(x.category)} ${money(x.amount)} · ${esc(shortM(x.from))} a ${esc(shortM(x.to))}</p>`).join('')}</details>` : ''}
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
         <h4 class="font-bold text-slate-900 mb-1">Otros gastos de ${esc(monthName(m))}</h4>
         ${once.length ? once.map(x => `<div class="flex items-center justify-between gap-2 border-t border-slate-100 py-1.5 text-sm">
-          <span><i class="fa-solid ${catIcon(x.category)} text-slate-400 w-5"></i> ${esc(x.date)} · <strong>${esc(x.category)}</strong>${x.note ? ` <span class="text-xs text-slate-500">${esc(x.note)}</span>` : ''}</span>
-          <span class="flex items-center gap-3"><span class="font-semibold text-right">${money(x.amount)}${Number(x.months) === 2 ? `<span class="block text-[10px] font-normal text-slate-500">bimestral · ${money(x.amount / 2)} en este mes</span>` : ''}</span><button class="text-rose-700 text-xs hover:underline" onclick="Features.deleteExpense('${esc(x.id)}')">Borrar</button></span></div>`).join('')
-          : '<p class="text-xs text-slate-400">Ninguno.</p>'}
+          <span><i class="fa-solid ${catIcon(x.category)} text-slate-500 w-5"></i> ${esc(x.date)} · <strong>${esc(x.category)}</strong>${x.note ? ` <span class="text-xs text-slate-500">${esc(x.note)}</span>` : ''}</span>
+          <span class="flex items-center gap-3"><span class="font-semibold text-right">${money(x.amount)}${Number(x.months) === 2 ? `<span class="block text-[11px] font-normal text-slate-500">bimestral · ${money(x.amount / 2)} en este mes</span>` : ''}</span><button class="text-rose-700 text-xs hover:underline" onclick="Features.deleteExpense('${esc(x.id)}')">Borrar</button></span></div>`).join('')
+          : '<p class="text-xs text-slate-500">Ninguno.</p>'}
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm overflow-x-auto">
         <h4 class="font-bold text-slate-900 mb-2">Últimos 6 meses</h4>
-        <table class="w-full text-sm"><thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left py-1">Mes</th><th class="text-right">Ingreso</th><th class="text-right">Ganancia estudios</th><th class="text-right">Gastos del local</th><th class="text-right">Ganancia real</th><th class="w-1/4 hidden sm:table-cell"></th></tr></thead><tbody>
+        <table class="w-full text-sm"><thead class="text-[11px] uppercase text-slate-500"><tr><th class="text-left py-1">Mes</th><th class="text-right">Ingreso</th><th class="text-right">Ganancia estudios</th><th class="text-right">Gastos del local</th><th class="text-right">Ganancia real</th><th class="w-1/4 hidden sm:table-cell"></th></tr></thead><tbody>
         ${hist.map(h => `<tr class="border-t border-slate-100 ${h.m === m ? 'bg-teal-50/60' : ''}"><td class="py-1.5 text-xs">${esc(shortM(h.m))}</td><td class="text-right">${money(h.rev)}</td><td class="text-right text-slate-600">${money(h.margin)}</td><td class="text-right text-rose-700">${money(h.exp)}</td>
           <td class="text-right font-bold ${h.real < 0 ? 'text-rose-700' : 'text-emerald-700'}">${money(h.real)}</td>
           <td class="hidden sm:table-cell pl-3"><div class="h-2 rounded bg-teal-500 mb-0.5" style="width:${Math.round(h.rev / maxH * 100)}%"></div><div class="h-2 rounded bg-rose-400" style="width:${Math.round(h.exp / maxH * 100)}%"></div></td></tr>`).join('')}
         </tbody></table>
-        <p class="text-[11px] text-slate-400 mt-1">Verde = ingreso, rojo = gastos del local. La ganancia de estudios ya descuenta reactivos y tubos.</p>
+        <p class="text-xs text-slate-500 mt-1">Verde = ingreso, rojo = gastos del local. La ganancia de estudios ya descuenta reactivos y tubos.</p>
       </div>`;
     applyExpDefaults();
   };
@@ -2112,7 +2123,7 @@
     if (oh.perStudy == null) { el.innerHTML = box('<p class="text-sm text-slate-500 mt-1">Aún no hay estudios en los últimos 3 meses para repartir los gastos.</p>'); return; }
     const rows = C.priceCheck(state.catalog, state.inventory, oh.perStudy), noCost = rows.filter(r => !r.material).length, vol = C.priceVolume(rows, oh);
     const bad = vol.problem === 'volume' ? [] : rows.filter(r => r.status !== 'ok');
-    const tag = { loses: '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">PIERDE</span>', short: '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">NO CUBRE</span>', ok: '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">BIEN</span>' };
+    const tag = { loses: '<span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">PIERDE</span>', short: '<span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">NO CUBRE</span>', ok: '<span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">BIEN</span>' };
     const row = r => `<div class="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_repeat(4,6rem)_auto] gap-x-3 gap-y-0.5 items-center border-t border-slate-100 py-2 text-sm">
         <span class="font-semibold text-slate-800">${tag[r.status]} ${esc(r.name)}</span>
         <span class="sm:hidden text-right font-bold ${r.real < 0 ? 'text-rose-700' : 'text-emerald-700'}">${money(r.real)}</span>
@@ -2121,14 +2132,14 @@
         <span class="col-span-2 sm:col-span-1 text-xs text-slate-500 sm:text-right"><span class="sm:hidden">Cobra ${money(r.price)} · material ${money(r.material)} · local ${money(r.share)}. </span>${r.status !== 'ok' && vol.problem !== 'volume' ? `<button type="button" class="text-brand-700 font-semibold underline" onclick="Features.useSuggested('${esc(r.id)}', ${r.suggested})">Subir a ${money(r.suggested)}</button>` : ''}</span></div>`;
     el.innerHTML = box(`
       <p class="text-xs text-slate-500 mt-1 mb-2">Cada estudio carga ${money(oh.perStudy)} de renta, luz y demás (gastos de los últimos 3 meses ÷ ${oh.studies} estudios). "Queda" es lo que deja después de material y local.${noCost ? ` <span class="text-amber-700">${noCost} estudio(s) no tienen costo de reactivo: póngalo abajo para que el cálculo sea real.</span>` : ''}</p>
-      <div class="hidden sm:grid grid-cols-[1fr_repeat(4,6rem)_auto] gap-x-3 text-[10px] uppercase font-semibold text-slate-500"><span>Estudio</span><span class="text-right">Precio</span><span class="text-right">Material</span><span class="text-right">Local</span><span class="text-right">Queda</span><span></span></div>
+      <div class="hidden sm:grid grid-cols-[1fr_repeat(4,6rem)_auto] gap-x-3 text-[11px] uppercase font-semibold text-slate-500"><span>Estudio</span><span class="text-right">Precio</span><span class="text-right">Material</span><span class="text-right">Local</span><span class="text-right">Queda</span><span></span></div>
       ${vol.problem === 'volume' ? `<div class="rounded-xl bg-sky-50 border border-sky-200 text-sky-950 text-sm p-3 my-2">
           <p class="font-bold">El problema no son los precios: faltan estudios.</p>
           <p class="mt-1">Hoy se hacen unos <strong>${vol.perMonth}</strong> estudios al mes y los gastos del local se reparten entre muy pocos. Con lo que deja en promedio cada estudio (${money(vol.avgProfit)}), hacen falta unos <strong>${vol.neededPerMonth} estudios al mes</strong> para cubrir el local. Subir precios espantaría pacientes; mejor promociones, médicos que refieran y tomas a domicilio.</p></div>
         <details class="mt-1"><summary class="text-xs text-slate-500 cursor-pointer py-1">Ver cada estudio</summary>${rows.map(row).join('')}</details>`
         : `${bad.length ? bad.map(row).join('') : '<p class="text-sm text-emerald-700 py-2"><i class="fa-solid fa-circle-check"></i> Todos los estudios cubren su material y su parte del local.</p>'}
       ${rows.length > bad.length ? `<details class="mt-1"><summary class="text-xs text-slate-500 cursor-pointer py-1">Ver los ${rows.length - bad.length} que están bien</summary>${rows.filter(r => r.status === 'ok').map(row).join('')}</details>` : ''}`}
-      <p class="text-[11px] text-slate-400 mt-2">Precio sugerido = material + parte del local + 25% de ganancia, redondeado a $10. Compárelo también con lo que cobran otros laboratorios de la zona.</p>`);
+      <p class="text-xs text-slate-500 mt-2">Precio sugerido = material + parte del local + 25% de ganancia, redondeado a $10. Compárelo también con lo que cobran otros laboratorios de la zona.</p>`);
   };
   F.useSuggested = function (id, price) {
     const t = state.catalog.find(x => x.id === id); if (!t) return;
@@ -2152,7 +2163,7 @@
     set('pos-name', v.patientName); set('pos-age', v.age ? Number(v.age) + Math.max(0, yrs) : ''); set('pos-sex', v.sex);
     set('pos-colonia', v.colonia); set('pos-cp', v.cp); set('pos-referral', v.referral); set('pos-blood', v.bloodType);
     $('pos-returning').innerHTML = `<p class="text-xs text-teal-800"><i class="fa-solid fa-circle-check"></i> Datos de la última visita (${esc(v.date || '')}). Revise la edad.</p>`;
-    F.familyHint(); if (typeof updatePOSTotal === 'function') updatePOSTotal();
+    F.familyHint(); F.updateConsentBox(); if (typeof updatePOSTotal === 'function') updatePOSTotal();
   };
   F.renderToday = function () {
     const el = $('today-strip'); if (!el) return;
@@ -2163,7 +2174,7 @@
     const r = C.monthlyReport(state.orders, state.payments, state.catalog, state.inventory, m), e = C.expensesForMonth(state.expenses, m), be = C.breakEven(r, e.total);
     const pct = be.breakEvenRevenue ? Math.min(100, Math.round(r.revenue / be.breakEvenRevenue * 100)) : null;
     const bad = priceRows().filter(x => x.status !== 'ok').length;
-    const tile = (label, value, sub, onclick, cls) => `<button type="button" onclick="${onclick}" class="text-left bg-white rounded-2xl border border-slate-200 shadow-sm p-3 active:scale-[.98] transition"><p class="text-[10px] uppercase font-semibold text-slate-500">${label}</p><p class="text-xl font-extrabold ${cls || 'text-slate-900'}">${value}</p><p class="text-[11px] text-slate-500 truncate">${sub}</p></button>`;
+    const tile = (label, value, sub, onclick, cls) => `<button type="button" onclick="${onclick}" class="text-left bg-white rounded-2xl border border-slate-200 shadow-sm p-3 active:scale-[.98] transition"><p class="text-[11px] uppercase font-semibold text-slate-500">${label}</p><p class="text-xl font-extrabold ${cls || 'text-slate-900'}">${value}</p><p class="text-xs text-slate-500 truncate">${sub}</p></button>`;
     el.innerHTML = `
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
         ${tile('Hoy', todays.length + (todays.length === 1 ? ' orden' : ' órdenes'), todays.length ? money(todays.reduce((t, o) => t + (Number(o.total) || 0), 0)) + ' vendido' : 'Toque + para registrar', "switchTab('orders')")}
@@ -2177,6 +2188,113 @@
     const rem = $('reminders-exp'); if (rem) rem.innerHTML = F.dueHTML();
   };
 
+
+
+  // ==================== AVISO DE PRIVACIDAD Y CONSENTIMIENTO ====================
+  // LFPDPPP (2025): health data is sensitive and needs express written consent. Asked once per patient,
+  // on a printed form she signs; the order records when. The suggested text is a starting point for her lawyer.
+  F.privacyDefault = function (S) {
+    S = S || F.S();
+    return [
+      `${S.labName}, con domicilio en ${S.address}, es responsable del uso y protección de sus datos personales. Responsable sanitario: ${S.qcName}.`,
+      `Datos que usamos: nombre, edad, sexo, teléfono, colonia y, si pide factura, sus datos fiscales. También datos personales sensibles: su información de salud, los estudios que solicita, sus muestras y sus resultados.`,
+      `Para qué los usamos (necesario): realizar sus estudios, entregarle sus resultados en persona, impresos o por WhatsApp, llevar su historial de resultados y cumplir obligaciones sanitarias y fiscales.`,
+      `Para qué los usamos (adicional, puede negarse): enviarle recordatorios de estudios y promociones por WhatsApp. Negarse no afecta su atención.`,
+      `Con quién los compartimos: con el laboratorio de referencia solo cuando su muestra se procesa fuera, con su médico si usted lo indica, y con autoridades cuando la ley lo exija. Sus datos se guardan en los equipos del laboratorio y en respaldos que pueden estar en servicios de Google (Drive o Firebase).`,
+      `Sus derechos: puede pedir acceder, corregir o cancelar sus datos, oponerse a su uso o retirar su consentimiento, llamando o escribiendo al ${S.phone} o en el laboratorio. Le responderemos en un máximo de 20 días hábiles. Cualquier cambio a este aviso se informará en el laboratorio.`
+    ].join('\n');
+  };
+  F.privacyText = S => ((S || F.S()).privacyNotice || F.privacyDefault(S));
+  F.usePrivacyDefault = function () { if ($('nom-privacy')) $('nom-privacy').value = F.privacyDefault(); showToast('Texto sugerido puesto. Revíselo con su abogado o contador y toque Guardar.'); };
+
+  function openPDF(blob, fname) {
+    const url = URL.createObjectURL(blob);
+    const w = window.open(url, '_blank');
+    if (!w) { const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); showToast('Formato descargado: ábralo e imprímalo.'); }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  /** Printable consent form. p = {name, phone, age, date, tests} for a patient, or nothing for a blank form. */
+  F.consentPDF = async function (p) {
+    const S = F.S(); p = p || {};
+    if (['labName', 'address', 'phone', 'qcName'].some(k => !String(S[k] || '').trim())) {
+      showToast('Complete primero los datos del laboratorio en Configuración: nombre, domicilio, teléfono y responsable sanitario.', 'warning'); return;
+    }
+    try {
+      const jsPDF = await loadJsPDF();
+      const doc = new jsPDF({ unit: 'mm', format: 'letter' });
+      let y = 18;
+      drawWatermark(doc); drawLogo(doc, 15, 9.5, 16);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(17, 94, 89); doc.text(pdfText(S.labName), 34, y);
+      doc.setFontSize(9); doc.setTextColor(60); doc.setFont('helvetica', 'normal');
+      doc.text(pdfText(`Responsable Sanitario: ${S.qcName} · Céd. Prof. ${S.cedula}`), 34, y += 6);
+      doc.text(pdfText(`${S.address} · Tel/WhatsApp ${S.phone}`), 34, y += 4.5);
+      if (S.avisoFuncionamiento) doc.text(pdfText(`Aviso de funcionamiento: ${S.avisoFuncionamiento}`), 34, y += 4.5);
+      doc.setDrawColor(15, 118, 110); doc.setLineWidth(0.6); doc.line(15, y += 4, 200, y);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(0);
+      doc.text('AVISO DE PRIVACIDAD Y CONSENTIMIENTO', 107.5, y += 8, { align: 'center' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(70);
+      doc.text(pdfText('para el uso de datos personales sensibles (Ley Federal de Protección de Datos Personales en Posesión de los Particulares)'), 107.5, y += 4.5, { align: 'center' });
+      y += 4;
+      const para = (txt, size, gap) => {
+        doc.setFontSize(size); const lines = doc.splitTextToSize(pdfText(txt), 185);
+        if (y + lines.length * size * 0.42 > 250) { doc.addPage(); drawWatermark(doc); y = 20; }
+        doc.text(lines, 15, y += 4, { lineHeightFactor: 1.3 }); y += (lines.length - 1) * size * 0.46 + (gap || 1.5);
+      };
+      doc.setTextColor(25);
+      F.privacyText(S).split('\n').filter(t => t.trim()).forEach(t => para(t, 9, 1.8));
+      // ---- consent
+      if (y > 175) { doc.addPage(); drawWatermark(doc); y = 20; }
+      doc.setDrawColor(200); doc.setLineWidth(0.3); doc.line(15, y += 3, 200, y);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text('CONSENTIMIENTO', 15, y += 6);
+      doc.setFont('helvetica', 'normal');
+      const blank = '______________________________________';
+      para(`Yo, ${p.name || blank}, leí este aviso de privacidad y doy mi consentimiento expreso para que ${S.labName} use mis datos personales, incluidos mis datos de salud, para las finalidades necesarias descritas arriba.`, 9.5, 2);
+      doc.setFontSize(9.5); y += 4;
+      doc.rect(15, y - 3, 3.5, 3.5); doc.text('Sí', 20, y); doc.rect(27, y - 3, 3.5, 3.5); doc.text('No', 32, y);
+      doc.text(pdfText('acepto recibir recordatorios y promociones por WhatsApp (finalidad adicional).'), 40, y);
+      const field = (label, value, x, w) => { doc.setTextColor(90); doc.setFontSize(8); doc.text(pdfText(label), x, y); doc.setTextColor(0); doc.setFontSize(10); doc.text(pdfText(value || ''), x, y + 5); doc.setDrawColor(150); doc.line(x, y + 6.2, x + w, y + 6.2); };
+      y += 9; field('Nombre del paciente', p.name, 15, 110); field('Edad', p.age ? String(p.age) : '', 130, 20); field('Fecha', p.date, 155, 45);
+      y += 12; field('Teléfono', p.phone, 15, 50); field('Estudios', (p.tests || []).join(', ').slice(0, 70), 70, 130);
+      y += 12; field('Si es menor de edad o no puede firmar: nombre y parentesco del padre, madre o tutor', '', 15, 185);
+      y = Math.max(y + 26, 238);
+      doc.setDrawColor(60); doc.line(20, y, 95, y); doc.line(120, y, 195, y);
+      doc.setFontSize(8.5); doc.setTextColor(40);
+      doc.text('Firma del paciente o tutor', 57.5, y + 4.5, { align: 'center' }); doc.text('Nombre y firma de quien recibe', 157.5, y + 4.5, { align: 'center' });
+      doc.setFontSize(7.5); doc.setTextColor(120);
+      doc.text(pdfText('Original para el laboratorio: consérvelo con el expediente del paciente. Si el paciente lo pide, entréguele una copia.'), 107.5, 268, { align: 'center' });
+      const who = String(p.name || 'en_blanco').replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/g, '_');
+      openPDF(doc.output('blob'), `Consentimiento_${who}.pdf`);
+    } catch (e) { showToast(e.message || 'No se pudo crear el formato.', 'error'); }
+  };
+  F.consentForPOS = function () {
+    const v = id => ($(id)?.value || '').trim();
+    const d = new Date();
+    F.consentPDF({ name: C.tidyText(v('pos-name')), phone: v('pos-phone'), age: v('pos-age'),
+      date: `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`,
+      tests: state.posSelectedIds.map(id => (state.catalog.find(t => t.id === id) || {}).name).filter(Boolean) });
+  };
+  // Returning patient who already signed: no second signature needed.
+  F.updateConsentBox = function () {
+    const box = $('pos-consent'), note = $('pos-consent-note'); if (!box || !note) return;
+    const name = ($('pos-name')?.value || '').trim();
+    const prior = name ? C.consentFor(state.orders, C.patientKey({ patientName: name, phone: $('pos-phone')?.value || '' })) : null;
+    if (prior) {
+      box.checked = true; box.dataset.prior = '1';
+      note.innerHTML = `<span class="text-emerald-700 font-semibold">Ya firmó el ${esc(String(prior.at).slice(0, 10).split('-').reverse().join('/'))}.</span> No hace falta otra firma.`;
+    } else {
+      if (box.dataset.prior) { box.checked = false; delete box.dataset.prior; }
+      note.textContent = 'Obligatorio la primera vez que viene (ley de protección de datos). Imprima el formato, que lo firme y marque esta casilla.';
+    }
+  };
+  /** createOrder() asks this before saving. */
+  F.consentReady = function () {
+    const box = $('pos-consent'); if (!box || box.checked) return true;
+    showToast('Falta el consentimiento firmado. Imprima el formato, que el paciente lo firme y marque la casilla.', 'warning');
+    $('pos-consent-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('pos-consent-box')?.classList.add('ring-2', 'ring-amber-500');
+    return false;
+  };
 
   // ==================== VERSIÓN ====================
   // The version this device is really running = the ?v= of the features.js it loaded (bumped every release).
@@ -2266,6 +2384,7 @@
   F.init = function () {
     F.updateBMI();
     F.checkClock();
+    ['pos-phone', 'pos-name'].forEach(id => $(id)?.addEventListener('input', F.updateConsentBox)); F.updateConsentBox();
     F.checkUpdate(false);
     if (pinOn()) lock(); else armIdle();
     renderSettingsExtras();
