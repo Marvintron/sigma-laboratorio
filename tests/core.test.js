@@ -690,6 +690,20 @@
     eq(C.clockBehind(st, 1500000 - 60000), 0, 'small differences between devices are normal');
   });
 
+  test('tests for one sex only: Papanicolaou is for women, PSA for men', () => {
+    const pap = { id: 'pap', sex: 'F' }, psa = { id: 'psa', sex: 'M' }, bh = { id: 'bh' };
+    eq(C.sexMismatch(pap, 'Femenino'), false);
+    eq(C.sexMismatch(pap, 'Masculino'), true);
+    eq(C.sexMismatch(psa, 'Femenino'), true);
+    eq(C.sexMismatch(bh, 'Masculino'), false, 'tests without a rule are for everyone');
+    eq(C.sexMismatch(pap, ''), false, 'sex not captured yet: no warning');
+    // Installs that already have the test get the rule; one she removed by hand is not put back.
+    const st = C.emptyState(); st.catalog = [{ id: 'psa', name: 'PSA', params: [] }, { id: 'hcg', name: 'HCG', params: [], sex: '' }];
+    const changed = C.upgradeDefaultParams(st, [{ id: 'psa', sex: 'M', params: [] }, { id: 'hcg', sex: 'F', params: [] }]);
+    eq(st.catalog.map(t => t.sex), ['M', '']);
+    eq(changed, ['psa']);
+  });
+
   test('expense reminders: due day each month (or every 2 months), skip what was marked paid', () => {
     const exp = [{ id: 'renta', kind: 'monthly', category: 'Renta', amount: 4500, from: '2026-01', dueDay: 20 },
       { id: 'agua', kind: 'monthly', every: 2, category: 'Agua', amount: 360, from: '2026-11', dueDay: 15 },

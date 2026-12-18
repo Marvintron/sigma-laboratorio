@@ -472,16 +472,22 @@
       doc.setFillColor(241, 245, 249); doc.rect(15, y - 4, 185, 6, 'F');
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(0); doc.text(pdfText(t.name).slice(0, 95), 16, y); y += 6;
       (t.params || []).forEach(p => {
-        newPageIfNeeded(6);
         const val = (o.results || {})[p.key] || '';
         const ev = C.evaluateResult(p, val, o.sex);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(30);
+        // Long written results (e.g. Papanicolaou) wrap inside their column instead of running over the next one.
+        if (ev.flag) doc.setFont('helvetica', 'bold');
+        const vLines = doc.splitTextToSize(pdfText(val || 'Pendiente') + (ev.flag ? '  ' + FLAG_PDF[ev.flag] : ''), p.unit ? 38 : 62);
+        doc.setFont('helvetica', 'normal');
+        const rLines = doc.splitTextToSize(pdfText(ev.ref), 34).slice(0, 3);
+        const lines = Math.max(vLines.length, rLines.length);
+        newPageIfNeeded(2 + lines * 4);
         doc.text(pdfText(p.label).slice(0, 48), 17, y);
         if (ev.flag) { doc.setFont('helvetica', 'bold'); doc.setTextColor(190, 18, 60); }
-        doc.text(pdfText(val || 'Pendiente') + (ev.flag ? '  ' + FLAG_PDF[ev.flag] : ''), 100, y);
+        doc.text(vLines, 100, y, { lineHeightFactor: 1.2 });
         doc.setFont('helvetica', 'normal'); doc.setTextColor(30);
-        doc.text(pdfText(p.unit), 140, y); doc.text(pdfText(ev.ref).slice(0, 22), 165, y);
-        y += 5.5;
+        doc.text(pdfText(p.unit), 140, y); doc.text(rLines, 165, y, { lineHeightFactor: 1.2 });
+        y += 5.5 + (lines - 1) * 3.9;
         if (S.printNomNotes && p.note && val) { newPageIfNeeded(4); doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(110); doc.text(pdfText(p.note).slice(0, 120), 19, y - 1.5); y += 3.2; }
       });
       y += 2;

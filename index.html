@@ -221,7 +221,7 @@
         </button>
         <button onclick="switchTab('orders')" data-tab="orders" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-cash-register w-5 text-center text-slate-400"></i>
-          <span>Nueva Orden (POS)</span>
+          <span>Nueva Orden</span>
         </button>
         <button onclick="switchTab('results')" data-tab="results" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-file-medical w-5 text-center text-slate-400"></i>
@@ -521,7 +521,7 @@
               </div>
               <div class="">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Sexo *</label>
-                <select id="pos-sex" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600">
+                <select id="pos-sex" onchange="renderPOSCatalog()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600">
                   <option value="Femenino">Femenino</option>
                   <option value="Masculino">Masculino</option>
                 </select>
@@ -1091,8 +1091,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.16.1"></script>
-  <script src="cloud.js?v=3.16.1"></script>
+  <script src="core.js?v=3.17.0"></script>
+  <script src="cloud.js?v=3.17.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1162,10 +1162,10 @@
       { id: 'grupo_rh', name: 'Grupo Sanguíneo y Factor Rh', category: 'Hematología', fasting: 'No requiere ayuno', price: 120, consumable: 'tube_purple', params: [
         { key: 'rh_res', label: 'Grupo y Rh', unit: '', ref: 'A / B / AB / O (+/-)', options: ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] }
       ]},
-      { id: 'hcg', name: 'Prueba de Embarazo en Sangre (HCG Cuantitativa)', category: 'Endocrinología', fasting: 'No requiere ayuno', price: 260, consumable: 'tube_red', params: [
+      { id: 'hcg', name: 'Prueba de Embarazo en Sangre (HCG Cuantitativa)', sex: 'F', category: 'Endocrinología', fasting: 'No requiere ayuno', price: 260, consumable: 'tube_red', params: [
         { key: 'hcg', label: 'Beta-HCG', unit: 'mUI/mL', min: 0, max: 5, ref: '< 5 (No embarazo)' }
       ]},
-      { id: 'psa', name: 'Antígeno Prostático Específico (PSA)', category: 'Inmunología', fasting: 'Ayuno 8 hrs, abstinencia 48h', price: 340, consumable: 'tube_yellow', params: [
+      { id: 'psa', name: 'Antígeno Prostático Específico (PSA)', sex: 'M', category: 'Inmunología', fasting: 'Ayuno 8 hrs, abstinencia 48h', price: 340, consumable: 'tube_yellow', params: [
         { key: 'psa', label: 'PSA Total', unit: 'ng/mL', min: 0, max: 4.0, ref: '0.0 – 4.0', note: 'Referencia por edad: 40–49 < 2.5 · 50–59 < 3.5 · 60–69 < 4.5 · ≥ 70 < 6.5' }
       ]},
       { id: 'urico', name: 'Ácido Úrico', category: 'Química Clínica', fasting: 'Ayuno 8 hrs', price: 110, consumable: 'tube_yellow', params: [
@@ -1248,7 +1248,7 @@
       { id: 'vdrl', name: 'VDRL (Sífilis)', category: 'Inmunología', fasting: 'No requiere ayuno', price: 120, consumable: 'tube_red', params: [Q('vdrl', 'VDRL', 'No reactivo', NOREAC)] },
       { id: 'vih', name: 'VIH 1/2 (Prueba Rápida)', category: 'Inmunología', fasting: 'Requiere consentimiento informado del paciente', price: 250, consumable: 'tube_red', params: [Q('vih', 'VIH 1/2', 'No reactivo', NOREAC)] },
       { id: 'hbsag', name: 'Hepatitis B (Antígeno de Superficie HBsAg)', category: 'Inmunología', fasting: 'No requiere ayuno', price: 280, consumable: 'tube_red', params: [Q('hbsag', 'HBsAg', 'No reactivo', NOREAC)] },
-      { id: 'embarazo_orina', name: 'Prueba de Embarazo en Orina (Cualitativa)', category: 'Endocrinología', fasting: 'Primera orina de la mañana', price: 100, consumable: 'container_urine', params: [Q('hcg_o', 'hCG en orina', 'Negativo', POS_NEG)] },
+      { id: 'embarazo_orina', name: 'Prueba de Embarazo en Orina (Cualitativa)', sex: 'F', category: 'Endocrinología', fasting: 'Primera orina de la mañana', price: 100, consumable: 'container_urine', params: [Q('hcg_o', 'hCG en orina', 'Negativo', POS_NEG)] },
       { id: 'vitd', name: 'Vitamina D (25-OH)', category: 'Endocrinología', fasting: 'No requiere ayuno', price: 750, consumable: 'tube_red', params: [
         { key: 'vitd', label: '25-OH Vitamina D', unit: 'ng/mL', min: 30, max: 100, ref: '30 – 100 (suficiencia)' }
       ]},
@@ -1262,9 +1262,17 @@
         Q('uc_res', 'Desarrollo bacteriano', ['Sin desarrollo', '< 10,000 UFC/mL'], ['Sin desarrollo', '< 10,000 UFC/mL', '10,000 – 100,000 UFC/mL', '> 100,000 UFC/mL']),
         { key: 'uc_org', label: 'Microorganismo aislado', unit: '', ref: '—', options: ['E. coli', 'Klebsiella spp.', 'Proteus spp.', 'Enterococcus spp.', 'Staphylococcus saprophyticus'] }
       ]},
+      // Cervical cytology, Bethesda 2014 terms; screening per NOM-014-SSA2-1994 (women 25–64).
+      { id: 'pap', name: 'Papanicolaou (Citología Cervicovaginal)', sex: 'F', category: 'Citología', fasting: 'Sin menstruación; sin relaciones, duchas vaginales ni óvulos 48 hrs antes', price: 300, consumable: 'none', params: [
+        Q('pap_cal', 'Calidad de la muestra', ['Satisfactoria', 'Satisfactoria, sin zona de transformación'], ['Satisfactoria', 'Satisfactoria, sin zona de transformación', 'Insatisfactoria'], { ref: 'Satisfactoria' }),
+        Q('pap_int', 'Interpretación (Bethesda)', 'Negativo para lesión intraepitelial o malignidad (NILM)', ['Negativo para lesión intraepitelial o malignidad (NILM)', 'ASC-US: células escamosas atípicas de significado indeterminado', 'ASC-H: células escamosas atípicas, no se descarta lesión de alto grado', 'LSIL: lesión intraepitelial de bajo grado (VPH / NIC 1)', 'HSIL: lesión intraepitelial de alto grado (NIC 2-3)', 'Carcinoma epidermoide', 'AGC: células glandulares atípicas', 'Adenocarcinoma'], { ref: 'Negativo (NILM)', note: 'Sistema Bethesda 2014 · NOM-014-SSA2-1994' }),
+        Q('pap_mic', 'Microorganismos', 'No se observan', ['No se observan', 'Trichomonas vaginalis', 'Hongos compatibles con Candida spp.', 'Cambio en la flora sugestivo de vaginosis bacteriana', 'Actinomyces spp.', 'Cambios compatibles con virus del herpes simple']),
+        Q('pap_inf', 'Inflamación / cambios reactivos', ['Ausente', 'Leve'], ['Ausente', 'Leve', 'Moderada', 'Severa', 'Atrofia'], { ref: 'Ausente o leve' }),
+        { key: 'pap_rec', label: 'Recomendación', unit: '', ref: '—', options: ['Control anual; cada 3 años tras 2 resultados normales seguidos (NOM-014)', 'Repetir citología en 3 meses', 'Tratar infección y repetir citología', 'Referir a colposcopia'] }
+      ]},
       { id: 'sangre_oculta', name: 'Sangre Oculta en Heces', category: 'Coprología', fasting: 'Evitar carnes rojas 3 días antes', price: 150, consumable: 'container_urine', params: [Q('soh', 'Sangre oculta', 'Negativo', POS_NEG)] },
       { id: 'hpylori', name: 'Helicobacter pylori (Antígeno en Heces)', category: 'Coprología', fasting: 'Muestra reciente; suspender omeprazol 2 semanas si el médico lo autoriza', price: 380, consumable: 'container_urine', params: [Q('hpy', 'Antígeno H. pylori', 'Negativo', POS_NEG)] },
-      { id: 'pkg_prenatal', name: 'Paquete Prenatal (BH + Grupo Rh + Glucosa + EGO + VDRL + VIH)', category: 'Paquetes', fasting: 'Ayuno 8 hrs', price: 790, consumable: 'tube_purple', params: [
+      { id: 'pkg_prenatal', name: 'Paquete Prenatal (BH + Grupo Rh + Glucosa + EGO + VDRL + VIH)', sex: 'F', category: 'Paquetes', fasting: 'Ayuno 8 hrs', price: 790, consumable: 'tube_purple', params: [
         { key: 'pp_hb', label: 'Hemoglobina', unit: 'g/dL', min: 11.0, max: 15.5, ref: '≥ 11.0 (embarazo)', critLow: 7, critHigh: 20 },
         { key: 'pp_gluc', label: 'Glucosa en ayuno', unit: 'mg/dL', min: 60, max: 91, ref: '< 92 (embarazo)', critLow: 50, critHigh: 400 },
         { key: 'pp_grupo', label: 'Grupo y Rh', unit: '', ref: 'A / B / AB / O (+/-)', options: ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] },
@@ -2010,20 +2018,27 @@
       );
       el.innerHTML = items.map(t => {
         const selected = state.posSelectedIds.includes(t.id);
+        const only = t.sex === 'F' ? '<span class="ml-1 px-1.5 rounded bg-pink-50 text-pink-700 text-[10px] font-semibold">Solo mujeres</span>' : t.sex === 'M' ? '<span class="ml-1 px-1.5 rounded bg-sky-50 text-sky-700 text-[10px] font-semibold">Solo hombres</span>' : '';
+        const off = C.sexMismatch(t, document.getElementById('pos-sex')?.value) && !selected;
         return `
           <button type="button" onclick="togglePOSTest('${t.id}')" class="text-left border rounded-xl p-3 flex justify-between items-center gap-2 transition ${selected ? 'border-brand-700 bg-teal-50 ring-2 ring-brand-600/30' : 'border-slate-200 bg-white hover:border-slate-300'}">
             <div class="min-w-0">
               <p class="font-semibold text-xs text-slate-900 truncate">${esc(t.name)}</p>
-              <p class="text-[11px] text-slate-500">${esc(t.category)} · ${esc(t.fasting)}</p>
+              <p class="text-[11px] text-slate-500">${esc(t.category)}${only} · ${esc(t.fasting)}</p>
             </div>
-            <span class="font-bold text-xs whitespace-nowrap ${selected ? 'text-brand-800' : 'text-slate-700'}">${formatMXN(t.price)}</span>
+            <span class="font-bold text-xs whitespace-nowrap ${off ? 'opacity-40 ' : ''}${selected ? 'text-brand-800' : 'text-slate-700'}">${formatMXN(t.price)}</span>
           </button>`;
       }).join('');
       updatePOSTotal();
     }
 
+    const sexWord = s => s === 'F' ? 'mujeres' : 'hombres';
     function togglePOSTest(id) {
       const idx = state.posSelectedIds.indexOf(id);
+      const t = state.catalog.find(x => x.id === id);
+      if (idx === -1 && C.sexMismatch(t, document.getElementById('pos-sex')?.value)) {
+        showToast(`"${t.name}" es solo para ${sexWord(t.sex)}. Si el paciente es ${t.sex === 'F' ? 'mujer' : 'hombre'}, cambie primero "Sexo".`, 'warning'); return;
+      }
       if (idx === -1) state.posSelectedIds.push(id);
       else state.posSelectedIds.splice(idx, 1);
       renderPOSCatalog();
@@ -2080,6 +2095,9 @@
       const clinical = Features.readClinical();
 
       const selectedTests = state.posSelectedIds.map(id => state.catalog.find(t => t.id === id)).filter(Boolean);
+      // Sex may have been changed after picking the studies: catch e.g. a Papanicolaou on a man before it is saved.
+      const wrongSex = selectedTests.filter(t => C.sexMismatch(t, sex));
+      if (wrongSex.length) { showToast(`${wrongSex.map(t => t.name).join(', ')}: solo para ${sexWord(wrongSex[0].sex)}. Revise "Sexo" o quite el estudio.`, 'warning'); return; }
       const price = Features.posPrice(state.posSelectedIds, homeDraw ? Number(state.settings.homeDrawFee || 0) : 0);
       const total = price.total;
 
@@ -2800,7 +2818,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.16.1"></script>
+  <script src="features.js?v=3.17.0"></script>
 </body>
 
 </html>

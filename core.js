@@ -317,6 +317,11 @@
     if (r.min == null || r.max == null) return { flag: '', ref: r.ref, critical };
     return { flag: num > r.max ? 'high' : num < r.min ? 'low' : '', ref: r.ref, critical };
   }
+  /** A study for one sex only (test.sex 'F' or 'M') ordered for the other. Unknown sex: no warning. */
+  function sexMismatch(test, sex) {
+    const k = sexKey(sex);
+    return !!(test && test.sex && k && test.sex !== k);
+  }
   const FLAG_LABEL = { high: '↑ Alto', low: '↓ Bajo', abnormal: '⚠ Fuera de ref.' };
 
   /** Add default catalog studies this install doesn't have yet (unless the user deleted them). */
@@ -338,6 +343,7 @@
       const t = (state.catalog || []).find(x => x.id === def.id);
       if (!t || !Array.isArray(t.params)) return;
       let touched = false;
+      if (def.sex && t.sex === undefined) { t.sex = def.sex; touched = true; } // '' = she removed the rule: keep it
       (def.params || []).forEach(dp => {
         const p = t.params.find(x => x.key === dp.key);
         if (!p) return;
@@ -933,7 +939,7 @@
   const api = {
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
-    sexKey, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, cashClose, groupPatients,
+    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, cashClose, groupPatients,
     studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
     findDuplicateOrders, forecastItem, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,
