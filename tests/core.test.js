@@ -588,6 +588,51 @@
     ok(d > 10.3 && d < 10.6, 'about 10.5 km, got ' + d);
   });
 
+  // ---------- v3.13: running costs (rent, electricity, gas…) ----------
+  const EXP = [
+    { id: 'rent', kind: 'monthly', category: 'Renta', amount: 5000, from: '2026-10' },
+    { id: 'net', kind: 'monthly', category: 'Internet y teléfono', amount: 400, from: '2026-01', to: '2026-11' },
+    { id: 'luz', kind: 'once', category: 'Luz', amount: 850, date: '2026-12-05' },
+    { id: 'gas', kind: 'once', category: 'Gasolina y transporte', amount: 300, date: '2026-12-09' },
+    { id: 'gas2', kind: 'once', category: 'Gasolina y transporte', amount: 200, date: '2026-12-20' },
+    { id: 'old', kind: 'once', category: 'Luz', amount: 999, date: '2026-11-30' }];
+  test('expenses of a month: monthly ones inside their months plus one-off ones by date', () => {
+    const e = C.expensesForMonth(EXP, '2026-12');
+    eq([e.total, e.monthly, e.once], [6350, 5000, 1350]);
+    eq(e.byCategory, [{ category: 'Renta', amount: 5000 }, { category: 'Luz', amount: 850 }, { category: 'Gasolina y transporte', amount: 500 }]);
+    eq(C.expensesForMonth(EXP, '2026-11').total, 5000 + 400 + 999, 'internet still counted in November');
+    eq(C.expensesForMonth(EXP, '2026-09').total, 400, 'rent starts in October');
+    eq(C.expensesForMonth([], '2026-12').total, 0);
+  });
+  test('changing the rent from a month keeps past months as they were', () => {
+    const [old, next] = C.changeMonthly(EXP[0], 5500, '2027-02', 'rent2');
+    eq([old.to, next.from, next.amount, next.id, next.category], ['2027-01', '2027-02', 5500, 'rent2', 'Renta']);
+    const list = [old, next];
+    eq([C.expensesForMonth(list, '2027-01').total, C.expensesForMonth(list, '2027-02').total], [5000, 5500]);
+    const [same, none] = C.changeMonthly(EXP[0], 4800, '2026-10', 'x');
+    eq([same.amount, same.from, none], [4800, '2026-10', null], 'changing it in its first month just fixes the amount');
+    const [ended, none2] = C.changeMonthly(EXP[0], 0, '2027-03', 'x');
+    eq([ended.to, none2], ['2027-02', null], 'amount 0 = stops from that month');
+  });
+  test('break-even: income needed so that study profit covers the running costs', () => {
+    const b = C.breakEven({ revenue: 20000, margin: 16000, orders: 80 }, 6000);
+    eq([b.realProfit, b.breakEvenRevenue, b.breakEvenOrders, b.costPerOrder, b.covered], [10000, 7500, 30, 75, true]);
+    const loss = C.breakEven({ revenue: 4000, margin: 3200, orders: 16 }, 6000);
+    eq([loss.realProfit, loss.breakEvenRevenue, loss.covered], [-2800, 7500, false]);
+    eq(C.breakEven({ revenue: 0, margin: 0, orders: 0 }, 6000).breakEvenRevenue, null, 'no sales yet: cannot estimate');
+  });
+  test('start fresh drops demo expenses and keeps the real rent', () => {
+    const st = C.migrate({ expenses: [{ id: 'exp_demo_rent', kind: 'monthly', amount: 1 }, { id: 'exp_abc', kind: 'monthly', amount: 2 }] });
+    eq(C.startFresh(st).expenses.map(e => e.id), ['exp_abc']);
+  });
+  test('expenses sync between devices like any other record', () => {
+    const cel = device('dev-cel', 'CEL', C.emptyState(), 5000), pc = device('dev-pc', 'PC', C.emptyState(), 6000);
+    cel.state.expenses.push({ id: 'e1', kind: 'monthly', category: 'Renta', amount: 5000, from: '2026-12' }); cel.save();
+    pc.pull(cel); eq(pc.state.expenses.map(e => e.amount), [5000]);
+    pc.state.expenses = []; pc.save(); cel.pull(pc);
+    eq(cel.state.expenses, [], 'deleted on the PC, deleted on the phone');
+  });
+
   test('start fresh reaches the other device; its old demo data does not come back', () => {
     const pc = device('dev-pc', 'PC', seed()); pc.state.orders.push(order('SIG-2026-DEMO-001')); pc.save();
     const ph = device('dev-ph', 'CEL', pc.state, pc.now);

@@ -236,6 +236,10 @@
           <i class="fa-solid fa-money-bill-wave w-5 text-center text-slate-400"></i>
           <span>Caja y Cobranza</span>
         </button>
+        <button onclick="switchTab('expenses')" data-tab="expenses" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-file-invoice-dollar w-5 text-center text-slate-400"></i>
+          <span>Gastos del local</span>
+        </button>
         <button onclick="switchTab('catalog')" data-tab="catalog" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-tags w-5 text-center text-slate-400"></i>
           <span>Catálogo y Precios</span>
@@ -1028,6 +1032,7 @@
         </section>
 
         <!-- ==================== CAJA ==================== -->
+        <section id="tab-expenses" class="tab-panel hidden"><div id="exp-root" class="space-y-4"></div></section>
         <section id="tab-cash" class="tab-panel hidden space-y-4">
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center gap-3">
             <h3 class="font-bold text-slate-900">Corte de caja</h3>
@@ -1044,8 +1049,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.12.0"></script>
-  <script src="cloud.js?v=3.12.0"></script>
+  <script src="core.js?v=3.13.0"></script>
+  <script src="cloud.js?v=3.13.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1321,6 +1326,7 @@
       payments: [],
       qcControls: [],
       qcRuns: [],
+      expenses: [],
       selectedOrderId: null,
       posSelectedIds: []
     };
@@ -1604,7 +1610,8 @@
         inventory: 'Inventario de Reactivos e Insumos',
         settings: 'Configuración y Datos',
         patients: 'Pacientes',
-        cash: 'Caja y Cobranza'
+        cash: 'Caja y Cobranza',
+        expenses: 'Gastos del local'
       };
       document.getElementById('page-title').textContent = titles[name] || 'Sigma Laboratorio';
 
@@ -2714,7 +2721,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.12.0"></script>
+  <script src="features.js?v=3.13.0"></script>
 </body>
 
 </html>

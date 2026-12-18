@@ -14,7 +14,7 @@
 (function (root) {
   'use strict';
 
-  const COLLECTIONS = ['catalog', 'inventory', 'movements', 'orders', 'payments', 'qcControls', 'qcRuns'];
+  const COLLECTIONS = ['catalog', 'inventory', 'movements', 'orders', 'payments', 'qcControls', 'qcRuns', 'expenses'];
   const SCHEMA_VERSION = 3;
   const META = new Set(['_u', '_d', '_c', '_ru', 'stock']); // stock is derived from movements
 
@@ -43,7 +43,7 @@
 
   // ---------- schema / migration ----------
   function emptyState() {
-    return { schema: SCHEMA_VERSION, settings: {}, catalog: [], inventory: [], movements: [], orders: [], payments: [], qcControls: [], qcRuns: [], tombstones: {} };
+    return { schema: SCHEMA_VERSION, settings: {}, catalog: [], inventory: [], movements: [], orders: [], payments: [], qcControls: [], qcRuns: [], expenses: [], tombstones: {} };
   }
 
   function signedQty(m) {
@@ -462,6 +462,7 @@
 
   function startFresh(state) {
     state.orders = []; state.payments = []; state.movements = []; state.qcRuns = [];
+    state.expenses = (state.expenses || []).filter(e => !/^exp_demo_/.test(e.id));
     delete state.selectedOrderId;
     return recomputeStock(state);
   }
@@ -806,6 +807,34 @@
     return Math.round(2 * 6371 * Math.asin(Math.sqrt(h)) * 100) / 100;
   }
 
+  // ---------- v3.13: running costs ----------
+  // An expense is kind 'monthly' (counts every month from `from` to optional `to`, YYYY-MM) or 'once' (counts in the month of `date`).
+  const expenseIn = (e, month) => e.kind === 'monthly' ? (!!e.from && e.from <= month && (!e.to || e.to >= month)) : String(e.date || '').slice(0, 7) === month;
+  function expensesForMonth(expenses, month) {
+    const items = (expenses || []).filter(e => expenseIn(e, month)), cat = {};
+    let monthly = 0, once = 0;
+    items.forEach(e => { const a = Number(e.amount) || 0; if (e.kind === 'monthly') monthly += a; else once += a; cat[e.category || 'Otro'] = (cat[e.category || 'Otro'] || 0) + a; });
+    return { total: round2(monthly + once), monthly: round2(monthly), once: round2(once), items,
+      byCategory: Object.entries(cat).map(([category, amount]) => ({ category, amount: round2(amount) })).sort((a, b) => b.amount - a.amount) };
+  }
+  /** New amount for a monthly expense starting in `month`, keeping earlier months as they were. Amount 0 = it stops. Returns [old, new|null]. */
+  function changeMonthly(e, amount, month, newId) {
+    const old = clone(e);
+    if (month <= e.from) { if (Number(amount) > 0) { old.amount = Number(amount); return [old, null]; } old.to = e.from; return [old, null]; }
+    old.to = prevMonth(month);
+    if (!(Number(amount) > 0)) return [old, null];
+    const next = clone(e); META.forEach(k => delete next[k]);
+    Object.assign(next, { id: newId, from: month, amount: Number(amount) }); if (e.to) next.to = e.to; else delete next.to;
+    return [old, next];
+  }
+  /** What is left after running costs, and the income needed to cover them at this month's study margin. */
+  function breakEven(r, fixed) {
+    const ratio = r.revenue > 0 ? r.margin / r.revenue : 0, avg = r.orders ? r.revenue / r.orders : 0;
+    const be = ratio > 0 ? Math.ceil(fixed / ratio) : null;
+    return { fixed, realProfit: round2(r.margin - fixed), breakEvenRevenue: be, breakEvenOrders: be != null && avg > 0 ? Math.ceil(be / avg) : null,
+      costPerOrder: r.orders ? Math.round(fixed / r.orders) : null, covered: r.margin >= fixed };
+  }
+
   const api = {
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
@@ -813,7 +842,8 @@
     studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
     findDuplicateOrders, forecastItem, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,
-    tidyText, coloniaKey, canonicalColonia, similarColonias, distanceKm
+    tidyText, coloniaKey, canonicalColonia, similarColonias, distanceKm,
+    expensesForMonth, changeMonthly, breakEven
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.IkalCore = api;

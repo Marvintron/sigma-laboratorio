@@ -8,7 +8,7 @@
   'use strict';
   const F = window.Features = {};
   const $ = id => document.getElementById(id);
-  const money = v => formatMXN(Number(v) || 0);
+  const money = v => (Number(v) < 0 ? '−' : '') + formatMXN(Math.abs(Number(v) || 0));
   const METHODS = ['Efectivo', 'Transferencia', 'Tarjeta'];
   const INP = 'w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600';
   const LBL = 'block text-xs font-semibold text-slate-700 mb-1 mt-2';
@@ -732,6 +732,7 @@
     const el = $('monthly-report'); if (!el) return;
     const inp = $('monthly-month'); if (inp && !inp.value) inp.value = today().slice(0, 7);
     const r = report();
+    r.exp = C.expensesForMonth(state.expenses, r.month); r.be = C.breakEven(r, r.exp.total);
     if (!r.orders) { el.innerHTML = `<p class="text-sm text-slate-400">Sin órdenes en ${esc(monthName(r.month))}.</p>`; return; }
     const card = (label, value, sub) => `<div class="rounded-xl border border-slate-200 p-3"><p class="text-[11px] uppercase text-slate-500 font-semibold">${label}</p><p class="text-xl font-extrabold text-slate-900">${value}</p><p class="text-[11px] text-slate-500">${sub || ''}</p></div>`;
     const maxDay = Math.max(...r.byWeekday, 1);
@@ -743,7 +744,9 @@
         ${card('Pacientes', r.patients, `${r.newPatients} nuevos · ${r.patients - r.newPatients} regresaron`)}
         ${card('Ticket promedio', money(r.avgTicket), `${r.homeDraws} a domicilio`)}
         ${card('Costo de insumos', money(r.cost), 'reactivo + tubo/frasco')}
-        ${card('Ganancia estimada', money(r.margin), `${marginPct}% de los ingresos`)}
+        ${card('Ganancia de estudios', money(r.margin), `${marginPct}% de los ingresos, antes de gastos del local`)}
+        ${r.exp.total ? card('Gastos del local', money(r.exp.total), `renta, luz, gas… <a href="#" class="underline" onclick="switchTab('expenses');return false">ver</a>`) : card('Gastos del local', '—', `<a href="#" class="underline text-brand-700" onclick="switchTab('expenses');return false">Agregar renta, luz, gas…</a>`)}
+        ${r.exp.total ? card('Ganancia real', `<span class="${r.be.realProfit < 0 ? 'text-rose-700' : 'text-emerald-700'}">${money(r.be.realProfit)}</span>`, r.be.breakEvenRevenue ? `se cubren gastos con ${money(r.be.breakEvenRevenue)} de ingreso` : '') : ''}
         ${card('Cobrado en el mes', money(r.collected), 'pagos registrados')}
         ${card('Por cobrar', money(r.owed), 'de órdenes del mes')}
         ${r.avgTatHours != null ? card('Tiempo de entrega', `${r.avgTatHours} h`, 'promedio de orden a resultado validado') : ''}
@@ -762,13 +765,15 @@
   F.monthlyCSV = function () {
     const r = report();
     const rows = [['Mes', r.month], ['Ingresos', r.revenue], ['Órdenes', r.orders], ['Pacientes', r.patients], ['Pacientes nuevos', r.newPatients],
-      ['Ticket promedio', r.avgTicket], ['A domicilio', r.homeDraws], ['Costo insumos', r.cost], ['Ganancia estimada', r.margin], ['Cobrado', r.collected], ['Por cobrar', r.owed],
+      ['Ticket promedio', r.avgTicket], ['A domicilio', r.homeDraws], ['Costo insumos', r.cost], ['Ganancia de estudios', r.margin],
+      ['Gastos del local', C.expensesForMonth(state.expenses, r.month).total], ['Ganancia real', C.breakEven(r, C.expensesForMonth(state.expenses, r.month).total).realProfit],
+      ['Cobrado', r.collected], ['Por cobrar', r.owed],
       [], ['Estudio', 'Cantidad', 'Ingreso', 'Costo', 'Ganancia'], ...r.topStudies.map(s => [s.name, s.count, s.revenue, s.cost, s.profit])];
     downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Reporte_${r.month}.csv`);
   };
   F.monthlyWhatsApp = function () {
     const r = report(); const pct = v => v == null ? '' : ` (${v >= 0 ? '+' : ''}${v}% vs mes anterior)`;
-    const msg = `*Reporte ${monthName(r.month)}* — ${state.settings.labName}\nIngresos: ${money(r.revenue)}${pct(r.revenueChange)}\nÓrdenes: ${r.orders}${pct(r.ordersChange)}\nPacientes: ${r.patients} (${r.newPatients} nuevos)\nTicket promedio: ${money(r.avgTicket)}\nGanancia estimada: ${money(r.margin)}\nPor cobrar: ${money(r.owed)}\nTop: ${r.topStudies.slice(0, 3).map(s => `${s.name} (${s.count})`).join(', ')}`;
+    const msg = `*Reporte ${monthName(r.month)}* — ${state.settings.labName}\nIngresos: ${money(r.revenue)}${pct(r.revenueChange)}\nÓrdenes: ${r.orders}${pct(r.ordersChange)}\nPacientes: ${r.patients} (${r.newPatients} nuevos)\nTicket promedio: ${money(r.avgTicket)}\nGanancia de estudios: ${money(r.margin)}\nGastos del local: ${money(C.expensesForMonth(state.expenses, r.month).total)}\nGanancia real: ${money(C.breakEven(r, C.expensesForMonth(state.expenses, r.month).total).realProfit)}\nPor cobrar: ${money(r.owed)}\nTop: ${r.topStudies.slice(0, 3).map(s => `${s.name} (${s.count})`).join(', ')}`;
     const ph = String(state.settings.phone || '').replace(/\D/g, '');
     window.open(`https://wa.me/${ph.length === 10 ? '52' + ph : ph}?text=${encodeURIComponent(msg)}`, '_blank');
   };
@@ -900,7 +905,7 @@
       () => {
         const d = buildShowcase();
         const put = (col, recs) => recs.forEach(r => { const i = state[col].findIndex(x => x.id === r.id); if (i >= 0) state[col][i] = r; else state[col].push(r); });
-        put('orders', d.orders); put('payments', d.payments); put('movements', d.movements); put('qcControls', d.qcControls); put('qcRuns', d.qcRuns);
+        put('orders', d.orders); put('payments', d.payments); put('movements', d.movements); put('qcControls', d.qcControls); put('qcRuns', d.qcRuns); put('expenses', d.expenses);
         state.orders.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id));
         saveState(); renderAll();
         showToast(`Listo: ${d.orders.length} órdenes de ${d.patients} pacientes de demostración. Mira Resumen, Pacientes y Recordatorios.`);
@@ -976,7 +981,15 @@
     qcControls.forEach(c => { for (let d = 19; d >= 0; d--) {
       const z = c.id === 'qc_demo_gluc_n1' && d === 0 ? 2.3 : (rnd() + rnd() + rnd() - 1.5) * 1.1;
       qcRuns.push({ id: `qcr_demo_${c.id.slice(8)}_${d}`, controlId: c.id, date: ago(d), value: Math.round((c.mean + z * c.sd) * 10) / 10, t: 0, by: 'DEMO' }); } });
-    return { orders, payments, movements, qcControls, qcRuns, patients: P.length };
+    // Running costs: rent and services every month for the last 13 months, electricity every two months, a few gasoline loads.
+    const m0 = ago(395).slice(0, 7), expenses = [
+      { id: 'exp_demo_renta', kind: 'monthly', category: 'Renta', amount: 4500, from: m0, note: 'Local' },
+      { id: 'exp_demo_agua', kind: 'monthly', category: 'Agua', amount: 180, from: m0 },
+      { id: 'exp_demo_net', kind: 'monthly', category: 'Internet y teléfono', amount: 399, from: m0 },
+      { id: 'exp_demo_contador', kind: 'monthly', category: 'Impuestos y contador', amount: 600, from: m0 }];
+    for (let d = 380; d >= 0; d -= 60) expenses.push({ id: 'exp_demo_luz_' + d, kind: 'once', category: 'Luz', amount: 600 + Math.round(rnd() * 250), date: ago(d) });
+    for (let d = 350; d >= 0; d -= 14) expenses.push({ id: 'exp_demo_gas_' + d, kind: 'once', category: 'Gasolina y transporte', amount: 250 + Math.round(rnd() * 150), date: ago(d) });
+    return { orders, payments, movements, qcControls, qcRuns, expenses, patients: P.length };
   }
 
   // ==================== 13. NOM EN CONFIGURACIÓN ====================
@@ -1803,10 +1816,159 @@
       <p class="text-lg font-extrabold text-slate-900">${Math.round(b.n / located * 100)}%</p><p class="text-[11px] text-slate-500">${b.n} pacientes · ${b.nw} nuevos</p></div>`).join('')}</div>`;
   }
 
+  // ==================== 26. GASTOS DEL LOCAL ====================
+  const EXP_CATS = [['Renta', 'fa-house', 'monthly'], ['Luz', 'fa-bolt', 'once'], ['Agua', 'fa-droplet', 'monthly'], ['Gas', 'fa-fire-flame-simple', 'once'],
+    ['Internet y teléfono', 'fa-wifi', 'monthly'], ['Sueldos', 'fa-user-nurse', 'monthly'], ['Gasolina y transporte', 'fa-car', 'once'],
+    ['Mantenimiento', 'fa-screwdriver-wrench', 'once'], ['Publicidad', 'fa-bullhorn', 'once'], ['Limpieza y papelería', 'fa-broom', 'once'],
+    ['Impuestos y contador', 'fa-file-invoice-dollar', 'monthly'], ['Otro', 'fa-ellipsis', 'once']];
+  const catIcon = c => (EXP_CATS.find(x => x[0] === c) || EXP_CATS[EXP_CATS.length - 1])[1];
+  const expMonth = () => ($('exp-month') && $('exp-month').value) || today().slice(0, 7);
+  let expCat = 'Renta';
+  const monthReport = m => C.monthlyReport(state.orders, state.payments, state.catalog, state.inventory, m);
+  const shortM = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 15).toLocaleDateString('es-MX', { month: 'short', year: '2-digit' }).replace('.', ''); };
+  F.renderExpenses = function () {
+    const root = $('exp-root'); if (!root) return;
+    const keepMonth = $('exp-month')?.value, m = keepMonth || today().slice(0, 7);
+    const r = monthReport(m), e = C.expensesForMonth(state.expenses, m), be = C.breakEven(r, e.total);
+    const isNow = m === today().slice(0, 7), dom = Number(today().slice(8, 10));
+    const [yy, mm] = m.split('-').map(Number), days = new Date(yy, mm, 0).getDate();
+    const projected = isNow && dom < days && r.revenue ? Math.round(r.revenue / dom * days) : null;
+    const pct = be.breakEvenRevenue ? Math.min(100, Math.round(r.revenue / be.breakEvenRevenue * 100)) : 0;
+    const monthly = (state.expenses || []).filter(x => x.kind === 'monthly' && (!x.to || x.to >= today().slice(0, 7))).sort((a, b) => b.amount - a.amount);
+    const ended = (state.expenses || []).filter(x => x.kind === 'monthly' && x.to && x.to < today().slice(0, 7));
+    const once = e.items.filter(x => x.kind === 'once').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const homeFees = state.orders.filter(o => o.homeDraw && !C.isCancelled(o) && (o.date || '').startsWith(m)).reduce((s2, o) => s2 + (o.fee != null ? Number(o.fee) : Number(state.settings.homeDrawFee || 0)), 0);
+    const transport = (e.byCategory.find(c => c.category === 'Gasolina y transporte') || {}).amount || 0;
+    const card = (label, value, sub, cls) => `<div class="rounded-xl border border-slate-200 bg-white p-3"><p class="text-[11px] uppercase text-slate-500 font-semibold">${label}</p><p class="text-xl font-extrabold ${cls || 'text-slate-900'}">${value}</p><p class="text-[11px] text-slate-500">${sub || ''}</p></div>`;
+    const months = []; let mm2 = m; for (let i = 0; i < 6; i++) { months.unshift(mm2); mm2 = (([y, mo]) => mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`)(mm2.split('-').map(Number)); }
+    const hist = months.map(x => { const rr = monthReport(x), ee = C.expensesForMonth(state.expenses, x).total; return { m: x, rev: rr.revenue, margin: rr.margin, exp: ee, real: Math.round(rr.margin - ee) }; });
+    const maxH = Math.max(1, ...hist.map(h => Math.max(h.rev, h.exp)));
+    root.innerHTML = `
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center gap-3">
+        <h3 class="font-bold text-slate-900">Gastos del local</h3>
+        <input id="exp-month" type="month" value="${esc(m)}" onchange="Features.renderExpenses()" class="px-2 py-1 rounded-lg border border-slate-300 text-sm">
+        <p class="text-xs text-slate-500">Renta, luz, gas, sueldos… Los gastos de cada mes se ponen una sola vez y cuentan solos cada mes.</p>
+      </div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        ${card('Gastos del mes', money(e.total), `${money(e.monthly)} fijos · ${money(e.once)} otros`)}
+        ${card('Ganancia de estudios', money(r.margin), 'ingreso − reactivos y tubos')}
+        ${card('Ganancia real', money(be.realProfit), 'lo que queda después de gastos', be.realProfit < 0 ? 'text-rose-700' : 'text-emerald-700')}
+        ${card('Costo del local por orden', be.costPerOrder != null ? money(be.costPerOrder) : '—', r.orders ? `${r.orders} órdenes en el mes` : 'sin órdenes')}
+      </div>
+      ${e.total ? `<div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-sm font-semibold text-slate-800">${be.breakEvenRevenue == null ? 'Todavía no hay ventas este mes para calcular cuánto falta.'
+          : be.covered ? `Gastos cubiertos: con ${money(be.breakEvenRevenue)} de ingreso (unas ${be.breakEvenOrders} órdenes) ya se pagaba todo; lo demás es ganancia.`
+          : `Para cubrir los gastos hace falta ${money(be.breakEvenRevenue)} de ingreso (unas ${be.breakEvenOrders} órdenes). Lleva ${money(r.revenue)}: faltan ${money(be.breakEvenRevenue - r.revenue)}.`}</p>
+        ${be.breakEvenRevenue ? `<div class="mt-2 h-3 rounded-full bg-slate-100 overflow-hidden"><div class="h-3 ${be.covered ? 'bg-emerald-500' : 'bg-amber-500'}" style="width:${pct}%"></div></div>` : ''}
+        ${projected ? `<p class="text-xs text-slate-500 mt-2">Al ritmo de este mes cerraría con unos ${money(projected)} de ingreso${be.breakEvenRevenue ? (projected >= be.breakEvenRevenue ? ', suficiente para cubrir los gastos.' : `, ${money(be.breakEvenRevenue - projected)} menos de lo necesario.`) : '.'}</p>` : ''}
+        ${transport || homeFees ? `<p class="text-xs text-slate-500 mt-1">Tomas a domicilio: se cobraron ${money(homeFees)} de cargo; gasolina y transporte costaron ${money(transport)}${transport > homeFees ? ' — el cargo no alcanza a cubrir la gasolina.' : '.'}</p>` : ''}
+      </div>` : ''}
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+          <h4 class="font-bold text-slate-900">Agregar gasto</h4>
+          <div class="flex flex-wrap gap-1.5">${EXP_CATS.map(([c, ic]) => `<button type="button" onclick="Features.pickExpCat('${esc(c)}')" class="exp-cat text-xs px-2.5 py-1.5 rounded-lg border ${c === expCat ? 'bg-brand-700 text-white border-brand-700' : 'bg-white border-slate-300 text-slate-700'}"><i class="fa-solid ${ic}"></i> ${esc(c)}</button>`).join('')}</div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="text-xs font-semibold text-slate-700">Monto (MXN)<input id="exp-amount" type="number" min="1" step="1" inputmode="decimal" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
+            <label class="text-xs font-semibold text-slate-700">¿Cada cuándo?<select id="exp-kind" onchange="Features.syncExpKind()" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="monthly" ${(EXP_CATS.find(x => x[0] === expCat) || [])[2] === 'monthly' ? 'selected' : ''}>Cada mes (fijo)</option><option value="once" ${(EXP_CATS.find(x => x[0] === expCat) || [])[2] !== 'monthly' ? 'selected' : ''}>Una vez</option></select></label>
+            <label id="exp-date-wrap" class="text-xs font-semibold text-slate-700">Fecha<input id="exp-date" type="date" value="${today()}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
+            <label id="exp-from-wrap" class="text-xs font-semibold text-slate-700">Desde el mes<input id="exp-from" type="month" value="${esc(m)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
+            <label class="col-span-2 text-xs font-semibold text-slate-700">Nota (opcional)<input id="exp-note" placeholder="Ej. recibo bimestral CFE" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
+          </div>
+          <button type="button" onclick="Features.addExpense()" class="${BTN} bg-brand-700 text-white"><i class="fa-solid fa-plus"></i> Guardar gasto</button>
+          <p class="text-[11px] text-slate-500">Luz y gas suelen variar: póngalos "Una vez" con cada recibo. Si un recibo es bimestral, guárdelo en el mes en que lo pagó.</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <h4 class="font-bold text-slate-900 mb-2">Gastos de ${esc(monthName(m))} por tipo</h4>
+          ${e.byCategory.length ? e.byCategory.map(c => `<div class="flex items-center gap-2 text-xs my-1.5"><i class="fa-solid ${catIcon(c.category)} w-4 text-slate-400"></i><span class="w-36 truncate">${esc(c.category)}</span>
+            <div class="flex-1 bg-slate-100 rounded h-3"><div class="bg-rose-400 h-3 rounded" style="width:${Math.round(c.amount / e.total * 100)}%"></div></div><span class="w-20 text-right font-semibold">${money(c.amount)}</span></div>`).join('')
+            : '<p class="text-xs text-slate-400">Sin gastos este mes.</p>'}
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <h4 class="font-bold text-slate-900 mb-1">Gastos fijos de cada mes</h4>
+        ${monthly.length ? monthly.map(x => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 text-sm">
+          <span><i class="fa-solid ${catIcon(x.category)} text-slate-400 w-5"></i> <strong>${esc(x.category)}</strong> ${money(x.amount)} al mes <span class="text-xs text-slate-500">desde ${esc(shortM(x.from))}${x.to ? ` hasta ${esc(shortM(x.to))}` : ''}${x.note ? ' · ' + esc(x.note) : ''}</span></span>
+          <span class="flex gap-3 text-xs"><button class="text-brand-700 font-semibold hover:underline" onclick="Features.changeExpense('${esc(x.id)}')">Cambiar monto</button>
+          <button class="text-slate-600 hover:underline" onclick="Features.stopExpense('${esc(x.id)}')">Ya no se paga</button>
+          <button class="text-rose-700 hover:underline" onclick="Features.deleteExpense('${esc(x.id)}')">Borrar</button></span></div>`).join('')
+          : '<p class="text-xs text-slate-400">Aún no hay. Empiece por la renta.</p>'}
+        ${ended.length ? `<details class="mt-2 text-xs text-slate-500"><summary class="cursor-pointer">Gastos que ya terminaron (${ended.length})</summary>${ended.map(x => `<p class="py-0.5">${esc(x.category)} ${money(x.amount)} · ${esc(shortM(x.from))} a ${esc(shortM(x.to))}</p>`).join('')}</details>` : ''}
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <h4 class="font-bold text-slate-900 mb-1">Otros gastos de ${esc(monthName(m))}</h4>
+        ${once.length ? once.map(x => `<div class="flex items-center justify-between gap-2 border-t border-slate-100 py-1.5 text-sm">
+          <span><i class="fa-solid ${catIcon(x.category)} text-slate-400 w-5"></i> ${esc(x.date)} · <strong>${esc(x.category)}</strong>${x.note ? ` <span class="text-xs text-slate-500">${esc(x.note)}</span>` : ''}</span>
+          <span class="flex items-center gap-3"><span class="font-semibold">${money(x.amount)}</span><button class="text-rose-700 text-xs hover:underline" onclick="Features.deleteExpense('${esc(x.id)}')">Borrar</button></span></div>`).join('')
+          : '<p class="text-xs text-slate-400">Ninguno.</p>'}
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm overflow-x-auto">
+        <h4 class="font-bold text-slate-900 mb-2">Últimos 6 meses</h4>
+        <table class="w-full text-sm"><thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left py-1">Mes</th><th class="text-right">Ingreso</th><th class="text-right">Ganancia estudios</th><th class="text-right">Gastos del local</th><th class="text-right">Ganancia real</th><th class="w-1/4 hidden sm:table-cell"></th></tr></thead><tbody>
+        ${hist.map(h => `<tr class="border-t border-slate-100 ${h.m === m ? 'bg-teal-50/60' : ''}"><td class="py-1.5 text-xs">${esc(shortM(h.m))}</td><td class="text-right">${money(h.rev)}</td><td class="text-right text-slate-600">${money(h.margin)}</td><td class="text-right text-rose-700">${money(h.exp)}</td>
+          <td class="text-right font-bold ${h.real < 0 ? 'text-rose-700' : 'text-emerald-700'}">${money(h.real)}</td>
+          <td class="hidden sm:table-cell pl-3"><div class="h-2 rounded bg-teal-500 mb-0.5" style="width:${Math.round(h.rev / maxH * 100)}%"></div><div class="h-2 rounded bg-rose-400" style="width:${Math.round(h.exp / maxH * 100)}%"></div></td></tr>`).join('')}
+        </tbody></table>
+        <p class="text-[11px] text-slate-400 mt-1">Verde = ingreso, rojo = gastos del local. La ganancia de estudios ya descuenta reactivos y tubos.</p>
+      </div>`;
+    F.syncExpKind();
+  };
+  F.pickExpCat = function (c) {
+    expCat = c;
+    document.querySelectorAll('.exp-cat').forEach(b => { const on = b.textContent.trim() === c; b.className = `exp-cat text-xs px-2.5 py-1.5 rounded-lg border ${on ? 'bg-brand-700 text-white border-brand-700' : 'bg-white border-slate-300 text-slate-700'}`; });
+    const def = (EXP_CATS.find(x => x[0] === c) || [])[2]; if ($('exp-kind')) $('exp-kind').value = def === 'monthly' ? 'monthly' : 'once';
+    F.syncExpKind(); $('exp-amount')?.focus();
+  };
+  F.syncExpKind = function () {
+    const monthly = $('exp-kind')?.value === 'monthly';
+    $('exp-date-wrap')?.classList.toggle('hidden', monthly); $('exp-from-wrap')?.classList.toggle('hidden', !monthly);
+  };
+  F.addExpense = function () {
+    const amount = Math.round(Number($('exp-amount').value) * 100) / 100;
+    if (!(amount > 0)) { showToast('Escriba el monto.', 'warning'); return; }
+    const kind = $('exp-kind').value, note = $('exp-note').value.trim();
+    const rec = { id: C.randomId('exp'), kind, category: expCat, amount, note, device: meta.deviceCode };
+    if (kind === 'monthly') {
+      rec.from = $('exp-from').value || today().slice(0, 7);
+    } else rec.date = $('exp-date').value || today();
+    const save = () => { state.expenses.push(rec); saveState(); renderAll(); showToast(`${rec.category}: ${money(amount)} ${kind === 'monthly' ? 'cada mes' : 'guardado'}.`); };
+    const same = kind === 'monthly' && (state.expenses || []).find(x => x.kind === 'monthly' && x.category === rec.category && (!x.to || x.to >= rec.from));
+    if (same) openConfirmModal(`Ya hay ${rec.category}`, `Ya cuenta ${money(same.amount)} al mes de ${rec.category}. Si el monto cambió, cancele y use "Cambiar monto". Confirme solo si es un gasto aparte (por ejemplo, un segundo local).`, save);
+    else save();
+  };
+  F.changeExpense = function (id) {
+    const x = state.expenses.find(e => e.id === id); if (!x) return;
+    formModal(`Cambiar ${x.category}`, `
+      <p class="text-sm text-slate-600 mb-3">Ahora: ${money(x.amount)} al mes. Los meses anteriores se quedan como estaban.</p>
+      <div class="grid grid-cols-2 gap-3"><label class="text-xs font-semibold text-slate-700">Nuevo monto<input id="ce-amount" type="number" min="1" value="${x.amount}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
+      <label class="text-xs font-semibold text-slate-700">A partir de<input id="ce-from" type="month" value="${today().slice(0, 7)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label></div>`, () => {
+      const amount = Number($('ce-amount').value); if (!(amount > 0)) { showToast('Escriba el monto.', 'warning'); return false; }
+      const [old, next] = C.changeMonthly(x, amount, $('ce-from').value || today().slice(0, 7), C.randomId('exp'));
+      Object.assign(x, old); if (old.to == null) delete x.to;
+      if (next) state.expenses.push(next);
+      saveState(); renderAll(); showToast(`${x.category}: ${money(amount)} al mes desde ${shortM($('ce-from').value || today().slice(0, 7))}.`);
+    });
+  };
+  F.stopExpense = function (id) {
+    const x = state.expenses.find(e => e.id === id); if (!x) return;
+    const m = today().slice(0, 7);
+    openConfirmModal(`Ya no se paga: ${x.category}`, `Deja de contar desde el próximo mes. ${esc(monthName(m))} y los anteriores siguen contando ${money(x.amount)}.`, () => {
+      const nextM = (([y, mo]) => mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`)(m.split('-').map(Number));
+      const [old] = C.changeMonthly(x, 0, nextM, ''); Object.assign(x, old);
+      saveState(); renderAll();
+    });
+  };
+  F.deleteExpense = function (id) {
+    const x = state.expenses.find(e => e.id === id); if (!x) return;
+    openConfirmModal('Borrar gasto', `Se borra "${x.category} ${money(x.amount)}"${x.kind === 'monthly' ? ' de todos los meses (si solo dejó de pagarse, use "Ya no se paga")' : ''}, en todos los equipos.`, () => {
+      state.expenses = state.expenses.filter(e => e.id !== id); saveState(); renderAll(); showToast('Gasto borrado.');
+    });
+  };
+
   F.renderAll = function () {
     renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras(); renderMonthly(); renderFollowUps();
     F.renderQC(); F.fillNomSettings(); F.renderDuplicates(); F.renderTrends(); F.renderBackupBanner(); renderSnapshots();
-    F.renderPromoSettings(); F.renderZones(); F.fillColonias(); F.familyHint();
+    F.renderPromoSettings(); F.renderZones(); F.fillColonias(); F.familyHint(); F.renderExpenses();
   };
   F.clinicalBadge = function (o) {
     const L = F.clinicalLines(o); if (o.diagnosis) L.push(['Motivo', o.diagnosis]);

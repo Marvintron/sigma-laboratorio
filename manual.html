@@ -69,6 +69,7 @@
       <li><a href="#catalogo">Catálogo, costos, rangos y normas</a></li>
       <li><a href="#inventario">Inventario y caducidad</a></li>
       <li><a href="#promociones">Promociones, familias y colonias</a></li>
+      <li><a href="#gastos">Gastos del local y ganancia real</a></li>
       <li><a href="#resumen">Resumen y reporte mensual</a></li>
       <li><a href="#respaldos">Dónde están los datos, respaldos y sincronización</a></li>
       <li><a href="#pin">PIN de seguridad</a></li>
@@ -91,7 +92,7 @@
     <p>En <span class="menu">Configuración y Datos</span>, <strong>Estado de este equipo</strong> dice si está en la app instalada, si el sistema protege la información y cuándo fue el último respaldo.</p>
     <p>Use <strong>un solo navegador por equipo</strong>. Chrome y Edge en la misma PC guardan datos distintos, igual que Safari y Chrome en el iPhone.</p>
     <h3>Código del equipo</h3>
-    <p>En <span class="menu">Configuración y Datos</span>, en <strong>Código de este equipo</strong>, escriba <code>PC</code> en la computadora y <code>CEL</code> en el celular, y presione <span class="btn">Guardar código</span>. El código va en los folios (<a href="#folios">sección 14</a>).</p>
+    <p>En <span class="menu">Configuración y Datos</span>, en <strong>Código de este equipo</strong>, escriba <code>PC</code> en la computadora y <code>CEL</code> en el celular, y presione <span class="btn">Guardar código</span>. El código va en los folios (<a href="#folios">sección 15</a>).</p>
     <h3>Datos del laboratorio</h3>
     <p>En <span class="menu">Configuración y Datos</span> revise nombre del laboratorio, Responsable Sanitario, <strong>número de cédula profesional</strong>, dirección y teléfono, y presione <span class="btn">Guardar Configuración</span>. Salen en todos los reportes.</p>
     <h3>Probar con pacientes de demostración</h3>
@@ -301,8 +302,35 @@
     </ul>
   </section>
 
+  <section id="gastos">
+    <h2>11. Gastos del local y ganancia real</h2>
+    <p>La "Ganancia de estudios" solo descuenta reactivos y tubos. Para saber cuánto queda de verdad hay que restar renta, luz, gas, sueldos y demás. Eso se hace en <span class="menu">Gastos del local</span>.</p>
+    <h3>Capturar los gastos</h3>
+    <ol>
+      <li>Toque el tipo (Renta, Luz, Agua, Gas, Internet, Sueldos, Gasolina, Mantenimiento, Publicidad, Limpieza y papelería, Impuestos y contador, Otro).</li>
+      <li>Escriba el monto y elija <strong>Cada mes (fijo)</strong> o <strong>Una vez</strong>. La app ya propone lo normal para cada tipo: la renta cada mes, la luz una vez con cada recibo.</li>
+      <li><span class="btn">Guardar gasto</span>.</li>
+    </ol>
+    <ul>
+      <li>Un gasto <strong>fijo</strong> se captura una sola vez y cuenta solo cada mes.</li>
+      <li>Si sube la renta: <span class="btn">Cambiar monto</span> y el mes desde el que cambia. Los meses anteriores no se modifican.</li>
+      <li>Si un gasto termina: <span class="btn">Ya no se paga</span> (deja de contar desde el mes siguiente). <span class="btn">Borrar</span> es solo para algo capturado por error.</li>
+      <li>Recibos bimestrales (luz): guárdelos "Una vez" en el mes en que se pagan.</li>
+      <li>Los gastos se sincronizan entre la PC y el celular como las órdenes.</li>
+    </ul>
+    <h3>Qué le dice</h3>
+    <ul>
+      <li><strong>Ganancia real</strong> = ganancia de estudios − gastos del local. En rojo si ese mes hubo pérdida.</li>
+      <li><strong>Punto de equilibrio</strong>: cuánto ingreso (y cuántas órdenes, aproximado) hace falta para cubrir los gastos, cuánto lleva y, en el mes actual, con cuánto cerraría al ritmo que va.</li>
+      <li><strong>Costo del local por orden</strong>: cuánto de renta, luz, etc. le toca a cada orden. Sirve para revisar precios: un estudio que deja menos que eso no paga el local.</li>
+      <li><strong>Tomas a domicilio</strong>: compara lo cobrado de cargo a domicilio con lo gastado en gasolina y transporte.</li>
+      <li><strong>Últimos 6 meses</strong>: ingreso, gastos y ganancia real de cada mes.</li>
+    </ul>
+    <div class="tip">La ganancia real es tan buena como los datos: ponga el <strong>costo de reactivo</strong> de cada estudio en <span class="menu">Catálogo</span> → Costo, y capture todos los gastos del mes. El Resumen también muestra los gastos y la ganancia real, y el CSV y el mensaje de WhatsApp los incluyen.</div>
+  </section>
+
   <section id="resumen">
-    <h2>11. Resumen y reporte mensual</h2>
+    <h2>12. Resumen y reporte mensual</h2>
     <ul>
       <li><strong>Reporte mensual</strong>: ingresos y órdenes contra el mes anterior, pacientes nuevos y que regresan, ticket promedio, tomas a domicilio, costo de insumos, <strong>ganancia estimada</strong>, cobrado, por cobrar y <strong>tiempo de entrega</strong> (horas promedio de la orden al resultado validado).</li>
       <li><strong>Estudios del mes</strong> con cantidad, ingreso, costo y ganancia, y los días de la semana con más trabajo.</li>
@@ -314,7 +342,7 @@
   </section>
 
   <section id="respaldos">
-    <h2>12. Dónde están los datos, respaldos y sincronización</h2>
+    <h2>13. Dónde están los datos, respaldos y sincronización</h2>
     <p id="datos">Los datos viven <strong>dentro de la app, en cada equipo</strong>; no es un archivo que deba buscar. Cada orden, pago o cambio se guarda solo en menos de un segundo. La app los encuentra al abrirla <strong>en el mismo equipo y desde el mismo ícono o navegador</strong>. El botón <span class="btn">Guardar</span> de resultados solo registra lo escrito en las casillas.</p>
     <h3>¿Tengo internet?</h3>
     <p>Arriba a la derecha: <strong>En línea</strong> (verde) o <strong>Sin internet</strong> (gris). Tóquelo para ver qué funciona. Sin internet todo se registra y se guarda igual; solo esperan WhatsApp, el mapa, la nube y Drive. La app revisa sola cada minuto y avisa cuando vuelve la señal.</p>
@@ -368,13 +396,13 @@
   </section>
 
   <section id="pin">
-    <h2>13. PIN de seguridad</h2>
+    <h2>14. PIN de seguridad</h2>
     <p>Recomendado en el celular. En <span class="menu">Configuración y Datos</span> escriba el PIN dos veces y los minutos de inactividad, y presione <span class="btn">Activar / cambiar PIN</span>. La app se bloquea al abrirla y tras ese tiempo sin uso; <span class="btn">Bloquear ahora</span> la cierra al momento. Cada equipo tiene su PIN.</p>
     <div class="warn">Si olvida el PIN, use <em>¿Olvidaste tu PIN?</em> en la pantalla de bloqueo. Tenga siempre un respaldo reciente en Drive.</div>
   </section>
 
   <section id="folios">
-    <h2>14. Folios</h2>
+    <h2>15. Folios</h2>
     <p>Cada orden recibe un folio como <code>SIG-2026-PC-014</code>, que nunca se repite aunque la PC y el celular registren sin internet al mismo tiempo.</p>
     <table>
       <tr><th>Parte</th><th>Significado</th></tr>
@@ -387,7 +415,7 @@
   </section>
 
   <section id="problemas">
-    <h2>15. Preguntas frecuentes</h2>
+    <h2>16. Preguntas frecuentes</h2>
     <h3>¿Los datos de los pacientes están en internet?</h3>
     <p>No. La dirección web solo tiene el programa. Los datos están en cada equipo y en los respaldos de su Drive. Son datos personales sensibles: no comparta los archivos de respaldo.</p>
     <h3>Registré algo en el celular y no aparece en la PC</h3>
