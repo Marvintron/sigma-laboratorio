@@ -726,14 +726,14 @@
   function zoneReport(orders, from, to) {
     const first = firstVisits(orders), zones = new Map();
     (orders || []).filter(o => inRange(o, from, to)).forEach(o => {
-      const k = normName(o.colonia);
+      const k = coloniaKey(o.colonia);
       if (!zones.has(k)) zones.set(k, { spell: {}, cp: '', pts: new Set(), orders: 0, revenue: 0, homeDraws: 0 });
-      const z = zones.get(k), name = String(o.colonia || '').trim().replace(/\s+/g, ' ');
+      const z = zones.get(k), name = coloniaDisplay(o.colonia);
       z.spell[name] = (z.spell[name] || 0) + 1; if (o.cp && !z.cp) z.cp = String(o.cp).trim();
       z.pts.add(patientKey(o)); z.orders++; z.revenue += Number(o.total) || 0; if (o.homeDraw) z.homeDraws++;
     });
     return Array.from(zones.entries()).map(([k, z]) => ({
-      colonia: k ? Object.entries(z.spell).sort((a, b) => b[1] - a[1] || (a[0] === a[0].toLowerCase()) - (b[0] === b[0].toLowerCase()))[0][0] : '', cp: z.cp,
+      key: k, colonia: k ? Object.entries(z.spell).sort((a, b) => b[1] - a[1] || (a[0] === a[0].toLowerCase()) - (b[0] === b[0].toLowerCase()))[0][0] : '', cp: z.cp,
       patients: z.pts.size, newPatients: [...z.pts].filter(p => (first.get(p) || '') >= (from || '') && (!to || (first.get(p) || '') <= to)).length,
       orders: z.orders, revenue: z.revenue, homeDraws: z.homeDraws
     })).sort((a, b) => (!a.colonia) - (!b.colonia) || b.patients - a.patients || b.revenue - a.revenue);
@@ -749,13 +749,71 @@
     });
   }
 
+  // ---------- v3.12: neat names and colonias, distance ----------
+  const SMALL = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'en', 'el']);
+  /** Collapse spaces; fix capitals only when the text was typed all lower or ALL UPPER (keeps "McDonald"). */
+  function tidyText(v) {
+    const t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    if (!t || (t !== t.toLowerCase() && t !== t.toUpperCase())) return t;
+    return t.toLowerCase().split(' ').map((w, i) => i > 0 && SMALL.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  }
+  const stripColPrefix = v => String(v == null ? '' : v).replace(/^\s*(col\.?|colonia)\s+/i, '');
+  /** Grouping key for a colonia: no case, accents, dots, extra spaces or "Col."/"Colonia" prefix. */
+  const coloniaKey = v => normName(stripColPrefix(v)).replace(/[.,;:]/g, ' ').replace(/\s+/g, ' ').trim();
+  const coloniaDisplay = v => tidyText(stripColPrefix(v).replace(/[.,;:]+\s*$/, ''));
+  /** For each colonia key: the most used spelling (capitalized wins a tie) and how many orders. */
+  function coloniaSpellings(orders) {
+    const m = new Map();
+    (orders || []).forEach(o => {
+      const k = coloniaKey(o.colonia); if (!k) return;
+      if (!m.has(k)) m.set(k, { key: k, count: 0, spell: {} });
+      const e = m.get(k), sp = coloniaDisplay(o.colonia); e.count++; e.spell[sp] = (e.spell[sp] || 0) + 1;
+    });
+    m.forEach(e => { e.spelling = Object.entries(e.spell).sort((a, b) => b[1] - a[1] || (a[0] === a[0].toLowerCase()) - (b[0] === b[0].toLowerCase()))[0][0]; });
+    return m;
+  }
+  /** The spelling to save for a typed colonia: the one already in use for that key, else the tidied text. */
+  function canonicalColonia(orders, typed) {
+    const k = coloniaKey(typed); if (!k) return '';
+    const e = coloniaSpellings(orders).get(k);
+    return e ? e.spelling : coloniaDisplay(typed);
+  }
+  function editDistance(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  }
+  /** Colonias whose spellings differ by a typo or two (never by more): candidates to merge, the most used first. */
+  function similarColonias(orders) {
+    const list = Array.from(coloniaSpellings(orders).values()).sort((a, b) => b.count - a.count);
+    const used = new Set(), groups = [];
+    list.forEach(a => {
+      if (used.has(a.key)) return;
+      const members = [a].concat(list.filter(b => b !== a && !used.has(b.key) &&
+        editDistance(a.key, b.key) <= (Math.min(a.key.length, b.key.length) >= 8 ? 2 : 1)));
+      if (members.length < 2) return;
+      members.forEach(m => used.add(m.key));
+      groups.push({ suggested: a.spelling, keys: members.map(m => m.key), members: members.map(m => ({ key: m.key, spelling: m.spelling, count: m.count })) });
+    });
+    return groups.sort((a, b) => b.members.reduce((s, m) => s + m.count, 0) - a.members.reduce((s, m) => s + m.count, 0));
+  }
+  /** Great-circle distance in km. */
+  function distanceKm(a, b) {
+    const r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLon = r(b.lon - a.lon);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLon / 2) ** 2;
+    return Math.round(2 * 6371 * Math.asin(Math.sqrt(h)) * 100) / 100;
+  }
+
   const api = {
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
     sexKey, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, cashClose, groupPatients,
     studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
     findDuplicateOrders, forecastItem, studyTrends,
-    patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport
+    patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,
+    tidyText, coloniaKey, canonicalColonia, similarColonias, distanceKm
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.IkalCore = api;

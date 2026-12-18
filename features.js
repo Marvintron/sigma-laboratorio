@@ -1355,12 +1355,12 @@
     const canDelete = !hasResults(o) && paidOf(id) === 0;
     formModal(`Corregir orden ${id}`, `
       <div class="grid grid-cols-2 gap-3">
-        <div class="col-span-2">${field('Nombre completo', 'eo-name', o.patientName)}</div>
+        <div class="col-span-2">${field('Nombre completo', 'eo-name', o.patientName, 'onblur="this.value=IkalCore.tidyText(this.value)"')}</div>
         ${field('Edad', 'eo-age', o.age, 'type="number" min="0" max="120"')}
         <label class="block text-xs font-semibold text-slate-700">Sexo<select id="eo-sex" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option ${o.sex === 'Femenino' ? 'selected' : ''}>Femenino</option><option ${o.sex === 'Masculino' ? 'selected' : ''}>Masculino</option></select></label>
         ${field('Teléfono / WhatsApp', 'eo-phone', o.phone, 'type="tel"')}
         ${field('Médico referente / origen', 'eo-referral', o.referral, 'list="referral-suggestions"')}
-        ${field('Colonia', 'eo-colonia', o.colonia, 'list="colonia-suggestions"')}
+        ${field('Colonia', 'eo-colonia', o.colonia, 'list="colonia-suggestions" onblur="this.value=IkalCore.canonicalColonia(state.orders, this.value)"')}
         ${field('Código postal', 'eo-cp', o.cp, 'inputmode="numeric" maxlength="5"')}
         ${others.length ? `<label class="col-span-2 flex items-center gap-2 text-xs text-slate-700"><input id="eo-all" type="checkbox" checked class="w-4 h-4 accent-teal-700"> Corregir también nombre, teléfono, sexo y colonia en sus otras ${others.length} orden(es)</label>` : ''}
       </div>
@@ -1378,13 +1378,13 @@
       </div>
       ${canDelete ? '' : '<p class="text-[11px] text-slate-500 mt-1">Eliminar solo es posible si no tiene resultados ni pagos. Si no, use Cancelar: queda el registro pero no cuenta.</p>'}`,
     () => {
-      const name = $('eo-name').value.trim(); if (!name) { showToast('Escriba el nombre.', 'warning'); return false; }
+      const name = C.tidyText($('eo-name').value); if (!name) { showToast('Escriba el nombre.', 'warning'); return false; }
       const tests = [...document.querySelectorAll('.eo-test')].filter(c => c.checked).map(c => c.value);
       const add = $('eo-add').value; if (add && !tests.includes(add)) tests.push(add);
       if (!tests.length) { showToast('La orden necesita al menos un estudio. Para quitarla toda use Cancelar.', 'warning'); return false; }
       const removed = (o.tests || []).filter(t => !tests.includes(t)), added = tests.filter(t => !(o.tests || []).includes(t));
       const promoId = $('eo-promo').value;
-      const patient = { patientName: name, phone: $('eo-phone').value.trim(), sex: $('eo-sex').value, colonia: $('eo-colonia').value.trim(), cp: $('eo-cp').value.trim() };
+      const patient = { patientName: name, phone: $('eo-phone').value.trim(), sex: $('eo-sex').value, colonia: C.canonicalColonia(state.orders.filter(x => x.id !== id), $('eo-colonia').value), cp: $('eo-cp').value.replace(/\D/g, '').slice(0, 5) };
       (($('eo-all') && $('eo-all').checked) ? [o, ...others] : [o]).forEach(x => Object.assign(x, patient));
       o.age = parseInt($('eo-age').value, 10) || 0; o.referral = $('eo-referral').value.trim() || o.referral;
       removed.forEach(t => giveTube(id, t, 'estudio quitado'));
@@ -1507,7 +1507,7 @@
   };
   /** Called by createOrder() with the price already applied. */
   F.orderExtras = function (order, price) {
-    order.colonia = ($('pos-colonia')?.value || '').trim(); order.cp = ($('pos-cp')?.value || '').trim();
+    order.colonia = C.canonicalColonia(state.orders, $('pos-colonia')?.value); order.cp = ($('pos-cp')?.value || '').replace(/\D/g, '').slice(0, 5);
     Object.assign(order, { subtotal: price.subtotal, discount: price.discount, fee: price.fee });
     if (price.discount && price.promo) Object.assign(order, { promoId: price.promo.id, promoName: price.promo.name });
     if (posFam.familyId) {
@@ -1519,7 +1519,7 @@
   };
   F.fillColonias = function () {
     const dl = $('colonia-suggestions'); if (!dl) return;
-    const set = [...new Set(state.orders.map(o => String(o.colonia || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+    const set = [...new Set(state.orders.filter(o => o.colonia).map(o => C.canonicalColonia(state.orders, o.colonia)))].sort((a, b) => a.localeCompare(b, 'es'));
     if (dl.dataset.n === String(set.length)) return;
     dl.innerHTML = set.map(c => `<option value="${esc(c)}"></option>`).join(''); dl.dataset.n = set.length;
   };
@@ -1607,12 +1607,15 @@
     const totalPts = z.reduce((s, r) => s + r.patients, 0), max = Math.max(1, ...known.map(r => r.patients));
     el.innerHTML = !z.length ? '<p class="text-sm text-slate-400">No hay órdenes en este periodo.</p>' : `
       ${unknown ? `<p class="text-[11px] text-amber-700 mb-2">${unknown.patients} de ${totalPts} pacientes no tienen colonia capturada. Al capturarla en cada orden este reporte se vuelve más útil.</p>` : ''}
-      <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left py-1">Colonia</th><th class="text-left">CP</th><th class="hidden sm:table-cell"></th><th class="px-2">Pacientes</th><th class="px-2">Nuevos</th><th class="px-2">Órdenes</th><th class="px-2 text-right">Ingreso</th><th class="px-2">Domicilio</th></tr></thead><tbody>
+      <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left py-1">Colonia</th><th class="text-left">CP</th><th class="hidden sm:table-cell"></th><th class="px-2">Pacientes</th><th class="px-2">Nuevos</th><th class="px-2">Órdenes</th><th class="px-2 text-right">Ingreso</th><th class="px-2">Domicilio</th>${geo && geo.lab ? '<th class="px-2">Km</th>' : ''}</tr></thead><tbody>
       ${z.map(r => `<tr class="border-t border-slate-100"><td class="py-1.5 text-xs font-medium ${r.colonia ? 'text-slate-800' : 'text-slate-400 italic'}">${esc(r.colonia || 'Sin colonia')}</td><td class="text-xs text-slate-500">${esc(r.cp)}</td>
         <td class="w-1/4 min-w-[80px] hidden sm:table-cell">${r.colonia ? `<div class="h-2 rounded bg-teal-600" style="width:${Math.max(4, r.patients / max * 100).toFixed(0)}%"></div>` : ''}</td>
-        <td class="text-center font-bold">${r.patients}</td><td class="text-center text-emerald-700">${r.newPatients}</td><td class="text-center">${r.orders}</td><td class="text-right px-2">${money(r.revenue)}</td><td class="text-center">${r.homeDraws || ''}</td></tr>`).join('')}
+        <td class="text-center font-bold">${r.patients}</td><td class="text-center text-emerald-700">${r.newPatients}</td><td class="text-center">${r.orders}</td><td class="text-right px-2">${money(r.revenue)}</td><td class="text-center">${r.homeDraws || ''}</td>${geo && geo.lab ? `<td class="text-center text-xs text-slate-500">${r.colonia && F.colGeo(r.key) ? C.distanceKm(geo.lab, F.colGeo(r.key)) : ''}</td>` : ''}</tr>`).join('')}
       </tbody></table></div>`;
     const pr = C.promoReport(state.orders, F.S().promos || [], from, to).filter(r => r.uses);
+    const sim = C.similarColonias(state.orders).length, ab = $('tidy-btn');
+    if (ab) ab.innerHTML = `<i class="fa-solid fa-broom"></i> Ordenar nombres y colonias${sim ? ` <span class="bg-amber-400 text-slate-900 rounded-full px-1.5">${sim}</span>` : ''}`;
+    if (map) F.drawMap(); else if (geo && geo.lab) renderDistanceBands(z.filter(r => r.colonia));
     const pel = $('promo-report');
     if (pel) pel.innerHTML = !pr.length ? '<p class="text-xs text-slate-400">Ninguna promoción usada en este periodo. Créelas en Configuración → Promociones.</p>'
       : `<table class="w-full text-sm"><thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left py-1">Promoción</th><th>Usos</th><th>Pacientes nuevos</th><th class="text-right">Descuento dado</th><th class="text-right">Ingreso</th></tr></thead><tbody>
@@ -1626,6 +1629,179 @@
     downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Zonas_${from || 'todo'}_a_${to || 'hoy'}.csv`);
   };
   F.saveMapCity = v => { state.settings.mapCity = String(v || '').trim(); saveState(); };
+
+  // ==================== 23. ORDENAR NOMBRES Y COLONIAS ====================
+  F.tidyData = function () {
+    const names = state.orders.filter(o => o.patientName && C.tidyText(o.patientName) !== o.patientName);
+    const cols = state.orders.filter(o => o.colonia && C.canonicalColonia(state.orders, o.colonia) !== o.colonia);
+    const groups = C.similarColonias(state.orders);
+    const ex = (list, f, g) => list.slice(0, 3).map(o => `"${esc(f(o))}" → "${esc(g(o))}"`).join(', ');
+    formModal('Ordenar nombres y colonias', `
+      <p class="text-xs text-slate-600 mb-3">Desde ahora la app ya guarda los nombres y colonias ordenados al registrar. Esto arregla lo que ya estaba capturado.</p>
+      <label class="flex gap-2 text-sm mb-2"><input id="td-names" type="checkbox" ${names.length ? 'checked' : 'disabled'} class="w-4 h-4 mt-0.5 accent-teal-700">
+        <span><strong>${names.length}</strong> nombre(s) en minúsculas, MAYÚSCULAS o con espacios de más.${names.length ? `<br><span class="text-[11px] text-slate-500">${ex(names, o => o.patientName, o => C.tidyText(o.patientName))}</span>` : ''}</span></label>
+      <label class="flex gap-2 text-sm mb-2"><input id="td-cols" type="checkbox" ${cols.length ? 'checked' : 'disabled'} class="w-4 h-4 mt-0.5 accent-teal-700">
+        <span><strong>${cols.length}</strong> orden(es) con una colonia escrita distinto a la forma más usada.${cols.length ? `<br><span class="text-[11px] text-slate-500">${ex(cols, o => o.colonia, o => C.canonicalColonia(state.orders, o.colonia))}</span>` : ''}</span></label>
+      <h4 class="font-bold text-sm mt-4 mb-1">¿Son la misma colonia?</h4>
+      <p class="text-[11px] text-slate-500 mb-2">Nombres parecidos, probablemente con una letra mal escrita. Marque solo los que sí son la misma.</p>
+      ${groups.length ? groups.map((g, i) => `<label class="flex gap-2 text-sm border-t border-slate-100 py-2"><input type="checkbox" class="td-group w-4 h-4 mt-0.5 accent-teal-700" data-i="${i}">
+        <span>${g.members.map(m => `<strong>${esc(m.spelling)}</strong> <span class="text-slate-400">(${m.count})</span>`).join(' · ')}<br>
+        <span class="text-[11px] text-slate-500">Unir como</span> <select class="td-as text-xs border border-slate-300 rounded px-1" data-i="${i}">${g.members.map(m => `<option>${esc(m.spelling)}</option>`).join('')}</select></span></label>`).join('')
+        : '<p class="text-xs text-slate-400">No se encontraron colonias parecidas.</p>'}`, () => {
+      let n = 0;
+      if ($('td-names')?.checked) names.forEach(o => { o.patientName = C.tidyText(o.patientName); n++; });
+      if ($('td-cols')?.checked) { const fix = cols.map(o => [o, C.canonicalColonia(state.orders, o.colonia)]); fix.forEach(([o, c]) => { o.colonia = c; n++; }); }
+      document.querySelectorAll('.td-group').forEach(cb => {
+        if (!cb.checked) return;
+        const g = groups[cb.dataset.i], as = document.querySelector(`.td-as[data-i="${cb.dataset.i}"]`).value;
+        state.orders.forEach(o => { if (o.colonia && g.keys.includes(C.coloniaKey(o.colonia)) && o.colonia !== as) { o.colonia = as; n++; } });
+      });
+      if (!n) return;
+      saveState(); renderAll(); showToast(`${n} dato(s) ordenados.`);
+    }, 'Ordenar');
+  };
+
+  // ==================== 24. EN LÍNEA / SIN INTERNET ====================
+  // navigator.onLine only says there is a network; a tiny request (bypassed by the service worker) says there is internet.
+  F.online = navigator.onLine;
+  async function checkNet() {
+    let on = navigator.onLine;
+    if (on && location.protocol.startsWith('http')) {
+      try {
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+        await fetch('./manifest.webmanifest?ping=' + Date.now(), { cache: 'no-store', signal: ctl.signal }); clearTimeout(t);
+      } catch (e) { on = false; }
+    }
+    const changed = on !== F.online; F.online = on; renderNet();
+    if (changed && on) showToast('Con internet otra vez. Ya puede enviar WhatsApp, ver el mapa y sincronizar.');
+  }
+  function renderNet() {
+    const el = $('net-pill'); if (!el) return;
+    el.className = `inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold px-2.5 py-1.5 rounded-full ${F.online ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-300'}`;
+    el.innerHTML = `<span class="w-2 h-2 rounded-full ${F.online ? 'bg-emerald-500' : 'bg-slate-400'}"></span><span>${F.online ? 'En línea' : 'Sin internet'}</span>`;
+    el.title = F.online ? 'Hay internet: WhatsApp, mapa, nube y Drive funcionan.' : 'Sin internet: todo se guarda en este equipo. WhatsApp, el mapa y la sincronización esperan a que vuelva.';
+    const mb = $('zones-map-btn'); if (mb) mb.disabled = !F.online;
+  }
+  F.explainNet = () => showToast(F.online
+    ? 'En línea. Todo se guarda en este equipo igual que siempre; además funcionan WhatsApp, el mapa, la nube y Drive.'
+    : 'Sin internet. Puede seguir registrando y capturando: todo queda guardado en este equipo. WhatsApp, el mapa y la sincronización esperan a que vuelva la señal.', F.online ? 'success' : 'warning');
+  window.addEventListener('online', checkNet);
+  window.addEventListener('offline', checkNet);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNet(); });
+  setInterval(checkNet, 60000);
+
+  // ==================== 25. MAPA DE COLONIAS ====================
+  // Only colonia + CP + city are sent to OpenStreetMap to find coordinates; never patient names, phones or street addresses.
+  // Coordinates are kept on this device (idb 'geo'), not synced: writing them into settings could overwrite promotions edited elsewhere.
+  let geo = null, map = null, layer = null, labMarker = null, placing = '';
+  const loadGeo = async () => { if (!geo) geo = (await idb.get('geo').catch(() => null)) || { lab: null, col: {} }; return geo; };
+  const saveGeo = () => idb.set('geo', geo).catch(() => {});
+  F.geoReady = () => loadGeo().then(() => F.renderZones());
+  F.colGeo = key => (geo && geo.col[key] && geo.col[key].lat != null) ? geo.col[key] : null;
+  F.labGeo = () => geo && geo.lab;
+  let lastQuery = 0;
+  async function geocode(q, near) {
+    const wait = 1100 - (Date.now() - lastQuery); if (wait > 0) await new Promise(r => setTimeout(r, wait));   // OSM rule: 1 request per second
+    lastQuery = Date.now();
+    let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=mx&accept-language=es&q=' + encodeURIComponent(q);
+    if (near) url += `&viewbox=${near.lon - 0.35},${near.lat + 0.35},${near.lon + 0.35},${near.lat - 0.35}&bounded=1`;
+    const r = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('OSM ' + r.status);
+    const j = await r.json();
+    return j && j[0] ? { lat: Number(j[0].lat), lon: Number(j[0].lon) } : null;
+  }
+  const loadCss = href => new Promise((ok, no) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.onload = ok; l.onerror = no; document.head.appendChild(l); });
+  const loadJs = src => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  async function loadLeaflet() {
+    if (window.L) return;
+    await loadCss('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css');
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js');
+  }
+  const mapMsg = (t, kind) => { const el = $('zones-map-msg'); if (el) { el.textContent = t; el.className = `text-[11px] mt-1 ${kind === 'warn' ? 'text-amber-700' : 'text-slate-500'}`; } };
+  F.openMap = async function () {
+    if (!F.online) { F.explainNet(); return; }
+    const box = $('zones-map-wrap'); if (!box) return;
+    box.classList.remove('hidden');
+    try {
+      mapMsg('Cargando mapa…');
+      await Promise.all([loadLeaflet(), loadGeo()]);
+      const city = F.S().mapCity || '';
+      if (!geo.lab) {
+        mapMsg('Buscando la dirección del laboratorio…');
+        geo.lab = await geocode([state.settings.address, city, 'México'].filter(Boolean).join(', ')).catch(() => null)
+          || await geocode(city || 'Xalapa, Veracruz').catch(() => null) || { lat: 19.5438, lon: -96.9102 };
+        geo.lab.manual = false; saveGeo();
+      }
+      if (!map) {
+        map = L.map('zones-map', { scrollWheelZoom: false }).setView([geo.lab.lat, geo.lab.lon], 13);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+        layer = L.layerGroup().addTo(map);
+        labMarker = L.marker([geo.lab.lat, geo.lab.lon], { draggable: true, title: 'Laboratorio' }).addTo(map)
+          .bindTooltip('Laboratorio (arrástrelo si no está en su lugar)', { direction: 'top' });
+        labMarker.on('dragend', () => { const p = labMarker.getLatLng(); geo.lab = { lat: p.lat, lon: p.lng, manual: true }; saveGeo(); F.drawMap(); F.renderZones(); });
+        map.on('click', e => {
+          if (!placing) return;
+          geo.col[placing] = { lat: e.latlng.lat, lon: e.latlng.lng, manual: true }; saveGeo();
+          showToast('Colonia ubicada.'); placing = ''; if ($('map-place')) $('map-place').value = ''; $('zones-map').style.cursor = '';
+          F.drawMap(); F.renderZones();
+        });
+      }
+      setTimeout(() => map.invalidateSize(), 50);
+      F.drawMap(true);
+      // Find the colonias not located yet, one per second.
+      const [from, to] = periodRange();
+      const todo = C.zoneReport(state.orders, from, to).filter(r => r.colonia && !geo.col[r.key]);
+      for (let i = 0; i < todo.length; i++) {
+        const r = todo[i];
+        mapMsg(`Ubicando colonias en el mapa: ${i + 1} de ${todo.length}…`);
+        const near = geo.lab;
+        // Most precise first; a colonia can belong to a neighbouring town, so also try without the city; last, the CP alone (approximate).
+        const tries = [[r.colonia, r.cp, city], [r.colonia, city], [r.colonia, r.cp, 'Veracruz'], [r.colonia, 'Veracruz']].map(a => a.filter(Boolean).join(', '));
+        let hit = null;
+        for (const q of [...new Set(tries)]) { hit = await geocode(q, near).catch(() => null); if (hit) break; }
+        if (!hit && r.cp) { hit = await geocode(`${r.cp}, México`, near).catch(() => null); if (hit) hit.approx = true; }
+        geo.col[r.key] = hit ? Object.assign(hit, { manual: false }) : { miss: Date.now() };
+        saveGeo(); F.drawMap();
+      }
+      F.drawMap(true); F.renderZones();
+    } catch (e) { mapMsg('No se pudo abrir el mapa: ' + e.message + '. Revise la conexión.', 'warn'); }
+  };
+  F.placeColonia = key => { placing = key; if (key) { $('zones-map').style.cursor = 'crosshair'; mapMsg('Toque en el mapa dónde está la colonia.'); } };
+  F.drawMap = function (fit) {
+    if (!map || !layer) return;
+    const [from, to] = periodRange(), metric = $('map-metric')?.value || 'patients';
+    const z = C.zoneReport(state.orders, from, to).filter(r => r.colonia);
+    const max = Math.max(1, ...z.map(r => r[metric]));
+    layer.clearLayers();
+    const pts = [[geo.lab.lat, geo.lab.lon]], missing = [];
+    z.forEach(r => {
+      const g = F.colGeo(r.key); if (!g) { if (geo.col[r.key]) missing.push(r); return; }
+      const v = r[metric], km = C.distanceKm(geo.lab, g);
+      pts.push([g.lat, g.lon]);
+      L.circleMarker([g.lat, g.lon], { radius: 7 + 22 * Math.sqrt(v / max), color: '#0f766e', weight: 2, fillColor: '#14b8a6', fillOpacity: 0.25 + 0.5 * (v / max) })
+        .bindTooltip(`${esc(r.colonia)}: ${metric === 'revenue' ? money(v) : v}`, { direction: 'top' })
+        .bindPopup(`<strong>${esc(r.colonia)}</strong>${r.cp ? ' · CP ' + esc(r.cp) : ''}<br>${r.patients} paciente(s), ${r.newPatients} nuevo(s)<br>${r.orders} orden(es) · ${money(r.revenue)}<br>${r.homeDraws} a domicilio · ${km} km del laboratorio${g.approx ? '<br><em>Ubicación aproximada (por código postal)</em>' : ''}<br><a href="#" onclick="Features.placeColonia('${esc(r.key)}');return false">Corregir ubicación</a>`)
+        .addTo(layer);
+    });
+    if (fit && pts.length > 1) map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
+    const sel = $('map-place');
+    if (sel) {
+      sel.innerHTML = '<option value="">Ubicar o corregir una colonia a mano…</option>' + z.map(r => `<option value="${esc(r.key)}">${esc(r.colonia)}${F.colGeo(r.key) ? '' : ' (sin ubicar)'}</option>`).join('');
+      sel.value = placing || '';
+    }
+    mapMsg(missing.length ? `No se encontraron en el mapa: ${missing.map(r => r.colonia).join(', ')}. Elíjalas en la lista y toque el mapa donde están.`
+      : 'Círculo más grande y oscuro = más ' + ({ patients: 'pacientes', newPatients: 'pacientes nuevos', revenue: 'ingreso' })[metric] + '. Toque un círculo para ver detalles. Arrastre el marcador si el laboratorio no está en su lugar.', missing.length ? 'warn' : '');
+    renderDistanceBands(z);
+  };
+  /** How far patients travel: share of patients by distance band. */
+  function renderDistanceBands(z) {
+    const el = $('zones-bands'); if (!el || !geo || !geo.lab) return;
+    const bands = [[0, 2, 'Menos de 2 km'], [2, 5, '2 a 5 km'], [5, 10, '5 a 10 km'], [10, 1e9, 'Más de 10 km']].map(b => ({ label: b[2], min: b[0], max: b[1], n: 0, nw: 0 }));
+    let located = 0;
+    z.forEach(r => { const g = F.colGeo(r.key); if (!g) return; const km = C.distanceKm(geo.lab, g); const b = bands.find(x => km >= x.min && km < x.max); b.n += r.patients; b.nw += r.newPatients; located += r.patients; });
+    el.innerHTML = !located ? '' : `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">${bands.map(b => `<div class="rounded-xl border border-slate-200 p-2"><p class="text-[10px] uppercase text-slate-500">${b.label}</p>
+      <p class="text-lg font-extrabold text-slate-900">${Math.round(b.n / located * 100)}%</p><p class="text-[11px] text-slate-500">${b.n} pacientes · ${b.nw} nuevos</p></div>`).join('')}</div>`;
+  }
 
   F.renderAll = function () {
     renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras(); renderMonthly(); renderFollowUps();
@@ -1644,6 +1820,7 @@
     setTimeout(F.preloadPDF, 3000);
     if (meta.folderName) { F.folderSync(false); folderTimer = setInterval(() => F.folderSync(false), 3 * 60000); }
     setTimeout(F.takeSnapshot, 8000);
+    renderNet(); checkNet(); F.geoReady();
   };
   F.isLocked = () => locked;
 })();

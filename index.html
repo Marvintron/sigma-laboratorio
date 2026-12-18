@@ -291,6 +291,7 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
+          <button type="button" id="net-pill" onclick="Features.explainNet()" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-full bg-slate-100 text-slate-600"><span class="w-2 h-2 rounded-full bg-slate-400"></span><span>…</span></button>
           <button onclick="switchTab('catalog')" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl transition">
             <i class="fa-solid fa-tags text-brand-700"></i> Editar Precios
           </button>
@@ -428,8 +429,20 @@
             <div><h3 class="font-bold text-slate-900">¿De dónde vienen los pacientes?</h3><p class="text-[11px] text-slate-500">Por colonia. Sirve para decidir dónde repartir volantes o hacer campañas.</p></div>
             <div class="flex flex-wrap items-center gap-2">
               <select id="zones-period" onchange="Features.renderZones()" class="px-2 py-1 rounded-lg border border-slate-300 text-xs"><option value="1">Último mes</option><option value="3">3 meses</option><option value="12" selected>12 meses</option><option value="all">Todo</option></select>
-              <button onclick="Features.zonesCSV()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white" title="Archivo para Excel o para importar en Google My Maps"><i class="fa-solid fa-map-location-dot"></i> CSV para mapa</button></div>
+              <button type="button" id="zones-map-btn" onclick="Features.openMap()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-brand-700 text-white disabled:opacity-50" title="Necesita internet"><i class="fa-solid fa-map-location-dot"></i> Ver mapa</button>
+              <button onclick="Features.zonesCSV()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white" title="Archivo para Excel o para importar en Google My Maps"><i class="fa-solid fa-file-excel"></i> CSV</button>
+              <button type="button" id="tidy-btn" onclick="Features.tidyData()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700"><i class="fa-solid fa-broom"></i> Ordenar nombres y colonias</button></div>
           </div>
+          <div id="zones-map-wrap" class="hidden mb-4">
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <select id="map-metric" onchange="Features.drawMap()" class="px-2 py-1 rounded-lg border border-slate-300 text-xs"><option value="patients">Tamaño: pacientes</option><option value="newPatients">Tamaño: pacientes nuevos</option><option value="revenue">Tamaño: ingreso</option></select>
+              <select id="map-place" onchange="Features.placeColonia(this.value)" class="px-2 py-1 rounded-lg border border-slate-300 text-xs max-w-[16rem]"></select>
+            </div>
+            <div id="zones-map" class="h-[420px] rounded-xl border border-slate-200 z-0"></div>
+            <p id="zones-map-msg" class="text-[11px] mt-1 text-slate-500"></p>
+            <p class="text-[10px] text-slate-400">Para ubicar las colonias solo se envía a OpenStreetMap el nombre de la colonia, el CP y la ciudad; nunca nombres ni teléfonos.</p>
+          </div>
+          <div id="zones-bands"></div>
           <div id="zones-report"></div>
           <h4 class="font-bold text-sm text-slate-900 mt-5 mb-1">Promociones usadas</h4>
           <div id="promo-report"></div>
@@ -462,7 +475,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div class="sm:col-span-2">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo del paciente *</label>
-                <input id="pos-name" type="text" required oninput="Features.familyHint()" placeholder="Ej. María Guadalupe López" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                <input id="pos-name" type="text" required oninput="Features.familyHint()" onblur="this.value=IkalCore.tidyText(this.value)" placeholder="Ej. María Guadalupe López" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Edad (años) *</label>
@@ -492,7 +505,7 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Colonia <span class="font-normal text-slate-400">(opcional, para saber de dónde vienen)</span></label>
-                <input id="pos-colonia" type="text" list="colonia-suggestions" autocomplete="off" placeholder="Ej. El Castillo" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                <input id="pos-colonia" type="text" list="colonia-suggestions" autocomplete="off" onblur="this.value=IkalCore.canonicalColonia(state.orders, this.value)" placeholder="Ej. El Castillo" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
                 <datalist id="colonia-suggestions"></datalist>
               </div>
               <div>
@@ -1031,8 +1044,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.11.0"></script>
-  <script src="cloud.js?v=3.11.0"></script>
+  <script src="core.js?v=3.12.0"></script>
+  <script src="cloud.js?v=3.12.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1981,7 +1994,7 @@
         showToast('Selecciona al menos un estudio para registrar la orden.', 'warning');
         return;
       }
-      const patientName = document.getElementById('pos-name').value.trim();
+      const patientName = C.tidyText(document.getElementById('pos-name').value);
       const age = parseInt(document.getElementById('pos-age').value, 10) || 0;
       const sex = document.getElementById('pos-sex').value;
       const phone = document.getElementById('pos-phone').value.trim();
@@ -2701,7 +2714,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.11.0"></script>
+  <script src="features.js?v=3.12.0"></script>
 </body>
 
 </html>

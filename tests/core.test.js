@@ -551,6 +551,43 @@
     eq(C.promoReport(orders, promos, '2026-12-01', '2026-12-31'), [{ id: 'esc', name: 'Escuela', uses: 2, discount: 15, revenue: 285, newPatients: 1 }]);
   });
 
+  // ---------- v3.12: tidy names and colonias ----------
+  test('tidy text: capitals fixed only when typed all lower or ALL UPPER; spaces always', () => {
+    eq(C.tidyText('  el   castillo '), 'El Castillo');
+    eq(C.tidyText('MARÍA DE LA LUZ PÉREZ'), 'María de la Luz Pérez');
+    eq(C.tidyText('josé del valle y lópez'), 'José del Valle y López');
+    eq(C.tidyText('Pedro McDonald'), 'Pedro McDonald', 'mixed case is left as typed');
+    eq(C.tidyText('Ana  López '), 'Ana López');
+    eq(C.tidyText(''), '');
+  });
+  test('colonia key ignores case, accents, spaces, dots and a "Col." / "Colonia" prefix', () => {
+    const k = C.coloniaKey('el castillo');
+    eq([C.coloniaKey('Col. El Castillo'), C.coloniaKey('COLONIA el  castíllo'), C.coloniaKey(' El Castillo. ')], [k, k, k]);
+    ok(C.coloniaKey('Pacho Viejo') !== C.coloniaKey('Pacho Nuevo'));
+    eq(C.coloniaKey(''), '');
+  });
+  test('zone report joins "Col. El Castillo" and "el castillo" and shows the neat spelling', () => {
+    const z = C.zoneReport([order('A', { patientName: 'Ana', colonia: 'Col. El Castillo' }), order('B', { patientName: 'Beto', colonia: 'el castillo' }),
+      order('C', { patientName: 'Caro', colonia: 'El Castillo' })], '', '');
+    eq(z.map(r => [r.colonia, r.patients]), [['El Castillo', 3]]);
+  });
+  test('similar colonias: a typo is suggested for merging, a different place is not', () => {
+    const o = (id, col) => order(id, { patientName: id, colonia: col });
+    const g = C.similarColonias([o('A', 'El Castillo'), o('B', 'El Castillo'), o('C', 'el castillo'), o('D', 'El Catillo'), o('E', 'Pacho Viejo'), o('F', 'Pacho Nuevo'), o('G', 'Centro'), o('H', 'Cento')]);
+    eq(g.map(x => [x.suggested, x.members.map(m => [m.spelling, m.count])]),
+      [['El Castillo', [['El Castillo', 3], ['El Catillo', 1]]], ['Centro', [['Centro', 1], ['Cento', 1]]]]);
+  });
+  test('canonical colonia: a new entry takes the spelling already in use', () => {
+    const orders = [order('A', { colonia: 'El Castillo' }), order('B', { colonia: 'El Castillo' }), order('C', { colonia: 'el castillo' })];
+    eq(C.canonicalColonia(orders, 'col. EL CASTILLO'), 'El Castillo');
+    eq(C.canonicalColonia(orders, 'las trancas'), 'Las Trancas', 'new colonia is tidied');
+    eq(C.canonicalColonia(orders, '  '), '');
+  });
+  test('distance in km between two points (lab to colonia)', () => {
+    const d = C.distanceKm({ lat: 19.5438, lon: -96.9102 }, { lat: 19.5438, lon: -96.8102 });
+    ok(d > 10.3 && d < 10.6, 'about 10.5 km, got ' + d);
+  });
+
   test('start fresh reaches the other device; its old demo data does not come back', () => {
     const pc = device('dev-pc', 'PC', seed()); pc.state.orders.push(order('SIG-2026-DEMO-001')); pc.save();
     const ph = device('dev-ph', 'CEL', pc.state, pc.now);

@@ -276,16 +276,25 @@
     </ul>
     <div class="tip">Cada persona es un paciente aparte aunque comparta teléfono: el historial y la comparación con su resultado anterior son solo suyos.</div>
     <h3>Colonia y código postal</h3>
-    <p>Son opcionales en cada orden; la app recuerda las colonias ya escritas. En el Resumen, <em>¿De dónde vienen los pacientes?</em> muestra por colonia: pacientes, nuevos, órdenes, ingreso y tomas a domicilio, y abajo cuánto rindió cada promoción (usos, pacientes nuevos y descuento dado).</p>
-    <h3>Verlo en un mapa</h3>
+    <p>Son opcionales en cada orden; la app sugiere las colonias ya escritas. En el Resumen, <em>¿De dónde vienen los pacientes?</em> muestra por colonia: pacientes, nuevos, órdenes, ingreso, tomas a domicilio y, con el mapa abierto una vez, los kilómetros al laboratorio. Abajo dice cuánto rindió cada promoción.</p>
+    <h3>Cómo junta las colonias y los nombres</h3>
+    <ul>
+      <li>No importan mayúsculas, acentos, espacios de más, puntos ni "Col." o "Colonia" al inicio: <em>col. el castillo</em>, <em>EL CASTILLO</em> y <em>El  Castíllo</em> cuentan como <strong>El Castillo</strong>.</li>
+      <li>Al salir de la casilla, la app ordena lo escrito: "maría de la luz" queda "María de la Luz". Si ya existe esa colonia, usa la forma ya guardada. Un nombre con mayúsculas propias, como "McDonald", se respeta.</li>
+      <li>Una letra mal escrita (<em>El Catillo</em>) no se junta sola, porque dos colonias reales pueden parecerse. El botón <span class="btn">Ordenar nombres y colonias</span> las muestra (el número amarillo dice cuántas hay) y usted marca cuáles son la misma. El mismo botón arregla lo capturado antes de esta versión.</li>
+    </ul>
+    <h3>Mapa (necesita internet)</h3>
     <ol>
-      <li>Resumen → <span class="btn">CSV para mapa</span>.</li>
-      <li>Con internet, abra <em>Google My Maps</em> (mymaps.google.com) → Crear mapa → Importar → elija el archivo.</li>
-      <li>Para ubicar los puntos elija la columna <em>Dirección para el mapa</em>; como título, <em>Colonia</em>.</li>
+      <li>Resumen → <span class="btn">Ver mapa</span>. La primera vez busca el laboratorio con la dirección de <em>Configuración</em>. Si el marcador no queda en su lugar, arrástrelo; se recuerda.</li>
+      <li>Cada colonia es un círculo: más grande y oscuro = más pacientes. Cambie a <em>pacientes nuevos</em> o <em>ingreso</em> arriba del mapa. Toque un círculo para ver sus números y la distancia.</li>
+      <li>Si una colonia no aparece o quedó en mal lugar, elíjala en la lista y toque el mapa donde está.</li>
+      <li>Abajo del mapa: qué porcentaje de pacientes viene de menos de 2 km, de 2 a 5, de 5 a 10 y de más de 10.</li>
     </ol>
-    <p>El archivo solo lleva colonias y números, nunca nombres ni teléfonos de pacientes.</p>
+    <p>Para ubicar colonias solo se envía a OpenStreetMap la colonia, el CP y la ciudad; nunca nombres, teléfonos ni la calle de la toma a domicilio. Las ubicaciones se guardan en cada equipo: el mapa se arma en la PC y en el celular por separado.</p>
+    <p><span class="btn">CSV</span> descarga la misma tabla para Excel o para Google My Maps (columna <em>Dirección para el mapa</em>).</p>
     <h3>Ideas para usarlo</h3>
     <ul>
+      <li>Si casi todos vienen de menos de 2 km, los volantes rinden más en las colonias vecinas que en el centro; si muchos vienen de lejos, vale la pena promover la toma a domicilio.</li>
       <li>Reparta volantes primero en las colonias con muchos pacientes nuevos: ahí la publicidad está funcionando.</li>
       <li>Una colonia cercana con pocos pacientes es la siguiente oportunidad: pruebe una promoción con nombre propio ("Vecinos de Briones 5%") y mida cuántos llegan.</li>
       <li>Para una escuela, haga una promoción con su nombre y fechas; al terminar, el reporte dice cuántas familias trajo y cuánto descuento costó.</li>
@@ -307,6 +316,8 @@
   <section id="respaldos">
     <h2>12. Dónde están los datos, respaldos y sincronización</h2>
     <p id="datos">Los datos viven <strong>dentro de la app, en cada equipo</strong>; no es un archivo que deba buscar. Cada orden, pago o cambio se guarda solo en menos de un segundo. La app los encuentra al abrirla <strong>en el mismo equipo y desde el mismo ícono o navegador</strong>. El botón <span class="btn">Guardar</span> de resultados solo registra lo escrito en las casillas.</p>
+    <h3>¿Tengo internet?</h3>
+    <p>Arriba a la derecha: <strong>En línea</strong> (verde) o <strong>Sin internet</strong> (gris). Tóquelo para ver qué funciona. Sin internet todo se registra y se guarda igual; solo esperan WhatsApp, el mapa, la nube y Drive. La app revisa sola cada minuto y avisa cuando vuelve la señal.</p>
     <h3>Respaldo: al cerrar el día</h3>
     <p><span class="btn">Guardar Respaldo (JSON)</span> crea un archivo <code>.json</code> con toda la información. La app avisa si pasan más de 3 días sin respaldo.</p>
     <table>

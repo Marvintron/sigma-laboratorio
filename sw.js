@@ -1,8 +1,8 @@
 // Sigma Laboratorio service worker: the app opens with no internet after the first visit.
 // Own files: network first (always fresh when online), cache fallback.
 // CDN files (Tailwind, fonts, icons, Firebase SDK): cache first, refreshed in background.
-const VERSION = 'sigma-lab-v3.11.0';
-const SHELL = ['./', './index.html', './core.js?v=3.11.0', './cloud.js?v=3.11.0', './features.js?v=3.11.0', './manual.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
+const VERSION = 'sigma-lab-v3.12.0';
+const SHELL = ['./', './index.html', './core.js?v=3.12.0', './cloud.js?v=3.12.0', './features.js?v=3.12.0', './manual.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 const CDN = ['https://cdn.tailwindcss.com', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
   'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
@@ -25,6 +25,8 @@ self.addEventListener('fetch', e => {
   // Never cache Firestore/Auth traffic
   if (/googleapis\.com$/.test(url.hostname) && !url.hostname.startsWith('fonts.')) return;
   if (url.hostname.includes('firebaseio') || url.hostname.includes('identitytoolkit')) return;
+  // Live-only: the connection check, map tiles and place search. Never cached (and the check must really reach the network).
+  if (url.searchParams.has('ping') || url.hostname.endsWith('tile.openstreetmap.org') || url.hostname === 'nominatim.openstreetmap.org') return;
 
   if (url.origin === location.origin) {
     // no-cache: always revalidate with the server so index.html and core.js never mix versions
