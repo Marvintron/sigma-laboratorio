@@ -621,6 +621,18 @@
     eq([loss.realProfit, loss.breakEvenRevenue, loss.covered], [-2800, 7500, false]);
     eq(C.breakEven({ revenue: 0, margin: 0, orders: 0 }, 6000).breakEvenRevenue, null, 'no sales yet: cannot estimate');
   });
+  test('bimonthly: a fixed cost every 2 months counts half each month; a 2-month bill is split with the next month', () => {
+    const list = [{ id: 'agua', kind: 'monthly', every: 2, category: 'Agua', amount: 360, from: '2026-11' },
+      { id: 'cfe', kind: 'once', months: 2, category: 'Luz', amount: 1300, date: '2026-12-10' }];
+    eq(C.expensesForMonth(list, '2026-12').byCategory, [{ category: 'Luz', amount: 650 }, { category: 'Agua', amount: 180 }]);
+    eq(C.expensesForMonth(list, '2027-01').total, 830, 'the other half of the bill lands in January');
+    eq(C.expensesForMonth(list, '2027-02').total, 180, 'the bill is fully counted after two months');
+    eq(C.expensesForMonth(list, '2026-10').total, 0);
+    const y = [{ id: 'x', kind: 'once', months: 2, category: 'Luz', amount: 1000, date: '2026-12-31' }];
+    eq([C.expensesForMonth(y, '2026-12').total, C.expensesForMonth(y, '2027-01').total], [500, 500], 'December bill continues into January');
+    const [, next] = C.changeMonthly(list[0], 400, '2027-03', 'agua2');
+    eq([next.every, C.expensesForMonth([next], '2027-03').total], [2, 200], 'changing the amount keeps it bimonthly');
+  });
   test('start fresh drops demo expenses and keeps the real rent', () => {
     const st = C.migrate({ expenses: [{ id: 'exp_demo_rent', kind: 'monthly', amount: 1 }, { id: 'exp_abc', kind: 'monthly', amount: 2 }] });
     eq(C.startFresh(st).expenses.map(e => e.id), ['exp_abc']);

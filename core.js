@@ -809,11 +809,20 @@
 
   // ---------- v3.13: running costs ----------
   // An expense is kind 'monthly' (counts every month from `from` to optional `to`, YYYY-MM) or 'once' (counts in the month of `date`).
-  const expenseIn = (e, month) => e.kind === 'monthly' ? (!!e.from && e.from <= month && (!e.to || e.to >= month)) : String(e.date || '').slice(0, 7) === month;
+  // Bimonthly (common in Mexico): a fixed cost with every: 2 counts half each month; a bill with months: 2 counts half in the
+  // month it was paid and half in the next one, so no month looks better or worse just because the bill landed there.
+  const nextMonth = m => { const [y, mo] = m.split('-').map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`; };
+  function expenseShare(e, month) {
+    const a = Number(e.amount) || 0;
+    if (e.kind === 'monthly') return (e.from && e.from <= month && (!e.to || e.to >= month)) ? a / (Number(e.every) === 2 ? 2 : 1) : 0;
+    const m = String(e.date || '').slice(0, 7);
+    if (Number(e.months) === 2) return m === month || nextMonth(m) === month ? a / 2 : 0;
+    return m === month ? a : 0;
+  }
   function expensesForMonth(expenses, month) {
-    const items = (expenses || []).filter(e => expenseIn(e, month)), cat = {};
+    const items = (expenses || []).filter(e => expenseShare(e, month) > 0), cat = {};
     let monthly = 0, once = 0;
-    items.forEach(e => { const a = Number(e.amount) || 0; if (e.kind === 'monthly') monthly += a; else once += a; cat[e.category || 'Otro'] = (cat[e.category || 'Otro'] || 0) + a; });
+    items.forEach(e => { const a = expenseShare(e, month); if (e.kind === 'monthly') monthly += a; else once += a; cat[e.category || 'Otro'] = (cat[e.category || 'Otro'] || 0) + a; });
     return { total: round2(monthly + once), monthly: round2(monthly), once: round2(once), items,
       byCategory: Object.entries(cat).map(([category, amount]) => ({ category, amount: round2(amount) })).sort((a, b) => b.amount - a.amount) };
   }

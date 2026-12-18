@@ -987,7 +987,7 @@
       { id: 'exp_demo_agua', kind: 'monthly', category: 'Agua', amount: 180, from: m0 },
       { id: 'exp_demo_net', kind: 'monthly', category: 'Internet y teléfono', amount: 399, from: m0 },
       { id: 'exp_demo_contador', kind: 'monthly', category: 'Impuestos y contador', amount: 600, from: m0 }];
-    for (let d = 380; d >= 0; d -= 60) expenses.push({ id: 'exp_demo_luz_' + d, kind: 'once', category: 'Luz', amount: 600 + Math.round(rnd() * 250), date: ago(d) });
+    for (let d = 380; d >= 0; d -= 60) expenses.push({ id: 'exp_demo_luz_' + d, kind: 'once', months: 2, category: 'Luz', amount: 1200 + Math.round(rnd() * 500), date: ago(d), note: 'Recibo CFE bimestral' });
     for (let d = 350; d >= 0; d -= 14) expenses.push({ id: 'exp_demo_gas_' + d, kind: 'once', category: 'Gasolina y transporte', amount: 250 + Math.round(rnd() * 150), date: ago(d) });
     return { orders, payments, movements, qcControls, qcRuns, expenses, patients: P.length };
   }
@@ -1817,17 +1817,22 @@
   }
 
   // ==================== 26. GASTOS DEL LOCAL ====================
-  const EXP_CATS = [['Renta', 'fa-house', 'monthly'], ['Luz', 'fa-bolt', 'once'], ['Agua', 'fa-droplet', 'monthly'], ['Gas', 'fa-fire-flame-simple', 'once'],
-    ['Internet y teléfono', 'fa-wifi', 'monthly'], ['Sueldos', 'fa-user-nurse', 'monthly'], ['Gasolina y transporte', 'fa-car', 'once'],
-    ['Mantenimiento', 'fa-screwdriver-wrench', 'once'], ['Publicidad', 'fa-bullhorn', 'once'], ['Limpieza y papelería', 'fa-broom', 'once'],
-    ['Impuestos y contador', 'fa-file-invoice-dollar', 'monthly'], ['Otro', 'fa-ellipsis', 'once']];
+  // [name, icon, how often it is usually paid (1 = monthly, 2 = every 2 months, 0 = one time), same amount every time?]
+  const EXP_CATS = [['Renta', 'fa-house', 1, true], ['Luz', 'fa-bolt', 2, false], ['Agua', 'fa-droplet', 1, true], ['Gas', 'fa-fire-flame-simple', 0, false],
+    ['Internet y teléfono', 'fa-wifi', 1, true], ['Sueldos', 'fa-user-nurse', 1, true], ['Gasolina y transporte', 'fa-car', 0, false],
+    ['Mantenimiento', 'fa-screwdriver-wrench', 0, false], ['Publicidad', 'fa-bullhorn', 0, false], ['Limpieza y papelería', 'fa-broom', 0, false],
+    ['Impuestos y contador', 'fa-file-invoice-dollar', 1, true], ['Otro', 'fa-ellipsis', 0, false]];
+  const catDef = c => EXP_CATS.find(x => x[0] === c) || EXP_CATS[EXP_CATS.length - 1];
   const catIcon = c => (EXP_CATS.find(x => x[0] === c) || EXP_CATS[EXP_CATS.length - 1])[1];
   const expMonth = () => ($('exp-month') && $('exp-month').value) || today().slice(0, 7);
   let expCat = 'Renta';
   const monthReport = m => C.monthlyReport(state.orders, state.payments, state.catalog, state.inventory, m);
   const shortM = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 15).toLocaleDateString('es-MX', { month: 'short', year: '2-digit' }).replace('.', ''); };
-  F.renderExpenses = function () {
+  F.renderExpenses = function (force) {
     const root = $('exp-root'); if (!root) return;
+    // Don't redraw under her fingers (a sync can call renderAll while she types an amount).
+    const a = document.activeElement;
+    if (force !== true && a && root.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
     const keepMonth = $('exp-month')?.value, m = keepMonth || today().slice(0, 7);
     const r = monthReport(m), e = C.expensesForMonth(state.expenses, m), be = C.breakEven(r, e.total);
     const isNow = m === today().slice(0, 7), dom = Number(today().slice(8, 10));
@@ -1846,7 +1851,7 @@
     root.innerHTML = `
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center gap-3">
         <h3 class="font-bold text-slate-900">Gastos del local</h3>
-        <input id="exp-month" type="month" value="${esc(m)}" onchange="Features.renderExpenses()" class="px-2 py-1 rounded-lg border border-slate-300 text-sm">
+        <input id="exp-month" type="month" value="${esc(m)}" onchange="Features.renderExpenses(true)" class="px-2 py-1 rounded-lg border border-slate-300 text-sm">
         <p class="text-xs text-slate-500">Renta, luz, gas, sueldos… Los gastos de cada mes se ponen una sola vez y cuentan solos cada mes.</p>
       </div>
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1869,14 +1874,16 @@
           <div class="flex flex-wrap gap-1.5">${EXP_CATS.map(([c, ic]) => `<button type="button" onclick="Features.pickExpCat('${esc(c)}')" class="exp-cat text-xs px-2.5 py-1.5 rounded-lg border ${c === expCat ? 'bg-brand-700 text-white border-brand-700' : 'bg-white border-slate-300 text-slate-700'}"><i class="fa-solid ${ic}"></i> ${esc(c)}</button>`).join('')}</div>
           <div class="grid grid-cols-2 gap-2">
             <label class="text-xs font-semibold text-slate-700">Monto (MXN)<input id="exp-amount" type="number" min="1" step="1" inputmode="decimal" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
-            <label class="text-xs font-semibold text-slate-700">¿Cada cuándo?<select id="exp-kind" onchange="Features.syncExpKind()" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
-              <option value="monthly" ${(EXP_CATS.find(x => x[0] === expCat) || [])[2] === 'monthly' ? 'selected' : ''}>Cada mes (fijo)</option><option value="once" ${(EXP_CATS.find(x => x[0] === expCat) || [])[2] !== 'monthly' ? 'selected' : ''}>Una vez</option></select></label>
+            <label class="text-xs font-semibold text-slate-700">¿Cada cuánto se paga?<select id="exp-freq" onchange="Features.syncExpKind()" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="1">Cada mes</option><option value="2">Cada 2 meses (bimestral)</option><option value="0">Una sola vez</option></select></label>
+            <label id="exp-fixed-wrap" class="col-span-2 flex items-center gap-2 text-xs text-slate-700"><input id="exp-fixed" type="checkbox" onchange="Features.syncExpKind()" class="w-4 h-4 accent-teal-700">
+              <span>Siempre el mismo monto: se captura una vez y se repite solo. <span class="text-slate-400">Si cambia con cada recibo (luz, gas), déjelo sin marcar y capture cada recibo.</span></span></label>
             <label id="exp-date-wrap" class="text-xs font-semibold text-slate-700">Fecha<input id="exp-date" type="date" value="${today()}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
             <label id="exp-from-wrap" class="text-xs font-semibold text-slate-700">Desde el mes<input id="exp-from" type="month" value="${esc(m)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
             <label class="col-span-2 text-xs font-semibold text-slate-700">Nota (opcional)<input id="exp-note" placeholder="Ej. recibo bimestral CFE" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
           </div>
           <button type="button" onclick="Features.addExpense()" class="${BTN} bg-brand-700 text-white"><i class="fa-solid fa-plus"></i> Guardar gasto</button>
-          <p class="text-[11px] text-slate-500">Luz y gas suelen variar: póngalos "Una vez" con cada recibo. Si un recibo es bimestral, guárdelo en el mes en que lo pagó.</p>
+          <p id="exp-hint" class="text-[11px] text-slate-500"></p>
         </div>
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
           <h4 class="font-bold text-slate-900 mb-2">Gastos de ${esc(monthName(m))} por tipo</h4>
@@ -1888,7 +1895,7 @@
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
         <h4 class="font-bold text-slate-900 mb-1">Gastos fijos de cada mes</h4>
         ${monthly.length ? monthly.map(x => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 text-sm">
-          <span><i class="fa-solid ${catIcon(x.category)} text-slate-400 w-5"></i> <strong>${esc(x.category)}</strong> ${money(x.amount)} al mes <span class="text-xs text-slate-500">desde ${esc(shortM(x.from))}${x.to ? ` hasta ${esc(shortM(x.to))}` : ''}${x.note ? ' · ' + esc(x.note) : ''}</span></span>
+          <span><i class="fa-solid ${catIcon(x.category)} text-slate-400 w-5"></i> <strong>${esc(x.category)}</strong> ${Number(x.every) === 2 ? `${money(x.amount)} cada 2 meses <span class="text-xs text-slate-500">(${money(x.amount / 2)} al mes)</span>` : `${money(x.amount)} al mes`} <span class="text-xs text-slate-500">desde ${esc(shortM(x.from))}${x.to ? ` hasta ${esc(shortM(x.to))}` : ''}${x.note ? ' · ' + esc(x.note) : ''}</span></span>
           <span class="flex gap-3 text-xs"><button class="text-brand-700 font-semibold hover:underline" onclick="Features.changeExpense('${esc(x.id)}')">Cambiar monto</button>
           <button class="text-slate-600 hover:underline" onclick="Features.stopExpense('${esc(x.id)}')">Ya no se paga</button>
           <button class="text-rose-700 hover:underline" onclick="Features.deleteExpense('${esc(x.id)}')">Borrar</button></span></div>`).join('')
@@ -1899,7 +1906,7 @@
         <h4 class="font-bold text-slate-900 mb-1">Otros gastos de ${esc(monthName(m))}</h4>
         ${once.length ? once.map(x => `<div class="flex items-center justify-between gap-2 border-t border-slate-100 py-1.5 text-sm">
           <span><i class="fa-solid ${catIcon(x.category)} text-slate-400 w-5"></i> ${esc(x.date)} · <strong>${esc(x.category)}</strong>${x.note ? ` <span class="text-xs text-slate-500">${esc(x.note)}</span>` : ''}</span>
-          <span class="flex items-center gap-3"><span class="font-semibold">${money(x.amount)}</span><button class="text-rose-700 text-xs hover:underline" onclick="Features.deleteExpense('${esc(x.id)}')">Borrar</button></span></div>`).join('')
+          <span class="flex items-center gap-3"><span class="font-semibold text-right">${money(x.amount)}${Number(x.months) === 2 ? `<span class="block text-[10px] font-normal text-slate-500">bimestral · ${money(x.amount / 2)} en este mes</span>` : ''}</span><button class="text-rose-700 text-xs hover:underline" onclick="Features.deleteExpense('${esc(x.id)}')">Borrar</button></span></div>`).join('')
           : '<p class="text-xs text-slate-400">Ninguno.</p>'}
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm overflow-x-auto">
@@ -1911,27 +1918,34 @@
         </tbody></table>
         <p class="text-[11px] text-slate-400 mt-1">Verde = ingreso, rojo = gastos del local. La ganancia de estudios ya descuenta reactivos y tubos.</p>
       </div>`;
-    F.syncExpKind();
+    applyExpDefaults();
   };
+  function applyExpDefaults() {
+    const d = catDef(expCat); if (!$('exp-freq')) return;
+    $('exp-freq').value = String(d[2]); $('exp-fixed').checked = d[3]; F.syncExpKind();
+  }
   F.pickExpCat = function (c) {
     expCat = c;
     document.querySelectorAll('.exp-cat').forEach(b => { const on = b.textContent.trim() === c; b.className = `exp-cat text-xs px-2.5 py-1.5 rounded-lg border ${on ? 'bg-brand-700 text-white border-brand-700' : 'bg-white border-slate-300 text-slate-700'}`; });
-    const def = (EXP_CATS.find(x => x[0] === c) || [])[2]; if ($('exp-kind')) $('exp-kind').value = def === 'monthly' ? 'monthly' : 'once';
-    F.syncExpKind(); $('exp-amount')?.focus();
+    applyExpDefaults(); $('exp-amount')?.focus();
   };
   F.syncExpKind = function () {
-    const monthly = $('exp-kind')?.value === 'monthly';
-    $('exp-date-wrap')?.classList.toggle('hidden', monthly); $('exp-from-wrap')?.classList.toggle('hidden', !monthly);
+    const freq = Number($('exp-freq')?.value || 0), fixed = freq > 0 && $('exp-fixed')?.checked;
+    $('exp-fixed-wrap')?.classList.toggle('hidden', freq === 0);
+    $('exp-date-wrap')?.classList.toggle('hidden', fixed); $('exp-from-wrap')?.classList.toggle('hidden', !fixed);
+    const h = $('exp-hint');
+    if (h) h.textContent = fixed ? (freq === 2 ? 'Cuenta la mitad en cada mes, para que ningún mes se vea peor solo porque tocó pagar.' : 'Cuenta solo cada mes desde el mes elegido.')
+      : freq === 2 ? 'Capture el recibo con la fecha en que lo pagó: la mitad cuenta en ese mes y la otra mitad en el siguiente.'
+      : freq === 1 ? 'Capture cada recibo con la fecha en que lo pagó.' : 'Cuenta solo en el mes de la fecha.';
   };
   F.addExpense = function () {
     const amount = Math.round(Number($('exp-amount').value) * 100) / 100;
     if (!(amount > 0)) { showToast('Escriba el monto.', 'warning'); return; }
-    const kind = $('exp-kind').value, note = $('exp-note').value.trim();
+    const freq = Number($('exp-freq').value), kind = freq > 0 && $('exp-fixed').checked ? 'monthly' : 'once', note = $('exp-note').value.trim();
     const rec = { id: C.randomId('exp'), kind, category: expCat, amount, note, device: meta.deviceCode };
-    if (kind === 'monthly') {
-      rec.from = $('exp-from').value || today().slice(0, 7);
-    } else rec.date = $('exp-date').value || today();
-    const save = () => { state.expenses.push(rec); saveState(); renderAll(); showToast(`${rec.category}: ${money(amount)} ${kind === 'monthly' ? 'cada mes' : 'guardado'}.`); };
+    if (kind === 'monthly') { rec.from = $('exp-from').value || today().slice(0, 7); if (freq === 2) rec.every = 2; }
+    else { rec.date = $('exp-date').value || today(); if (freq === 2) rec.months = 2; }
+    const save = () => { state.expenses.push(rec); if (document.activeElement) document.activeElement.blur(); saveState(); renderAll(); showToast(`${rec.category}: ${money(amount)} ${kind === 'monthly' ? (rec.every === 2 ? 'cada 2 meses' : 'cada mes') : rec.months === 2 ? 'bimestral guardado' : 'guardado'}.`); };
     const same = kind === 'monthly' && (state.expenses || []).find(x => x.kind === 'monthly' && x.category === rec.category && (!x.to || x.to >= rec.from));
     if (same) openConfirmModal(`Ya hay ${rec.category}`, `Ya cuenta ${money(same.amount)} al mes de ${rec.category}. Si el monto cambió, cancele y use "Cambiar monto". Confirme solo si es un gasto aparte (por ejemplo, un segundo local).`, save);
     else save();
@@ -1939,7 +1953,7 @@
   F.changeExpense = function (id) {
     const x = state.expenses.find(e => e.id === id); if (!x) return;
     formModal(`Cambiar ${x.category}`, `
-      <p class="text-sm text-slate-600 mb-3">Ahora: ${money(x.amount)} al mes. Los meses anteriores se quedan como estaban.</p>
+      <p class="text-sm text-slate-600 mb-3">Ahora: ${money(x.amount)} ${Number(x.every) === 2 ? 'cada 2 meses' : 'al mes'}. Los meses anteriores se quedan como estaban.</p>
       <div class="grid grid-cols-2 gap-3"><label class="text-xs font-semibold text-slate-700">Nuevo monto<input id="ce-amount" type="number" min="1" value="${x.amount}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label>
       <label class="text-xs font-semibold text-slate-700">A partir de<input id="ce-from" type="month" value="${today().slice(0, 7)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label></div>`, () => {
       const amount = Number($('ce-amount').value); if (!(amount > 0)) { showToast('Escriba el monto.', 'warning'); return false; }
