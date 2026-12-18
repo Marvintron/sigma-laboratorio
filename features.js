@@ -385,11 +385,16 @@
   F.logoURL = (id, mark) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(F.logoSVG(id || logoId(), mark));
   // jsPDF can't draw SVG: turn the chosen logo into a 512 px PNG on this device (works offline).
   const logoPNG = {};
+  // Watermark strength. Baked into solid light colours (no PDF transparency): phone viewers, WhatsApp previews
+  // and printers often drop transparency, which made the old 6% watermark disappear.
+  const WM = 0.14;
+  const wmTint = rgb => rgb.map(c => Math.round(255 - WM * (255 - c)));
   function prepLogo() {
     const id = logoId(); if (id === 'original') return Promise.resolve();
     return Promise.all([false, true].map(mark => {
       const key = id + (mark ? ':m' : ''); if (logoPNG[key]) return null;
-      return new Promise(res => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(img, 0, 0, 512, 512); logoPNG[key] = c.toDataURL('image/png'); res(); }; img.onerror = () => res(); img.src = F.logoURL(id, mark); });
+      return new Promise(res => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+        if (mark) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 512); g.globalAlpha = WM; } g.drawImage(img, 0, 0, 512, 512); logoPNG[key] = c.toDataURL('image/png'); res(); }; img.onerror = () => res(); img.src = F.logoURL(id, mark); });
     }));
   }
   function loadJsPDF() { return Promise.all([loadJsPDFCore(), prepLogo().catch(() => {})]).then(([J]) => J); }
@@ -421,16 +426,14 @@
     if (logoId() !== 'original' && png) { try { doc.addImage(png, 'PNG', x, y, size, size, 'logo' + (mark ? 'm' : '') + logoId(), 'FAST'); return; } catch (e) { /* fall back to the vector Σ */ } }
     const k = size / 512, X = v => x + v * k, Y = v => y + v * k;
     if (!mark) { doc.setFillColor(15, 118, 110); doc.roundedRect(x, y, size, size, 112 * k, 112 * k, 'F'); }
-    doc.setDrawColor(...(mark ? [15, 118, 110] : [255, 255, 255])); doc.setLineWidth(46 * k);
+    doc.setDrawColor(...(mark ? wmTint([15, 118, 110]) : [255, 255, 255])); doc.setLineWidth(46 * k);
     doc.setLineCap('round'); doc.setLineJoin('round');
     doc.lines([[-206 * k, 0], [118 * k, 128 * k], [-118 * k, 128 * k], [206 * k, 0]], X(364), Y(128), [1, 1], 'S');
     doc.setLineCap('butt'); doc.setLineJoin('miter');
   }
   function drawWatermark(doc) {
     const w = doc.internal.pageSize.getWidth(), h = doc.internal.pageSize.getHeight(), size = 130;
-    doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.06, 'stroke-opacity': 0.06 }));
-    drawLogo(doc, (w - size) / 2, (h - size) / 2 + 8, size, true);
-    doc.restoreGraphicsState();
+    drawLogo(doc, (w - size) / 2, (h - size) / 2 + 8, size, true); // drawn first, so all text prints over it
   }
   F.drawLogo = drawLogo;
 
