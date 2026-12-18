@@ -47,7 +47,14 @@
   }
 
   // ==================== 1. PAYMENTS + CAJA ====================
-  F.balance = o => C.balanceOf(o, state.payments);
+  // Paid-per-order map reused until the payments change (new array, new length, or any save).
+  let paidCache = null;
+  F.invalidatePaid = () => { paidCache = null; };
+  F.balance = o => {
+    const p = state.payments || [];
+    if (!paidCache || paidCache.ref !== p || paidCache.len !== p.length) paidCache = { ref: p, len: p.length, map: C.paidByOrder(p) };
+    return C.balanceOf(o, p, paidCache.map);
+  };
   F.paidOf = o => (state.payments || []).filter(p => p.orderId === o.id).reduce((s, p) => s + (Number(p.amount) || 0), 0);
 
   function addPayment(orderId, amount, method) {
@@ -1583,7 +1590,8 @@
   };
   F.fillColonias = function () {
     const dl = $('colonia-suggestions'); if (!dl) return;
-    const set = [...new Set(state.orders.filter(o => o.colonia).map(o => C.canonicalColonia(state.orders, o.colonia)))].sort((a, b) => a.localeCompare(b, 'es'));
+    // One pass over the orders (was one pass per order: 9 s with 5,000 orders).
+    const set = [...C.coloniaSpellings(state.orders).values()].map(e => e.spelling).sort((a, b) => a.localeCompare(b, 'es'));
     if (dl.dataset.n === String(set.length)) return;
     dl.innerHTML = set.map(c => `<option value="${esc(c)}"></option>`).join(''); dl.dataset.n = set.length;
   };
@@ -1733,7 +1741,8 @@
     if (on && location.protocol.startsWith('http')) {
       try {
         const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
-        await fetch('./manifest.webmanifest?ping=' + Date.now(), { cache: 'no-store', signal: ctl.signal }); clearTimeout(t);
+        const res = await fetch('./manifest.webmanifest?ping=' + Date.now(), { cache: 'no-store', signal: ctl.signal }); clearTimeout(t);
+        const sd = Date.parse(res.headers.get('date') || ''); if (sd) F.checkClock(sd);
       } catch (e) { on = false; }
     }
     const changed = on !== F.online; F.online = on; renderNet();
@@ -2140,10 +2149,63 @@
     const rem = $('reminders-exp'); if (rem) rem.innerHTML = F.dueHTML();
   };
 
+
+  // ==================== 28. UNA SOLA VENTANA Y RELOJ ====================
+  // Two windows on one device each keep their own copy and each save the whole thing: the last to save would erase
+  // the other's work. Only the window holding the lock writes; the other is paused behind a notice.
+  const LOCK = 'sigma-lis-editor';
+  const pauseHere = msg => {
+    window.__readOnly = true;
+    const el = $('window-lock'); if (!el) return;
+    if (msg) $('window-lock-msg').textContent = msg;
+    el.classList.remove('hidden');
+  };
+  const holdLock = lock => {
+    if (!lock) { pauseHere(); return; }
+    window.__readOnly = false; $('window-lock')?.classList.add('hidden');
+    if (window.__skippedPersist && window.__persistNow) { window.__skippedPersist = false; window.__persistNow(); }
+    return new Promise(() => {}); // keep it while this window is open
+  };
+  const lost = async e => {
+    if (!e || e.name !== 'AbortError') return;
+    if (window.__persistNow) await window.__persistNow(); // save what this window had, then pause
+    pauseHere('La app se abrió en otra ventana, así que esta se pausó para no perder datos. Lo que había aquí ya quedó guardado.');
+  };
+  F.claimWindow = function () {
+    if (!navigator.locks || !navigator.locks.request) return; // very old browsers: no protection, works as before
+    window.__readOnly = true; // until the lock answers (a few ms)
+    navigator.locks.request(LOCK, { ifAvailable: true }, holdLock).catch(lost);
+  };
+  F.takeWindow = function () {
+    if (!navigator.locks) { $('window-lock')?.classList.add('hidden'); window.__readOnly = false; return; }
+    navigator.locks.request(LOCK, { steal: true }, () => new Promise(res => {
+      // Give the other window a moment to save, then reload so this one starts from the newest data.
+      setTimeout(() => { res(); location.reload(); }, 900);
+    })).catch(() => {});
+  };
+
+  // A wrong clock makes sync keep old changes over new ones. Checked against the newest saved change and, online, the server time.
+  F.checkClock = function (serverMs) {
+    const el = $('clock-banner'); if (!el) return;
+    const now = Date.now();
+    const off = serverMs ? now - serverMs : 0, behind = C.clockBehind(state, now);
+    const wrong = Math.abs(off) > 10 * 60000 || behind > 0;
+    el.classList.toggle('hidden', !wrong);
+    if (!wrong) return;
+    const real = serverMs ? new Date(serverMs).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+    el.innerHTML = `<p class="font-bold"><i class="fa-solid fa-clock"></i> La fecha u hora de este equipo está mal</p>
+      <p class="mt-1">El equipo dice <strong>${esc(new Date(now).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }))}</strong>${real ? `, pero la hora real es <strong>${esc(real)}</strong>` : ', que es antes del último cambio guardado'}:
+      corríjala en los ajustes del equipo (fecha y hora automáticas) antes de seguir: con la hora mal, al sincronizar se pueden quedar datos viejos en lugar de los nuevos, y las fechas de las órdenes salen mal.</p>`;
+  };
+
   F.renderAll = function () {
-    renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras(); renderMonthly(); renderFollowUps();
-    F.renderQC(); F.fillNomSettings(); F.renderDuplicates(); F.renderTrends(); F.renderBackupBanner(); renderSnapshots();
-    F.renderPromoSettings(); F.renderZones(); F.fillColonias(); F.familyHint(); F.renderExpenses(); F.renderToday(); F.renderPriceCheck(); F.renderLogoPicker(); F.applyLogo();
+    const run = (name, fn, id) => { if (id && !window.inView(id)) return; try { fn(); } catch (e) { window.reportUIError ? window.reportUIError(name, e) : console.error(e); } };
+    run('Caja', renderCash, 'cash-content'); run('Pacientes', renderPatients, 'patients-list'); run('Caducidad', renderExpiryAlerts);
+    run('Médicos', renderDoctorReport, 'doctor-report'); run('Configuración', renderSettingsExtras); run('Reporte mensual', renderMonthly, 'monthly-report');
+    run('Seguimiento', renderFollowUps); run('Calidad', F.renderQC); run('Normas', F.fillNomSettings); run('Duplicados', F.renderDuplicates);
+    run('Tendencias', F.renderTrends, 'trends-report'); run('Respaldo', F.renderBackupBanner); run('Copias', renderSnapshots); run('Promociones', F.renderPromoSettings);
+    run('Colonias', F.renderZones, 'zones-report'); run('Colonias', F.fillColonias, 'pos-catalog-grid'); run('Familia', F.familyHint, 'pos-catalog-grid');
+    run('Gastos', F.renderExpenses, 'exp-root'); run('Hoy', F.renderToday); run('Precios', F.renderPriceCheck, 'price-check'); run('Logo', F.renderLogoPicker); run('Logo', F.applyLogo);
   };
   F.clinicalBadge = function (o) {
     const L = F.clinicalLines(o); if (o.diagnosis) L.push(['Motivo', o.diagnosis]);
@@ -2152,6 +2214,7 @@
 
   F.init = function () {
     F.updateBMI();
+    F.checkClock();
     if (pinOn()) lock(); else armIdle();
     renderSettingsExtras();
     setTimeout(F.preloadPDF, 3000);

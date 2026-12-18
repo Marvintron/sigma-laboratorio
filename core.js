@@ -376,9 +376,50 @@
 
   // ---------- payments, cash close, patients ----------
   /** What the patient still owes. Orders from before payments existed (no payTracked) count as paid. */
-  function balanceOf(order, payments) {
+  // ---------- Safety checks ----------
+  /** Check a backup file record by record before restoring: drop what would break screens, keep the rest. */
+  function checkBackup(obj) {
+    if (!obj || typeof obj !== 'object' || !Array.isArray(obj.orders) || !Array.isArray(obj.catalog)) return { ok: false, reason: 'Este archivo no es un respaldo de Sigma Laboratorio.' };
+    const out = Object.assign({}, obj), dropped = {};
+    const num = v => (v === '' || v == null || !isFinite(Number(v))) ? null : Number(v);
+    const rules = {
+      orders: r => { if (typeof r.patientName !== 'string') r.patientName = String(r.patientName ?? ''); if (num(r.total) == null) r.total = 0; if (!Array.isArray(r.tests)) r.tests = []; if (!r.results || typeof r.results !== 'object') r.results = {}; return true; },
+      payments: r => num(r.amount) != null,
+      expenses: r => num(r.amount) != null,
+      movements: r => num(r.qty) != null
+    };
+    COLLECTIONS.forEach(c => {
+      const list = obj[c];
+      if (list == null) { out[c] = []; return; }
+      if (!Array.isArray(list)) { out[c] = []; dropped[c] = 1; return; }
+      let bad = 0;
+      out[c] = list.filter(r => {
+        const good = r && typeof r === 'object' && typeof r.id === 'string' && r.id && (!rules[c] || rules[c](r));
+        if (!good) bad++; return good;
+      });
+      if (bad) dropped[c] = bad;
+    });
+    if (!out.settings || typeof out.settings !== 'object') out.settings = {};
+    return { ok: true, state: out, dropped };
+  }
+  /** How far (ms) this device's clock is behind the newest change it has saved. Over 10 minutes means the clock is wrong. */
+  function clockBehind(state, now) {
+    let newest = (state && state.settings && state.settings._u) || 0;
+    COLLECTIONS.forEach(c => ((state && state[c]) || []).forEach(r => { if (r && r._u > newest) newest = r._u; }));
+    const behind = newest - now;
+    return behind > 10 * 60000 ? behind : 0;
+  }
+
+  /** Total paid per order id, in one pass over the payments. */
+  function paidByOrder(payments) {
+    const m = new Map();
+    (payments || []).forEach(p => { if (p && p.orderId) m.set(p.orderId, (m.get(p.orderId) || 0) + (Number(p.amount) || 0)); });
+    return m;
+  }
+  // paidMap (optional, from paidByOrder) avoids scanning every payment for every order: years of data stay fast.
+  function balanceOf(order, payments, paidMap) {
     if (!order || !order.payTracked || isCancelled(order)) return 0;
-    const paid = (payments || []).filter(p => p.orderId === order.id).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    const paid = paidMap ? (paidMap.get(order.id) || 0) : (payments || []).filter(p => p.orderId === order.id).reduce((s, p) => s + (Number(p.amount) || 0), 0);
     return Math.max(0, Math.round(((Number(order.total) || 0) - paid) * 100) / 100);
   }
   function cashClose(payments, day) {
@@ -486,6 +527,7 @@
     const byId = new Map((catalog || []).map(t => [t.id, t]));
     const firstVisit = new Map();
     (orders || []).forEach(o => { const k = patientKey(o); if (!firstVisit.has(k) || (o.date || '') < firstVisit.get(k)) firstVisit.set(k, o.date || ''); });
+    const paidMap = paidByOrder(payments);
     const sum = m => {
       const list = (orders || []).filter(o => (o.date || '').slice(0, 7) === m);
       const pts = new Set(list.map(patientKey));
@@ -505,7 +547,7 @@
         homeDraws: list.filter(o => o.homeDraw).length,
         cost: round2(cost), margin: round2(revenue - cost),
         collected: (payments || []).filter(p => (p.date || '').slice(0, 7) === m).reduce((s, p) => s + (Number(p.amount) || 0), 0),
-        owed: list.reduce((s, o) => s + balanceOf(o, payments), 0),
+        owed: list.reduce((s, o) => s + balanceOf(o, payments, paidMap), 0),
         byWeekday,
         avgTatHours: (() => { const t = list.filter(o => o.createdAt && o.completedAt).map(o => (Date.parse(o.completedAt) - Date.parse(o.createdAt)) / 3600000).filter(h => h >= 0);
           return t.length ? Math.round(t.reduce((a, b) => a + b, 0) / t.length * 10) / 10 : null; })(),
@@ -891,11 +933,11 @@
   const api = {
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
-    sexKey, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, cashClose, groupPatients,
+    sexKey, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, cashClose, groupPatients,
     studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
     findDuplicateOrders, forecastItem, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,
-    tidyText, coloniaKey, canonicalColonia, similarColonias, distanceKm,
+    tidyText, coloniaKey, coloniaSpellings, canonicalColonia, similarColonias, distanceKm,
     expensesForMonth, changeMonthly, breakEven, overheadPerStudy, priceCheck, priceVolume, expensesDue
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

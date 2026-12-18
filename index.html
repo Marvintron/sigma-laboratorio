@@ -292,6 +292,15 @@
         <button type="submit" form="pos-form" class="bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-sm px-4 py-2.5 rounded-xl"><i class="fa-solid fa-check"></i> Registrar</button>
       </div>
     </div>
+    <div id="window-lock" class="hidden fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-6 no-print">
+      <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-3 shadow-2xl">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-2xl"><i class="fa-regular fa-window-restore"></i></div>
+        <h3 class="font-bold text-lg text-slate-900">Sigma ya está abierta en otra ventana</h3>
+        <p id="window-lock-msg" class="text-sm text-slate-600">Para no perder datos, solo una ventana o pestaña puede usarse a la vez en este equipo.</p>
+        <button type="button" onclick="Features.takeWindow()" class="w-full bg-brand-700 hover:bg-brand-800 text-white font-bold py-3 rounded-xl">Usar aquí (la otra se pausa)</button>
+        <p class="text-[11px] text-slate-400">O cierre esta pestaña y siga en la otra.</p>
+      </div>
+    </div>
     <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-20 hidden lg:hidden"></div>
 
     <!-- Main Workspace -->
@@ -322,6 +331,7 @@
         <div id="tab-warning" class="hidden no-print rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-900"></div>
         <div id="dup-panel" class="hidden no-print rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm"></div>
         <div id="backup-banner" class="hidden no-print rounded-2xl border border-sky-300 bg-sky-50 p-4 text-sm text-sky-900"></div>
+        <div id="clock-banner" class="hidden no-print rounded-2xl border-2 border-rose-400 bg-rose-50 p-4 text-sm text-rose-900"></div>
 
         <!-- ==================== TAB 1: DASHBOARD ==================== -->
         <section id="tab-dashboard" class="tab-panel space-y-4 sm:space-y-6">
@@ -839,6 +849,11 @@
             <p class="text-xs text-slate-500 mb-3">Sale en la app, en los PDF de resultados (arriba y como marca de agua) y en el reporte mensual. Toque uno para usarlo.</p>
             <div id="logo-picker" class="grid grid-cols-4 gap-2 max-w-md"></div>
           </div>
+          <details class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm text-sm">
+            <summary class="font-semibold text-slate-700 cursor-pointer">Diagnóstico (errores recientes)</summary>
+            <p class="text-xs text-slate-500 mt-2">Si algo de la pantalla falla, queda anotado aquí (solo en este equipo, sin datos de pacientes). Si pide ayuda, mande una foto de esta lista.</p>
+            <ul id="diag-errors" class="text-xs text-slate-600 mt-2 space-y-1 list-disc pl-4"><li>Sin errores.</li></ul>
+          </details>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Lab Settings -->
             <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
@@ -1076,8 +1091,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.15.1"></script>
-  <script src="cloud.js?v=3.15.1"></script>
+  <script src="core.js?v=3.16.0"></script>
+  <script src="cloud.js?v=3.16.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1428,6 +1443,8 @@
 
     async function persistNow() {
       clearTimeout(persistTimer); persistTimer = null;
+      // Another window owns the data: writing from here would erase what was entered there.
+      if (window.__readOnly) { window.__skippedPersist = true; return; }
       try {
         await kvSet('state', window.getSerializableState());
         await kvSet('outbox', Array.from(outbox.values()));
@@ -1436,11 +1453,13 @@
         showToast('No se pudo guardar en este dispositivo. Exporta un respaldo JSON.', 'error');
       }
     }
+    window.__persistNow = () => persistNow();
     function schedulePersist() { clearTimeout(persistTimer); persistTimer = setTimeout(persistNow, 250); }
     window.addEventListener('pagehide', () => { if (persistTimer) persistNow(); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && persistTimer) persistNow(); });
 
     function saveState() {
+      if (window.Features && Features.invalidatePaid) Features.invalidatePaid();
       C.recomputeStock(state);
       const r = C.stamp(state, syncIndex, meta.deviceId);
       syncIndex = r.index;
@@ -1670,16 +1689,33 @@
       lBadge.textContent = low;
       lBadge.classList.toggle('hidden', low === 0);
 
-      renderDashboard();
-      renderPOSCatalog();
-      renderOrdersList();
-      renderCatalogTable();
-      renderHomeDraws();
-      renderReminders();
-      renderInventory();
-      fillSettingsForm();
-      if (window.Features) Features.renderAll();
+      // Each screen on its own: an error in one can't stop the rest. Hidden screens are skipped
+      // (switchTab redraws the one being opened), which keeps a change fast with years of orders.
+      const run = (name, fn) => { try { fn(); } catch (e) { reportUIError(name, e); } };
+      if (window.Features && Features.invalidatePaid) Features.invalidatePaid();
+      run('Resumen', () => inView('kpi-total-orders') && renderDashboard());
+      run('Nueva orden', () => inView('pos-catalog-grid') && renderPOSCatalog());
+      run('Órdenes', () => inView('results-order-list') && renderOrdersList());
+      run('Catálogo', () => inView('catalog-table-body') && renderCatalogTable());
+      run('Domicilio', () => inView('homedraws-list') && renderHomeDraws());
+      run('Recordatorios', renderReminders);
+      run('Inventario', () => inView('inventory-table-body') && renderInventory());
+      run('Configuración', () => inView('set-labname') && fillSettingsForm());
+      if (window.Features) run('Funciones', () => Features.renderAll());
     }
+    function inView(id) { const el = document.getElementById(id); if (!el) return false; const p = el.closest('.tab-panel'); return !p || !p.classList.contains('hidden'); }
+    window.inView = inView;
+    const uiErrors = []; let lastErrToast = 0;
+    function reportUIError(where, e) {
+      const msg = (e && (e.message || e.reason && e.reason.message)) || String(e);
+      uiErrors.unshift({ t: new Date().toLocaleString('es-MX'), where, msg: String(msg).slice(0, 200) }); uiErrors.length = Math.min(uiErrors.length, 20);
+      console.error('[' + where + ']', e);
+      if (Date.now() - lastErrToast > 60000) { lastErrToast = Date.now(); try { showToast(`Una parte de la pantalla (${where}) tuvo un error. Sus datos están guardados; si se repite, recargue la página.`, 'warning'); } catch (_) {} }
+      const d = document.getElementById('diag-errors'); if (d) d.innerHTML = uiErrors.map(x => `<li>${esc(x.t)} · <strong>${esc(x.where)}</strong>: ${esc(x.msg)}</li>`).join('');
+    }
+    window.reportUIError = reportUIError; window.__uiErrors = uiErrors;
+    window.addEventListener('error', ev => reportUIError('Página', ev.error || ev.message));
+    window.addEventListener('unhandledrejection', ev => reportUIError('Página', ev.reason));
 
     // ==================== DASHBOARD ====================
     function renderDashboard() {
@@ -2181,9 +2217,10 @@
       const today = localDateStr();
       let totalBudget = 0;
       const fmtDay = d => new Date(d + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+      const byItem = new Map(); state.movements.forEach(m => { if (!byItem.has(m.itemId)) byItem.set(m.itemId, []); byItem.get(m.itemId).push(m); });
       const rows = state.inventory.map(item => {
         const lead = item.leadDays ?? DEFAULT_LEAD_DAYS;
-        const f = C.forecastItem(state.movements, item.id, { today, horizon: forecastDays, leadDays: lead, bufferPct, stock: item.stock, expiry: item.expiry });
+        const f = C.forecastItem(byItem.get(item.id) || [], item.id, { today, horizon: forecastDays, leadDays: lead, bufferPct, stock: item.stock, expiry: item.expiry });
         const estCost = f.toBuy * Number(item.unitCost || 0);
         totalBudget += estCost;
         const late = f.orderBy && f.orderBy <= today;
@@ -2215,7 +2252,9 @@
         const matchType = typeFilter === 'all' || m.type === typeFilter;
         return matchText && matchType;
       });
-      document.getElementById('movements-table-body').innerHTML = list.map(m => {
+      // Newest 300 only: years of tube movements would freeze the phone. Search still looks at all of them.
+      const MAXM = 300, shown = list.length > MAXM ? list.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, MAXM) : list;
+      document.getElementById('movements-table-body').innerHTML = shown.map(m => {
         const dtObj = new Date(m.date);
         const dt = dtObj.toLocaleDateString('es-MX', { year: 'numeric', month: 'short', day: 'numeric' });
         const tm = dtObj.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
@@ -2236,7 +2275,7 @@
             <td class="px-4 py-2.5 text-xs text-slate-600 whitespace-nowrap"><span class="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-0.5 rounded-lg font-medium"><i class="fa-solid ${devIcon}"></i> ${esc(dev)}</span></td>
             <td class="px-4 py-2.5 text-xs text-slate-600">${esc(m.reason)}</td>
           </tr>`;
-      }).join('') || '<tr><td colspan="6" class="text-center py-6 text-xs text-slate-400">Sin movimientos registrados.</td></tr>';
+      }).join('') + (list.length > shown.length ? `<tr><td colspan="6" class="text-center py-3 text-[11px] text-slate-400">Mostrando los ${shown.length} más recientes de ${list.length}. Use la búsqueda para ver los demás.</td></tr>` : '') || '<tr><td colspan="6" class="text-center py-6 text-xs text-slate-400">Sin movimientos registrados.</td></tr>';
     }
 
     function exportInventoryCSV() {
@@ -2276,7 +2315,10 @@
       const el = document.getElementById('results-order-list');
       if (!el) return;
       const q = (document.getElementById('orders-search')?.value || '').toLowerCase();
-      const list = state.orders.filter(o => o.patientName.toLowerCase().includes(q) || o.id.toLowerCase().includes(q));
+      const all = state.orders.filter(o => !q || (o.patientName || '').toLowerCase().includes(q) || o.id.toLowerCase().includes(q));
+      // Without a search, show pending orders plus the newest ones; drawing every order of several years freezes phones.
+      const MAX = 200, list = q ? all.slice(0, MAX) : all.filter(o => o.status === 'Pendiente').concat(all.filter(o => o.status !== 'Pendiente')).slice(0, MAX);
+      const more = all.length > list.length ? `<p class="text-center py-3 text-[11px] text-slate-400">Mostrando ${list.length} de ${all.length}. Busque por nombre o folio para ver las demás.</p>` : '';
       el.innerHTML = list.map(o => `
         <button onclick="state.selectedOrderId='${o.id}'; renderOrdersList(); renderResultsWorkspace();" class="w-full text-left p-4 hover:bg-slate-50 transition ${state.selectedOrderId === o.id ? 'bg-teal-50/70 border-l-4 border-brand-700' : ''}">
           <div class="flex justify-between items-center mb-1">
@@ -2286,7 +2328,7 @@
           <p class="font-semibold text-sm text-slate-900 truncate ${C.isCancelled(o) ? 'line-through text-slate-400' : ''}">${esc(o.patientName)}</p>
           <p class="text-xs text-slate-500 mt-0.5">${formatMXN(o.total)}${o.discount ? ` <span class="text-rose-600">(−${formatMXN(o.discount)})</span>` : ''} · ${o.date}${Features.balanceBadge(o)}</p>
         </button>
-      `).join('') || '<p class="text-center py-8 text-xs text-slate-400">No hay órdenes.</p>';
+      `).join('') + more || '<p class="text-center py-8 text-xs text-slate-400">No hay órdenes.</p>';
     }
 
     function renderResultsWorkspace() {
@@ -2617,8 +2659,12 @@
       r.onload = ev => {
         let parsed;
         try { parsed = JSON.parse(ev.target.result); } catch (err) { showToast('El archivo no es un JSON válido.', 'error'); return; }
-        if (!parsed || !Array.isArray(parsed.orders) || !Array.isArray(parsed.catalog)) { showToast('Este JSON no es un respaldo de Sigma Laboratorio.', 'error'); return; }
-        cb(parsed);
+        const chk = C.checkBackup(parsed);
+        if (!chk.ok) { showToast(chk.reason, 'error'); return; }
+        const ES = { catalog: 'estudios', inventory: 'insumos', movements: 'movimientos', orders: 'órdenes', payments: 'pagos', qcControls: 'controles', qcRuns: 'corridas de control', expenses: 'gastos' };
+        const bad = Object.entries(chk.dropped).map(([c, n]) => `${n} ${ES[c] || c}`).join(', ');
+        if (bad) showToast(`El archivo tenía registros dañados que no se usarán: ${bad}. El resto está bien.`, 'warning');
+        cb(chk.state);
       };
       r.readAsText(f);
     }
@@ -2740,6 +2786,7 @@
 
     // ==================== INIT ====================
     window.addEventListener('DOMContentLoaded', async () => {
+      if (window.Features && Features.claimWindow) Features.claimWindow();
       await loadState();
       renderAll();
       showInstallHintIfNeeded();
@@ -2753,7 +2800,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.15.1"></script>
+  <script src="features.js?v=3.16.0"></script>
 </body>
 
 </html>

@@ -659,6 +659,37 @@
     eq(ok.problem, 'prices');
   });
 
+  test('balances in one pass give the same answer as one order at a time', () => {
+    const ords = [order('A', { total: 300, payTracked: true }), order('B', { total: 200, payTracked: true }), order('C', { total: 100, payTracked: true, status: 'Cancelada' }), order('D', { total: 50 })];
+    const pays = [{ id: 'p1', orderId: 'A', amount: 100 }, { id: 'p2', orderId: 'A', amount: 50 }, { id: 'p3', orderId: 'B', amount: 250 }, { id: 'p4', orderId: 'B', amount: -50 }];
+    const paid = C.paidByOrder(pays);
+    eq([paid.get('A'), paid.get('B'), paid.get('C') || 0], [150, 200, 0]);
+    eq(ords.map(o => C.balanceOf(o, pays, paid)), ords.map(o => C.balanceOf(o, pays)), 'same results with and without the shortcut');
+    eq(ords.map(o => C.balanceOf(o, pays, paid)), [150, 0, 0, 0]);
+  });
+
+  test('backup check: keeps good records, drops broken ones and says how many', () => {
+    const file = { orders: [order('SIG-1'), { id: 5, patientName: 'x' }, null, order('SIG-2', { total: 'abc' }), { patientName: 'sin id' }],
+      payments: [{ id: 'p1', orderId: 'SIG-1', amount: 200 }, { id: 'p2', orderId: 'SIG-1', amount: 'mucho' }], catalog: [{ id: 'bh', name: 'BH', price: 200 }],
+      movements: 'no es lista', expenses: [{ id: 'e1', kind: 'monthly', amount: 4500, from: '2026-01' }] };
+    const r = C.checkBackup(file);
+    eq(r.ok, true);
+    eq(r.state.orders.map(o => o.id), ['SIG-1', 'SIG-2']);
+    eq(r.state.orders[1].total, 0, 'a broken number becomes 0, the order stays');
+    eq(r.state.payments.map(p => p.id), ['p1'], 'a payment without a real amount is dropped');
+    eq(r.state.movements, []);
+    eq(r.dropped, { movements: 1, orders: 3, payments: 1 });
+    eq(C.checkBackup({ hola: 1 }).ok, false, 'not a Sigma backup');
+    eq(C.checkBackup('texto').ok, false);
+  });
+
+  test('clock check: a device whose clock is behind the newest saved change is flagged', () => {
+    const st = C.emptyState(); st.orders = [Object.assign(order('A'), { _u: 1000000 })]; st.payments = [{ id: 'p', _u: 1500000 }];
+    eq(C.clockBehind(st, 1500000 + 60000), 0, 'clock fine');
+    eq(C.clockBehind(st, 1500000 - 3 * 3600000), 3 * 3600000, '3 hours behind the last change');
+    eq(C.clockBehind(st, 1500000 - 60000), 0, 'small differences between devices are normal');
+  });
+
   test('expense reminders: due day each month (or every 2 months), skip what was marked paid', () => {
     const exp = [{ id: 'renta', kind: 'monthly', category: 'Renta', amount: 4500, from: '2026-01', dueDay: 20 },
       { id: 'agua', kind: 'monthly', every: 2, category: 'Agua', amount: 360, from: '2026-11', dueDay: 15 },
