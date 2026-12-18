@@ -325,14 +325,35 @@
   const pdfText = s => String(s ?? '').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/[↑]/g, '').replace(/[↓]/g, '').replace(/⚠/g, '').replace(/[^\x20-\x7E\u00A0-\u00FF–—µ³]/g, '').trim();
   const FLAG_PDF = { high: 'ALTO', low: 'BAJO', abnormal: 'FUERA DE REF.' };
 
+  // The Sigma logo (same geometry as icon.svg, a 512 grid) drawn as vectors: sharp in print, no image to load offline.
+  // mark = true draws only the Σ + drop, for the watermark.
+  function drawLogo(doc, x, y, size, mark) {
+    const k = size / 512, X = v => x + v * k, Y = v => y + v * k;
+    if (!mark) { doc.setFillColor(15, 118, 110); doc.roundedRect(x, y, size, size, 112 * k, 112 * k, 'F'); }
+    doc.setDrawColor(...(mark ? [15, 118, 110] : [255, 255, 255])); doc.setLineWidth(46 * k);
+    doc.setLineCap('round'); doc.setLineJoin('round');
+    doc.lines([[-206 * k, 0], [118 * k, 128 * k], [-118 * k, 128 * k], [206 * k, 0]], X(356), Y(128), [1, 1], 'S');
+    doc.setFillColor(...(mark ? [45, 212, 191] : [94, 234, 212]));
+    doc.circle(X(392), Y(326), 34 * k, 'F'); doc.triangle(X(392), Y(262), X(361.5), Y(311), X(422.5), Y(311), 'F');
+    doc.setLineCap('butt'); doc.setLineJoin('miter');
+  }
+  function drawWatermark(doc) {
+    const w = doc.internal.pageSize.getWidth(), h = doc.internal.pageSize.getHeight(), size = 130;
+    doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.06, 'stroke-opacity': 0.06 }));
+    drawLogo(doc, (w - size) / 2, (h - size) / 2 + 8, size, true);
+    doc.restoreGraphicsState();
+  }
+  F.drawLogo = drawLogo;
+
   async function buildPDF(o) {
     const jsPDF = await loadJsPDF();
     const doc = new jsPDF({ unit: 'mm', format: 'letter' });
     const S = state.settings; let y = 18;
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(17, 94, 89); doc.text(pdfText(S.labName), 15, y);
+    drawWatermark(doc); drawLogo(doc, 15, 9.5, 16);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(17, 94, 89); doc.text(pdfText(S.labName), 34, y);
     doc.setFontSize(9); doc.setTextColor(60); doc.setFont('helvetica', 'normal');
-    doc.text(pdfText(`${S.qcName} · Céd. Prof. ${S.cedula}`), 15, y += 6);
-    doc.text(pdfText(`${S.address} · Tel/WhatsApp ${S.phone}`), 15, y += 4.5);
+    doc.text(pdfText(`Responsable Sanitario: ${S.qcName} · Céd. Prof. ${S.cedula}`), 34, y += 6);
+    doc.text(pdfText(`${S.address} · Tel/WhatsApp ${S.phone}`), 34, y += 4.5);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(0); doc.text(pdfText(o.id), 200, 18, { align: 'right' });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(pdfText(`Fecha: ${o.date}`), 200, 23, { align: 'right' });
     doc.setDrawColor(15, 118, 110); doc.setLineWidth(0.6); doc.line(15, y += 4, 200, y);
@@ -342,7 +363,12 @@
     F.clinicalLines(o).forEach(([k, v], i) => { if (i % 2 === 0) y += 5.5; doc.text(pdfText(`${k}: ${v}`).slice(0, 60), i % 2 ? 120 : 15, y); });
     y += 8;
     const head = () => { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(90); doc.text('ESTUDIO / PARÁMETRO', 15, y); doc.text('RESULTADO', 100, y); doc.text('UNIDADES', 140, y); doc.text('REFERENCIA', 165, y); doc.setDrawColor(30); doc.setLineWidth(0.3); doc.line(15, y + 1.5, 200, y + 1.5); y += 6; };
-    const newPageIfNeeded = need => { if (y + need > 255) { doc.addPage(); y = 18; head(); } };
+    const newPageIfNeeded = need => { if (y + need > 255) { doc.addPage(); drawWatermark(doc); y = 18; head(); } };
+    // NOM-007-SSA3-2011 4.8: reference intervals must state the sex and age group they apply to.
+    const adult = !(Number(o.age) < 18);
+    doc.setFontSize(7.5); doc.setTextColor(100);
+    doc.text(pdfText(`Intervalos de referencia: ${adult ? 'adulto' : 'ADULTO (paciente menor de 18 años: su médico debe usar valores pediátricos)'}${o.sex ? ', sexo ' + o.sex.toLowerCase() : ''}, según los métodos de este laboratorio.`), 15, y - 2);
+    y += 3;
     head();
     (o.tests || []).forEach(tid => {
       const t = state.catalog.find(x => x.id === tid); if (!t) return;
@@ -360,6 +386,7 @@
         doc.setFont('helvetica', 'normal'); doc.setTextColor(30);
         doc.text(pdfText(p.unit), 140, y); doc.text(pdfText(ev.ref).slice(0, 22), 165, y);
         y += 5.5;
+        if (p.note && val) { newPageIfNeeded(4); doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(110); doc.text(pdfText(p.note).slice(0, 120), 19, y - 1.5); y += 3.2; }
       });
       y += 2;
     });
@@ -697,9 +724,10 @@
         });
       }));
       let y = 16;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(17, 94, 89); doc.text(pdfText(S.labName), 15, y);
+      drawWatermark(doc); drawLogo(doc, 15, 7.5, 15);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(17, 94, 89); doc.text(pdfText(S.labName), 33, y);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(60);
-      doc.text(pdfText(`${S.qcName} · Céd. Prof. ${S.cedula}`), 15, y += 5.5); doc.text(pdfText(`${S.address} · Tel/WhatsApp ${S.phone}`), 15, y += 4.2);
+      doc.text(pdfText(`Responsable Sanitario: ${S.qcName} · Céd. Prof. ${S.cedula}`), 33, y += 5.5); doc.text(pdfText(`${S.address} · Tel/WhatsApp ${S.phone}`), 33, y += 4.2);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(0); doc.text('HISTORIAL DE RESULTADOS', 200, 18, { align: 'right' });
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.text(pdfText(`Emitido: ${today()}`), 200, 23, { align: 'right' });
       doc.setDrawColor(15, 118, 110); doc.setLineWidth(0.6); doc.line(15, y += 4, 200, y);
@@ -713,7 +741,7 @@
       const cols = visits.slice(-6).map(o => o.date);
       const cw = Math.min(26, 110 / cols.length);
       const head = () => { doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(90); doc.text('PARÁMETRO', 15, y); cols.forEach((d, i) => doc.text(d.slice(2), 75 + i * cw, y)); doc.text('REFERENCIA', 186, y, { align: 'right' }); doc.setDrawColor(30); doc.setLineWidth(0.3); doc.line(15, y + 1.5, 200, y + 1.5); y += 5.5; };
-      const page = need => { if (y + need > 262) { doc.addPage(); y = 18; return true; } return false; };
+      const page = need => { if (y + need > 262) { doc.addPage(); drawWatermark(doc); y = 18; return true; } return false; };
       head();
       [...rows.values()].forEach(r => {
         if (page(6)) head();

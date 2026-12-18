@@ -348,6 +348,26 @@
     return changed;
   }
 
+  /**
+   * Move params to new standard ranges (unit/min/max/ref/byS/note) only where the install still has
+   * exactly the previous default values, i.e. she never edited that range. previous: { key: {unit,min,max,ref} }.
+   */
+  function upgradeStandardRanges(state, defaults, previous) {
+    const changed = [];
+    (defaults || []).forEach(def => {
+      const t = (state.catalog || []).find(x => x.id === def.id);
+      if (!t || !Array.isArray(t.params)) return;
+      (def.params || []).forEach(dp => {
+        const p = t.params.find(x => x.key === dp.key), old = previous && previous[dp.key];
+        if (!p || !old) return;
+        if (['unit', 'min', 'max', 'ref'].some(f => (p[f] == null ? '' : String(p[f])) !== (old[f] == null ? '' : String(old[f])))) return;
+        ['unit', 'min', 'max', 'ref', 'byS', 'note'].forEach(f => { if (dp[f] == null) delete p[f]; else p[f] = clone(dp[f]); });
+        changed.push(dp.key);
+      });
+    });
+    return changed;
+  }
+
   // ---------- payments, cash close, patients ----------
   /** What the patient still owes. Orders from before payments existed (no payTracked) count as paid. */
   function balanceOf(order, payments) {
@@ -508,7 +528,7 @@
   const api = {
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
-    sexKey, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, balanceOf, cashClose, groupPatients,
+    sexKey, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, cashClose, groupPatients,
     studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

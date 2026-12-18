@@ -200,6 +200,22 @@
     eq(C.upgradeDefaultParams(d.state, defaults), [], 'should be a no-op the second time');
   });
 
+  test('standard ranges update params she never edited, and leave her own ranges alone', () => {
+    const d = device('dev-pc', 'PC', Object.assign(seed(), { catalog: [{ id: 'qs6', name: 'QS6', price: 300, params: [
+      { key: 'gluc', unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' },
+      { key: 'creat', unit: 'mg/dL', min: 0.5, max: 1.2, ref: '0.5 – 1.2' }] }] }));
+    const previous = { gluc: { unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' }, creat: { unit: 'mg/dL', min: 0.6, max: 1.3, ref: '0.6 – 1.3' } };
+    const defaults = [{ id: 'qs6', params: [
+      { key: 'gluc', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125 glucosa alterada en ayuno' },
+      { key: 'creat', unit: 'mg/dL', min: 0.6, max: 1.3, ref: '0.6 – 1.3', byS: { F: { min: 0.6, max: 1.1, ref: '0.6 – 1.1' } } }] }];
+    eq(C.upgradeStandardRanges(d.state, defaults, previous), ['gluc']);
+    const [g, c] = d.state.catalog[0].params;
+    eq([g.max, g.ref, g.note], [99, '70 – 99', '100–125 glucosa alterada en ayuno']);
+    eq([c.min, c.max, c.byS], [0.5, 1.2, undefined], 'her own creatinine range must not change');
+    eq(C.evaluateResult(g, '100', 'Femenino').flag, 'high');
+    eq(C.upgradeStandardRanges(d.state, defaults, previous), [], 'second run is a no-op');
+  });
+
   // ---------- more sync edge cases ----------
   test('an empty field saved on one device does not erase a result typed on the other', () => {
     const pc = device('dev-pc', 'PC', seed()); pc.state.orders.push(order('O1')); pc.save();

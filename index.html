@@ -203,9 +203,7 @@
     <!-- Responsive Sidebar -->
     <aside id="sidebar" class="w-64 bg-slate-900 text-slate-300 flex flex-col fixed inset-y-0 left-0 z-30 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out">
       <div class="p-5 border-b border-slate-800 flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center text-white font-extrabold text-lg shadow-lg">
-          Σ
-        </div>
+        <img src="icon.svg" alt="" class="w-10 h-10 rounded-xl shadow-lg">
         <div class="leading-tight min-w-0">
           <h1 id="sidebar-lab-name" class="text-white font-bold text-sm truncate">Sigma Laboratorio</h1>
           <p class="text-[11px] text-teal-400 font-medium">El Castillo, Xalapa</p>
@@ -936,8 +934,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.7.0"></script>
-  <script src="cloud.js?v=3.7.0"></script>
+  <script src="core.js?v=3.8.0"></script>
+  <script src="cloud.js?v=3.8.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -950,6 +948,8 @@
       homeDrawFee: 150
     };
 
+    // Default ranges before v3.8 (Mexican NOM review). Params still holding these exact values get the new ones.
+    const RANGES_BEFORE_V38 = {"gluc": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "gluc24": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "gluc30": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "pkg_gluc": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "pd_gluc": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "gluc_a": {"unit": "mg/dL", "min": 70, "max": 99, "ref": "70 – 99"}, "ctg_0": {"unit": "mg/dL", "min": 70, "max": 99, "ref": "70 – 99"}, "ctg_120": {"unit": "mg/dL", "min": 0, "max": 139, "ref": "< 140"}, "hba1c": {"unit": "%", "min": 4.0, "max": 5.6, "ref": "4.0 – 5.6"}, "pd_a1c": {"unit": "%", "min": 4.0, "max": 5.6, "ref": "4.0 – 5.6"}, "col": {"unit": "mg/dL", "min": 100, "max": 200, "ref": "< 200"}, "col24": {"unit": "mg/dL", "min": 100, "max": 200, "ref": "< 200"}, "col_l": {"unit": "mg/dL", "min": 100, "max": 200, "ref": "< 200"}, "pkg_col": {"unit": "mg/dL", "min": 100, "max": 200, "ref": "< 200"}, "col_t": {"unit": "mg/dL", "min": 0, "max": 199, "ref": "< 200"}, "trig": {"unit": "mg/dL", "min": 40, "max": 150, "ref": "< 150"}, "trig_l": {"unit": "mg/dL", "min": 40, "max": 150, "ref": "< 150"}, "trig_t": {"unit": "mg/dL", "min": 0, "max": 149, "ref": "< 150"}, "ldl": {"unit": "mg/dL", "min": 50, "max": 130, "ref": "< 130"}, "hdl": {"unit": "mg/dL", "min": 40, "max": 90, "ref": "> 40"}, "creat": {"unit": "mg/dL", "min": 0.6, "max": 1.3, "ref": "0.6 – 1.3"}, "urico": {"unit": "mg/dL", "min": 2.5, "max": 7.0, "ref": "2.5 – 7.0"}, "ac_urico": {"unit": "mg/dL", "min": 2.5, "max": 7.0, "ref": "2.5 – 7.0"}, "pkg_hb": {"unit": "g/dL", "min": 12.0, "max": 17.5, "ref": "12.0 – 17.5"}, "tsh": {"unit": "µIU/mL", "min": 0.4, "max": 4.5, "ref": "0.4 – 4.5"}, "na": {"unit": "mEq/L", "min": 135, "max": 145, "ref": "135 – 145"}, "k": {"unit": "mEq/L", "min": 3.5, "max": 5.1, "ref": "3.5 – 5.1"}, "na_e": {"unit": "mEq/L", "min": 135, "max": 145, "ref": "135 – 145"}, "k_e": {"unit": "mEq/L", "min": 3.5, "max": 5.1, "ref": "3.5 – 5.1"}, "cl_e": {"unit": "mEq/L", "min": 98, "max": 107, "ref": "98 – 107"}, "psa": {"unit": "ng/mL", "min": 0, "max": 4.0, "ref": "0.0 – 4.0"}};
     const DEFAULT_CATALOG = [
       { id: 'bh', name: 'Biometría Hemática Completa (BH)', category: 'Hematología', fasting: 'Sin ayuno estricto', price: 200, consumable: 'tube_purple', params: [
         { key: 'hb', label: 'Hemoglobina', unit: 'g/dL', min: 12.0, max: 17.5, ref: '12.0 – 17.5', byS: { F: { min: 12.0, max: 15.5, ref: '12.0 – 15.5' }, M: { min: 13.5, max: 17.5, ref: '13.5 – 17.5' } } },
@@ -958,23 +958,23 @@
         { key: 'plaq', label: 'Plaquetas', unit: 'x10³/µL', min: 150, max: 450, ref: '150 – 450' }
       ]},
       { id: 'qs6', name: 'Química Sanguínea 6 Elementos (QS6)', category: 'Química Clínica', fasting: 'Ayuno 8 a 12 hrs', price: 280, consumable: 'tube_yellow', params: [
-        { key: 'gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' },
+        { key: 'gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' },
         { key: 'urea', label: 'Urea', unit: 'mg/dL', min: 15, max: 45, ref: '15 – 45' },
-        { key: 'creat', label: 'Creatinina', unit: 'mg/dL', min: 0.6, max: 1.3, ref: '0.6 – 1.3' },
-        { key: 'urico', label: 'Ácido Úrico', unit: 'mg/dL', min: 2.5, max: 7.0, ref: '2.5 – 7.0' },
-        { key: 'col', label: 'Colesterol Total', unit: 'mg/dL', min: 100, max: 200, ref: '< 200' },
-        { key: 'trig', label: 'Triglicéridos', unit: 'mg/dL', min: 40, max: 150, ref: '< 150' }
+        { key: 'creat', label: 'Creatinina', unit: 'mg/dL', min: 0.6, max: 1.3, ref: '0.6 – 1.3', byS: { F: { min: 0.6, max: 1.1, ref: '0.6 – 1.1' }, M: { min: 0.7, max: 1.3, ref: '0.7 – 1.3' } } },
+        { key: 'urico', label: 'Ácido Úrico', unit: 'mg/dL', min: 2.4, max: 7.0, ref: '2.4 – 7.0', byS: { F: { min: 2.4, max: 6.0, ref: '2.4 – 6.0' }, M: { min: 3.4, max: 7.0, ref: '3.4 – 7.0' } } },
+        { key: 'col', label: 'Colesterol Total', unit: 'mg/dL', min: 0, max: 199, ref: '< 200', note: '200–239: limítrofe · ≥ 240: alto (NOM-037-SSA2)' },
+        { key: 'trig', label: 'Triglicéridos', unit: 'mg/dL', min: 0, max: 149, ref: '< 150', note: '150–199: limítrofe · 200–499: alto · ≥ 500: muy alto (NOM-037-SSA2)' }
       ]},
       { id: 'qs24', name: 'Química Sanguínea 24 Elementos (QS24)', category: 'Química Clínica', fasting: 'Ayuno 10 a 12 hrs', price: 550, consumable: 'tube_yellow', params: [
-        { key: 'gluc24', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' },
-        { key: 'col24', label: 'Colesterol Total', unit: 'mg/dL', min: 100, max: 200, ref: '< 200' },
+        { key: 'gluc24', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' },
+        { key: 'col24', label: 'Colesterol Total', unit: 'mg/dL', min: 0, max: 199, ref: '< 200', note: '200–239: limítrofe · ≥ 240: alto (NOM-037-SSA2)' },
         { key: 'tgo', label: 'AST / TGO', unit: 'U/L', min: 5, max: 40, ref: '5 – 40' },
         { key: 'tgp', label: 'ALT / TGP', unit: 'U/L', min: 5, max: 45, ref: '5 – 45' }
       ]},
       { id: 'qs30', name: 'Química Sanguínea 30 Elementos (QS30)', category: 'Química Clínica', fasting: 'Ayuno 10 a 12 hrs', price: 690, consumable: 'tube_yellow', params: [
-        { key: 'gluc30', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' },
-        { key: 'na', label: 'Sodio', unit: 'mEq/L', min: 135, max: 145, ref: '135 – 145' },
-        { key: 'k', label: 'Potasio', unit: 'mEq/L', min: 3.5, max: 5.1, ref: '3.5 – 5.1' }
+        { key: 'gluc30', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' },
+        { key: 'na', label: 'Sodio', unit: 'mmol/L', min: 135, max: 145, ref: '135 – 145' },
+        { key: 'k', label: 'Potasio', unit: 'mmol/L', min: 3.5, max: 5.1, ref: '3.5 – 5.1' }
       ]},
       { id: 'ego', name: 'Examen General de Orina (EGO)', category: 'Urianálisis', fasting: 'Primera orina de la mañana', price: 110, consumable: 'container_urine', params: [
         { key: 'ph', label: 'pH Orina', unit: '', min: 5.0, max: 8.0, ref: '5.0 – 8.0' },
@@ -982,16 +982,16 @@
         { key: 'leu_o', label: 'Leucocitos / campo', unit: 'x campo', min: 0, max: 5, ref: '0 – 5' }
       ]},
       { id: 'lipidos', name: 'Perfil de Lípidos (Colesterol, HDL, LDL, Triglicéridos)', category: 'Química Clínica', fasting: 'Ayuno 12 hrs estricto', price: 320, consumable: 'tube_yellow', params: [
-        { key: 'col_l', label: 'Colesterol Total', unit: 'mg/dL', min: 100, max: 200, ref: '< 200' },
-        { key: 'hdl', label: 'Colesterol HDL', unit: 'mg/dL', min: 40, max: 90, ref: '> 40' },
-        { key: 'ldl', label: 'Colesterol LDL', unit: 'mg/dL', min: 50, max: 130, ref: '< 130' },
-        { key: 'trig_l', label: 'Triglicéridos', unit: 'mg/dL', min: 40, max: 150, ref: '< 150' }
+        { key: 'col_l', label: 'Colesterol Total', unit: 'mg/dL', min: 0, max: 199, ref: '< 200', note: '200–239: limítrofe · ≥ 240: alto (NOM-037-SSA2)' },
+        { key: 'hdl', label: 'Colesterol HDL', unit: 'mg/dL', min: 40, max: 200, ref: '≥ 40', byS: { F: { min: 50, max: 200, ref: '≥ 50' }, M: { min: 40, max: 200, ref: '≥ 40' } }, note: 'Hombres ≥ 40 · Mujeres ≥ 50 (NOM-037-SSA2)' },
+        { key: 'ldl', label: 'Colesterol LDL', unit: 'mg/dL', min: 0, max: 129, ref: '< 130', note: '< 100: óptimo · 130–159: limítrofe · ≥ 160: alto (NOM-037-SSA2)' },
+        { key: 'trig_l', label: 'Triglicéridos', unit: 'mg/dL', min: 0, max: 149, ref: '< 150', note: '150–199: limítrofe · 200–499: alto · ≥ 500: muy alto (NOM-037-SSA2)' }
       ]},
       { id: 'hba1c', name: 'Hemoglobina Glucosilada (HbA1c)', category: 'Endocrinología', fasting: 'No requiere ayuno', price: 280, consumable: 'tube_purple', params: [
-        { key: 'hba1c', label: 'HbA1c', unit: '%', min: 4.0, max: 5.6, ref: '4.0 – 5.6' }
+        { key: 'hba1c', label: 'HbA1c', unit: '%', min: 4.0, max: 5.6, ref: '< 5.7', note: '5.7–6.4: prediabetes · ≥ 6.5: compatible con diabetes (NOM-015-SSA2 / ADA)' }
       ]},
       { id: 'tiroideo', name: 'Perfil Tiroideo (TSH, T3, T4 libre)', category: 'Endocrinología', fasting: 'Ayuno 8 hrs', price: 590, consumable: 'tube_red', params: [
-        { key: 'tsh', label: 'TSH', unit: 'µIU/mL', min: 0.4, max: 4.5, ref: '0.4 – 4.5' },
+        { key: 'tsh', label: 'TSH', unit: 'µUI/mL', min: 0.4, max: 4.5, ref: '0.4 – 4.5' },
         { key: 't3', label: 'T3 Total', unit: 'ng/dL', min: 80, max: 200, ref: '80 – 200' },
         { key: 't4l', label: 'T4 Libre', unit: 'ng/dL', min: 0.8, max: 1.8, ref: '0.8 – 1.8' }
       ]},
@@ -1009,19 +1009,19 @@
         { key: 'hcg', label: 'Beta-HCG', unit: 'mUI/mL', min: 0, max: 5, ref: '< 5 (No embarazo)' }
       ]},
       { id: 'psa', name: 'Antígeno Prostático Específico (PSA)', category: 'Inmunología', fasting: 'Ayuno 8 hrs, abstinencia 48h', price: 340, consumable: 'tube_yellow', params: [
-        { key: 'psa', label: 'PSA Total', unit: 'ng/mL', min: 0, max: 4.0, ref: '0.0 – 4.0' }
+        { key: 'psa', label: 'PSA Total', unit: 'ng/mL', min: 0, max: 4.0, ref: '0.0 – 4.0', note: 'Referencia por edad: 40–49 < 2.5 · 50–59 < 3.5 · 60–69 < 4.5 · ≥ 70 < 6.5' }
       ]},
       { id: 'urico', name: 'Ácido Úrico', category: 'Química Clínica', fasting: 'Ayuno 8 hrs', price: 110, consumable: 'tube_yellow', params: [
-        { key: 'ac_urico', label: 'Ácido Úrico', unit: 'mg/dL', min: 2.5, max: 7.0, ref: '2.5 – 7.0' }
+        { key: 'ac_urico', label: 'Ácido Úrico', unit: 'mg/dL', min: 2.4, max: 7.0, ref: '2.4 – 7.0', byS: { F: { min: 2.4, max: 6.0, ref: '2.4 – 6.0' }, M: { min: 3.4, max: 7.0, ref: '3.4 – 7.0' } } }
       ]},
       { id: 'pkg_adulto', name: 'Paquete Chequeo Adulto Mayor (BH + QS6 + EGO)', category: 'Paquetes', fasting: 'Ayuno 8 a 12 hrs', price: 550, consumable: 'tube_yellow', params: [
-        { key: 'pkg_hb', label: 'Hemoglobina', unit: 'g/dL', min: 12.0, max: 17.5, ref: '12.0 – 17.5' },
-        { key: 'pkg_gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' },
-        { key: 'pkg_col', label: 'Colesterol Total', unit: 'mg/dL', min: 100, max: 200, ref: '< 200' }
+        { key: 'pkg_hb', label: 'Hemoglobina', unit: 'g/dL', min: 12.0, max: 17.5, ref: '12.0 – 17.5', byS: { F: { min: 12.0, max: 15.5, ref: '12.0 – 15.5' }, M: { min: 13.5, max: 17.5, ref: '13.5 – 17.5' } } },
+        { key: 'pkg_gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' },
+        { key: 'pkg_col', label: 'Colesterol Total', unit: 'mg/dL', min: 0, max: 199, ref: '< 200', note: '200–239: limítrofe · ≥ 240: alto (NOM-037-SSA2)' }
       ]},
       { id: 'pkg_diab', name: 'Paquete Control Diabético (Glucosa + HbA1c + EGO + Microalbúmina)', category: 'Paquetes', fasting: 'Ayuno 8 a 12 hrs', price: 620, consumable: 'tube_purple', params: [
-        { key: 'pd_gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 100, ref: '70 – 100' },
-        { key: 'pd_a1c', label: 'HbA1c', unit: '%', min: 4.0, max: 5.6, ref: '4.0 – 5.6' },
+        { key: 'pd_gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' },
+        { key: 'pd_a1c', label: 'HbA1c', unit: '%', min: 4.0, max: 5.6, ref: '< 5.7', note: '5.7–6.4: prediabetes · ≥ 6.5: compatible con diabetes (NOM-015-SSA2 / ADA)' },
         { key: 'pd_malb', label: 'Microalbúmina', unit: 'mg/L', min: 0, max: 20, ref: '< 20' }
       ]},
       { id: 'pkg_esc', name: 'Paquete Certificado Médico / Escolar (Grupo Rh + BH + EGO)', category: 'Paquetes', fasting: 'No requiere ayuno estricto', price: 390, consumable: 'tube_purple', params: [
@@ -1038,17 +1038,17 @@
     const NOREAC = ['No reactivo', 'Reactivo'];
     DEFAULT_CATALOG.push(
       { id: 'glucosa', name: 'Glucosa en Ayuno', category: 'Química Clínica', fasting: 'Ayuno 8 hrs', price: 70, consumable: 'tube_yellow', params: [
-        { key: 'gluc_a', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99' }
+        { key: 'gluc_a', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' }
       ]},
       { id: 'curva_glucosa', name: 'Curva de Tolerancia a la Glucosa (75 g, 2 hrs)', category: 'Química Clínica', fasting: 'Ayuno 8 a 12 hrs; permanecer 2 hrs en el laboratorio', price: 350, consumable: 'tube_yellow', params: [
-        { key: 'ctg_0', label: 'Glucosa basal', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99' },
-        { key: 'ctg_120', label: 'Glucosa a las 2 hrs', unit: 'mg/dL', min: 0, max: 139, ref: '< 140' }
+        { key: 'ctg_0', label: 'Glucosa basal', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)' },
+        { key: 'ctg_120', label: 'Glucosa a las 2 hrs', unit: 'mg/dL', min: 0, max: 139, ref: '< 140', note: '140–199: intolerancia a la glucosa · ≥ 200: compatible con diabetes (NOM-015-SSA2)' }
       ]},
       { id: 'colesterol', name: 'Colesterol Total', category: 'Química Clínica', fasting: 'Ayuno 12 hrs', price: 80, consumable: 'tube_yellow', params: [
-        { key: 'col_t', label: 'Colesterol Total', unit: 'mg/dL', min: 0, max: 199, ref: '< 200' }
+        { key: 'col_t', label: 'Colesterol Total', unit: 'mg/dL', min: 0, max: 199, ref: '< 200', note: '200–239: limítrofe · ≥ 240: alto (NOM-037-SSA2)' }
       ]},
       { id: 'trigliceridos', name: 'Triglicéridos', category: 'Química Clínica', fasting: 'Ayuno 12 hrs', price: 80, consumable: 'tube_yellow', params: [
-        { key: 'trig_t', label: 'Triglicéridos', unit: 'mg/dL', min: 0, max: 149, ref: '< 150' }
+        { key: 'trig_t', label: 'Triglicéridos', unit: 'mg/dL', min: 0, max: 149, ref: '< 150', note: '150–199: limítrofe · 200–499: alto · ≥ 500: muy alto (NOM-037-SSA2)' }
       ]},
       { id: 'pfh', name: 'Pruebas de Función Hepática (PFH)', category: 'Química Clínica', fasting: 'Ayuno 8 hrs', price: 450, consumable: 'tube_yellow', params: [
         { key: 'bt', label: 'Bilirrubina Total', unit: 'mg/dL', min: 0.2, max: 1.2, ref: '0.2 – 1.2' },
@@ -1061,9 +1061,9 @@
         { key: 'alb', label: 'Albúmina', unit: 'g/dL', min: 3.5, max: 5.2, ref: '3.5 – 5.2' }
       ]},
       { id: 'electrolitos', name: 'Electrolitos Séricos (Na, K, Cl)', category: 'Química Clínica', fasting: 'No requiere ayuno', price: 350, consumable: 'tube_yellow', params: [
-        { key: 'na_e', label: 'Sodio', unit: 'mEq/L', min: 135, max: 145, ref: '135 – 145' },
-        { key: 'k_e', label: 'Potasio', unit: 'mEq/L', min: 3.5, max: 5.1, ref: '3.5 – 5.1' },
-        { key: 'cl_e', label: 'Cloro', unit: 'mEq/L', min: 98, max: 107, ref: '98 – 107' }
+        { key: 'na_e', label: 'Sodio', unit: 'mmol/L', min: 135, max: 145, ref: '135 – 145' },
+        { key: 'k_e', label: 'Potasio', unit: 'mmol/L', min: 3.5, max: 5.1, ref: '3.5 – 5.1' },
+        { key: 'cl_e', label: 'Cloro', unit: 'mmol/L', min: 98, max: 107, ref: '98 – 107' }
       ]},
       { id: 'tp_ttp', name: 'Tiempos de Coagulación (TP, INR, TTPa)', category: 'Hematología', fasting: 'Ayuno 4 hrs; avisar si toma anticoagulantes', price: 280, consumable: 'tube_blue', params: [
         { key: 'tp', label: 'Tiempo de Protrombina (TP)', unit: 's', min: 11, max: 13.5, ref: '11.0 – 13.5' },
@@ -1415,12 +1415,15 @@
       state.posSelectedIds = [];
       syncIndex = C.buildIndex(state);
       const addedStudies = C.addMissingDefaults(state, DEFAULT_CATALOG);
-      const upgradedStudies = C.upgradeDefaultParams(state, DEFAULT_CATALOG);
+      const standardRanges = C.upgradeStandardRanges(state, DEFAULT_CATALOG, RANGES_BEFORE_V38);
+      // Params reviewed in v3.8 get sex ranges only through upgradeStandardRanges (i.e. only if she never edited them).
+      const upgradedStudies = C.upgradeDefaultParams(state, DEFAULT_CATALOG.map(t => Object.assign({}, t, { params: (t.params || []).map(p => RANGES_BEFORE_V38[p.key] ? Object.assign({}, p, { byS: undefined }) : p) })));
       // v3.1: the lab's name is Sigma Laboratorio. Replace only the old default, never a name she typed.
       const renamedLab = state.settings.labName === 'Laboratorio Clínico Ikal';
       if (renamedLab) state.settings.labName = DEFAULT_SETTINGS.labName;
       ((await kvGet('outbox')) || []).forEach(k => outbox.set(k.col + '|' + k.id, k));
-      if ((renamedLab || upgradedStudies.length) && !addedStudies.length) { saveState(); await persistNow(); }
+      if ((renamedLab || upgradedStudies.length || standardRanges.length) && !addedStudies.length) { saveState(); await persistNow(); }
+      if (standardRanges.length) setTimeout(() => showToast(`Rangos de referencia actualizados a las normas mexicanas (${standardRanges.length} parámetros). Los que tú editaste no se tocaron.`), 1200);
       if (addedStudies.length) { saveState(); await persistNow(); setTimeout(() => showToast(`${addedStudies.length} estudios nuevos en el catálogo. Revisa precios y rangos.`), 800); }
       else if (isNew || !saved.schema) await persistNow();
 
@@ -2152,7 +2155,8 @@
                   <div class="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div class="sm:w-2/5">
                       <p class="text-sm font-medium text-slate-800">${esc(p.label)}</p>
-                      <p class="text-[11px] text-slate-400">Ref${p.byS ? ` (${esc(order.sex)})` : ''}: ${esc(ev.ref)} ${esc(p.unit)}</p>
+                      <p class="text-[11px] text-slate-400">Ref${p.byS ? ` (${esc(order.sex)})` : ''}: ${esc(ev.ref)} ${esc(p.unit)}</p>${p.note ? `
+                      <p class="text-[10px] text-slate-400 italic">${esc(p.note)}</p>` : ''}
                     </div>
                     <div class="flex items-center gap-2 sm:w-1/2">
                       <input type="text" data-param="${esc(p.key)}" ${dl ? `list="dl-${esc(p.key)}" placeholder="Elegir o escribir…"` : ''} value="${esc(val)}" class="res-inp w-full px-3 py-1.5 rounded-lg border text-sm font-semibold outline-none ${isOut ? 'border-rose-400 bg-rose-50 text-rose-700' : 'border-slate-300 focus:ring-2 focus:ring-brand-600'}">${dl}
@@ -2242,11 +2246,11 @@
       });
       document.getElementById('print-area').innerHTML = `
         <div class="border-b-2 border-brand-700 pb-4 mb-6 flex justify-between items-start">
-          <div>
+          <div class="flex gap-3 items-start"><img src="icon.svg" alt="" style="width:52px;height:52px"><div>
             <h1 class="text-2xl font-extrabold text-brand-800">${esc(state.settings.labName)}</h1>
             <p class="text-sm font-semibold">${esc(state.settings.qcName)} · Céd. Prof.: ${esc(state.settings.cedula)}</p>
             <p class="text-xs text-slate-500">${esc(state.settings.address)} · Tel/WA: ${esc(state.settings.phone)}</p>
-          </div>
+          </div></div>
           <div class="text-right">
             <div class="barcode-font ml-auto mb-1"></div>
             <p class="font-mono font-bold text-sm">${o.id}</p>
@@ -2548,7 +2552,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.7.0"></script>
+  <script src="features.js?v=3.8.0"></script>
 </body>
 
 </html>
