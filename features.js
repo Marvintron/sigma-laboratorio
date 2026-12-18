@@ -326,15 +326,13 @@
   const FLAG_PDF = { high: 'ALTO', low: 'BAJO', abnormal: 'FUERA DE REF.' };
 
   // The Sigma logo (same geometry as icon.svg, a 512 grid) drawn as vectors: sharp in print, no image to load offline.
-  // mark = true draws only the Σ + drop, for the watermark.
+  // mark = true draws only the Σ, for the watermark.
   function drawLogo(doc, x, y, size, mark) {
     const k = size / 512, X = v => x + v * k, Y = v => y + v * k;
     if (!mark) { doc.setFillColor(15, 118, 110); doc.roundedRect(x, y, size, size, 112 * k, 112 * k, 'F'); }
     doc.setDrawColor(...(mark ? [15, 118, 110] : [255, 255, 255])); doc.setLineWidth(46 * k);
     doc.setLineCap('round'); doc.setLineJoin('round');
-    doc.lines([[-206 * k, 0], [118 * k, 128 * k], [-118 * k, 128 * k], [206 * k, 0]], X(356), Y(128), [1, 1], 'S');
-    doc.setFillColor(...(mark ? [45, 212, 191] : [94, 234, 212]));
-    doc.circle(X(392), Y(326), 34 * k, 'F'); doc.triangle(X(392), Y(262), X(361.5), Y(311), X(422.5), Y(311), 'F');
+    doc.lines([[-206 * k, 0], [118 * k, 128 * k], [-118 * k, 128 * k], [206 * k, 0]], X(364), Y(128), [1, 1], 'S');
     doc.setLineCap('butt'); doc.setLineJoin('miter');
   }
   function drawWatermark(doc) {
