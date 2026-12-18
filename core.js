@@ -583,11 +583,109 @@
     return '\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
 
+  // ---------- v3.10: duplicate visits, inventory forecast, study trends ----------
+  const normName = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const phone10 = o => { const p = String(o.phone || '').replace(/\D/g, '').slice(-10); return p.length === 10 ? p : ''; };
+  /** Same patient (phone or normalized name), same day, at least one study in common = probably typed twice (e.g. PC + phone). */
+  function findDuplicateOrders(orders) {
+    const byDate = new Map();
+    (orders || []).forEach(o => { if (!byDate.has(o.date)) byDate.set(o.date, []); byDate.get(o.date).push(o); });
+    const out = [];
+    byDate.forEach(list => {
+      if (list.length < 2) return;
+      const parent = list.map((_, i) => i), find = i => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+      let any = false;
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j];
+        const same = (phone10(a) && phone10(a) === phone10(b)) || (normName(a.patientName) && normName(a.patientName) === normName(b.patientName));
+        if (!same || !(a.tests || []).some(t => (b.tests || []).includes(t))) continue;
+        if ((a.notDup || []).includes(b.id) || (b.notDup || []).includes(a.id)) continue;
+        parent[find(i)] = find(j); any = true;
+      }
+      if (!any) return;
+      const groups = new Map();
+      list.forEach((o, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(o); });
+      groups.forEach(g => {
+        if (g.length < 2) return;
+        const count = {}; g.forEach(o => new Set(o.tests || []).forEach(t => { count[t] = (count[t] || 0) + 1; }));
+        out.push({ date: g[0].date, name: g[0].patientName, ids: g.map(o => o.id), common: (g[0].tests || []).filter(t => count[t] > 1) });
+      });
+    });
+    return out.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }
+
+  const dayNum = d => Math.round(Date.parse(String(d).slice(0, 10) + 'T00:00:00Z') / 86400000);
+  const localDay = iso => { const d = new Date(iso); return isNaN(d) ? null : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  /**
+   * Purchase forecast for one item. Use per day = last 12 weeks of "salida", recent weeks weighted more (×0.75 per week back).
+   * With more than a year of history, adjusted by how busy the same weeks were last year (factor 0.5–2).
+   * Stock that would expire before being used does not count. Order date leaves room for the supplier's delivery days.
+   */
+  function forecastItem(movements, itemId, opts) {
+    const o = Object.assign({ horizon: 30, leadDays: 0, bufferPct: 0, stock: 0, weeks: 12 }, opts || {});
+    const today = dayNum(o.today), use = {};
+    let first = null;
+    (movements || []).forEach(m => {
+      if (m.itemId !== itemId) return;
+      const ld = localDay(m.date); if (!ld) return;
+      const ago = today - dayNum(ld); if (ago < 0) return;
+      if (first === null || ago > first) first = ago;
+      if (m.type === 'salida') use[ago] = (use[ago] || 0) + (Number(m.qty) || 0);
+    });
+    const sum = (from, to) => { let t = 0; for (let d = from; d < to; d++) t += use[d] || 0; return t; };
+    const weeks = first === null ? 0 : Math.min(o.weeks, Math.max(1, Math.ceil((first + 1) / 7)));
+    let wsum = 0, qsum = 0;
+    for (let w = 0; w < weeks; w++) { const wt = Math.pow(0.75, w); wsum += wt; qsum += wt * sum(w * 7, w * 7 + 7); }
+    const daily = wsum ? qsum / wsum / 7 : 0;
+    let factor = 1, seasonal = false;
+    if (first !== null && first >= 365) {
+      const yearAvg = sum(0, 365) / 365, window = sum(365 - o.horizon + 1, 366) / o.horizon;
+      // Few units are noise, not a season: pull the factor toward 1 unless last year's window had real volume.
+      const n = window * o.horizon, trust = n / (n + 20);
+      if (yearAvg > 0) { factor = 1 + (Math.min(2, Math.max(0.5, window / yearAvg)) - 1) * trust; seasonal = true; }
+    }
+    const rate = daily * factor;
+    const stock = Math.max(0, Number(o.stock) || 0);
+    let usable = stock, left = Infinity;
+    if (o.expiry) { left = Math.max(0, dayNum(o.expiry) - today); usable = Math.min(stock, Math.floor(rate * left)); }
+    const demand = rate * (o.horizon + (Number(o.leadDays) || 0)) * (1 + (Number(o.bufferPct) || 0) / 100);
+    // Current lot lasts until it runs out or expires, whichever comes first.
+    const daysLeft = rate > 0 ? Math.min(Math.floor(stock / rate), left) : (stock > 0 && left !== Infinity ? left : null);
+    const orderBy = daysLeft === null ? null : new Date((today + Math.max(0, daysLeft - (Number(o.leadDays) || 0))) * 86400000).toISOString().slice(0, 10);
+    return { daily: Math.round(daily * 100) / 100, factor: Math.round(factor * 100) / 100, seasonal, weeks,
+      demand: Math.ceil(demand), usable, expiringUnused: stock - usable, toBuy: Math.max(0, Math.ceil(demand - usable)), daysLeft, orderBy };
+  }
+
+  /** Studies requested per month for the `months` months ending at endMonth (YYYY-MM), with the same months a year earlier. */
+  function studyTrends(orders, catalog, endMonth, months) {
+    months = months || 12;
+    const list = []; let m = endMonth;
+    for (let i = 0; i < months; i++) { list.unshift(m); m = prevMonth(m); }
+    const yearBack = x => { let y = x; for (let i = 0; i < 12; i++) y = prevMonth(y); return y; };
+    const idx = new Map(list.map((x, i) => [x, i])), prevIdx = new Map(list.map((x, i) => [yearBack(x), i]));
+    const rows = new Map(), monthTotals = list.map(() => 0);
+    const row = id => { if (!rows.has(id)) { const t = (catalog || []).find(c => c.id === id); rows.set(id, { id, name: t ? t.name : id, counts: list.map(() => 0), prevCounts: list.map(() => 0) }); } return rows.get(id); };
+    (orders || []).forEach(o => {
+      const mo = String(o.date || '').slice(0, 7);
+      if (idx.has(mo)) (o.tests || []).forEach(t => { row(t).counts[idx.get(mo)]++; monthTotals[idx.get(mo)]++; });
+      if (prevIdx.has(mo)) (o.tests || []).forEach(t => { row(t).prevCounts[prevIdx.get(mo)]++; });
+    });
+    const out = Array.from(rows.values()).map(r => {
+      const total = r.counts.reduce((a, b) => a + b, 0), prevTotal = r.prevCounts.reduce((a, b) => a + b, 0);
+      const max = Math.max(...r.counts);
+      const last3 = r.counts.slice(-3).reduce((a, b) => a + b, 0), before3 = r.counts.slice(-6, -3).reduce((a, b) => a + b, 0);
+      return Object.assign(r, { total, prevTotal, change: prevTotal ? Math.round((total - prevTotal) / prevTotal * 100) : null,
+        peak: max > 0 ? list[r.counts.indexOf(max)] : null, recentChange: before3 ? Math.round((last3 - before3) / before3 * 100) : null });
+    }).filter(r => r.total || r.prevTotal).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+    return { months: list, rows: out, monthTotals };
+  }
+
   const api = {
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
     sexKey, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, cashClose, groupPatients,
-    studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39
+    studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
+    findDuplicateOrders, forecastItem, studyTrends
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.IkalCore = api;

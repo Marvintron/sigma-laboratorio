@@ -559,6 +559,7 @@
       meta.folderName = h.name; meta.folderSeen = {}; await kvSet('meta', meta);
       renderSettingsExtras();
       await F.folderSync(true);
+      if (!folderTimer) folderTimer = setInterval(() => F.folderSync(false), 3 * 60000);
     } catch (e) { if (e.name !== 'AbortError') showToast('No se pudo usar esa carpeta: ' + e.message, 'error'); }
   };
   F.forgetFolder = async function () { await idb.set('syncDir', null); delete meta.folderName; await kvSet('meta', meta); renderSettingsExtras(); showToast('Carpeta desconectada.'); };
@@ -571,7 +572,7 @@
       if (!h) return;
       let perm = await h.queryPermission({ mode: 'readwrite' });
       if (perm !== 'granted' && interactive) perm = await h.requestPermission({ mode: 'readwrite' });
-      if (perm !== 'granted') { folderStatus('Haz clic en "Sincronizar carpeta" para dar permiso (Chrome lo pide cada vez que abres la app).', 'warn'); return; }
+      if (perm !== 'granted') { folderStatus('Haz clic en "Sincronizar carpeta" para dar permiso. Si Chrome ofrece "Permitir en cada visita", elíjalo y no volverá a preguntar.', 'warn'); return; }
       const seen = meta.folderSeen || {};
       let changes = 0, files = 0;
       for await (const [name, entry] of h.entries()) {
@@ -589,11 +590,8 @@
         } catch (e) { console.warn('Archivo omitido', name, e); }
       }
       meta.folderSeen = seen;
-      const fh = await h.getFileHandle(ownFileName(), { create: true });
-      const w = await fh.createWritable();
-      await w.write(JSON.stringify(Object.assign({ exportedAt: new Date().toISOString(), exportedBy: meta.deviceCode }, window.getSerializableState())));
-      await w.close();
-      meta.lastExport = meta.lastFolderSync = Date.now();
+      await writeOwnFile(h);
+      meta.lastFolderSync = Date.now();
       await kvSet('meta', meta);
       folderStatus(`Sincronizado ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })} · ${files} archivo(s) leído(s), ${changes} cambio(s) recibido(s).`);
       if (interactive) showToast(changes ? `Carpeta: ${changes} cambio(s) de otros equipos combinados.` : 'Carpeta sincronizada.');
@@ -601,9 +599,89 @@
       console.warn('Folder sync', e); folderStatus('Error con la carpeta: ' + e.message, 'error');
     } finally { folderBusy = false; }
   };
+  /**
+   * Emergency copy on the PC: this device's file in the folder, rewritten 4 s after every change, plus one dated copy per day
+   * in Respaldos_<code>/ (last 30 kept). Only writes; reading the other devices' files stays on the 3-minute cycle.
+   */
+  async function writeOwnFile(handle) {
+    const h = handle || await idb.get('syncDir').catch(() => null);
+    if (!h || (await h.queryPermission({ mode: 'readwrite' })) !== 'granted') return false;
+    const json = JSON.stringify(Object.assign({ exportedAt: new Date().toISOString(), exportedBy: meta.deviceCode }, window.getSerializableState()));
+    const put = async (dir, name) => { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(json); await w.close(); };
+    await put(h, ownFileName());
+    const sub = await h.getDirectoryHandle(`Respaldos_${meta.deviceCode}`, { create: true });
+    await put(sub, `Sigma_Laboratorio_${meta.deviceCode}_${today()}.json`);
+    const old = [];
+    for await (const [name, e] of sub.entries()) if (e.kind === 'file' && /_\d{4}-\d{2}-\d{2}\.json$/.test(name)) old.push(name);
+    old.sort().reverse().slice(30).forEach(n => sub.removeEntry(n).catch(() => {}));
+    meta.lastExport = Date.now(); kvSet('meta', meta);
+    folderStatus(`Copia guardada ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })} en la carpeta (y copia del día en Respaldos_${meta.deviceCode}).`);
+    return true;
+  }
   F.afterSave = function () {
-    if (!meta.folderName) return;
-    clearTimeout(writeTimer); writeTimer = setTimeout(() => F.folderSync(false), 20000);
+    if (meta.folderName) { clearTimeout(writeTimer); writeTimer = setTimeout(() => writeOwnFile().catch(e => folderStatus('Error con la carpeta: ' + e.message, 'error')), 4000); }
+    scheduleSnapshot();
+  };
+
+  // ==================== 8b. COPIAS AUTOMÁTICAS DENTRO DEL EQUIPO (todos: PC, celular, tablet) ====================
+  // Two per day (first and latest), last 7 days, in this device's own storage. They undo mistakes (a bad combine, a wrong
+  // "Limpiar"), not the loss of the device: for that the copy must leave the device (folder, Drive, cloud).
+  const SNAP_KEY = 'snapshots';
+  let snapTimer = null, lastSnap = 0;
+  function scheduleSnapshot() {
+    if (snapTimer) return;
+    snapTimer = setTimeout(() => { snapTimer = null; F.takeSnapshot(); }, Math.max(15000, 5 * 60000 - (Date.now() - lastSnap)));
+  }
+  F.takeSnapshot = async function () {
+    try {
+      if (!state.orders.length && !state.movements.length) return;
+      const snaps = (await idb.get(SNAP_KEY)) || [], day = today();
+      const entry = { day, at: Date.now(), orders: state.orders.length, data: window.getSerializableState() };
+      const hasFirst = snaps.some(x => x.day === day && x.kind === 'first');
+      const keep = snaps.filter(x => !(x.day === day && x.kind === 'last'));
+      keep.push(Object.assign(entry, { kind: hasFirst ? 'last' : 'first' }));
+      const days = [...new Set(keep.map(x => x.day))].sort().reverse().slice(0, 7);
+      await idb.set(SNAP_KEY, keep.filter(x => days.includes(x.day)).sort((a, b) => b.at - a.at));
+      lastSnap = Date.now();
+      renderSnapshots();
+    } catch (e) { console.warn('Snapshot', e && e.message); }
+  };
+  async function renderSnapshots() {
+    const el = $('snapshot-list'); if (!el) return;
+    const snaps = (await idb.get(SNAP_KEY).catch(() => null)) || [];
+    el.innerHTML = snaps.length ? snaps.map(x => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-1.5 text-xs">
+      <span><strong>${esc(x.day)}</strong> ${new Date(x.at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })} · ${x.kind === 'first' ? 'inicio del día' : 'última del día'} · ${x.orders} órdenes</span>
+      <span class="flex gap-2"><button class="text-brand-700 font-semibold hover:underline" onclick="Features.downloadSnapshot(${x.at})">Descargar</button>
+      <button class="text-rose-700 font-semibold hover:underline" onclick="Features.restoreSnapshot(${x.at})">Restaurar</button></span></div>`).join('')
+      : '<p class="text-xs text-slate-400">Se crea la primera copia unos minutos después del primer cambio.</p>';
+  }
+  const findSnap = async at => ((await idb.get(SNAP_KEY).catch(() => null)) || []).find(x => x.at === at);
+  F.downloadSnapshot = async function (at) {
+    const x = await findSnap(at); if (!x) return;
+    downloadBlob(JSON.stringify(Object.assign({ exportedAt: new Date(x.at).toISOString(), exportedBy: meta.deviceCode }, x.data)), 'application/json', `Sigma_Laboratorio_${meta.deviceCode}_copia_${x.day}.json`);
+  };
+  F.restoreSnapshot = async function (at) {
+    const x = await findSnap(at); if (!x) return;
+    openConfirmModal('Restaurar copia automática',
+      `Los datos de este equipo volverán a como estaban el ${x.day} a las ${new Date(x.at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })} (${x.orders} órdenes). Antes se guarda un respaldo de lo actual. Si después combina con otro equipo que tenga los cambios que quiere deshacer, esos cambios regresan.`,
+      async () => {
+        if (await exportJSON() === false) { showToast('No se restauró nada porque se canceló el respaldo.', 'warning'); return; }
+        applyState(C.migrate(x.data), [], false);
+        window.IkalApp && window.IkalApp.queueAll && window.IkalApp.queueAll();
+        showToast(`Copia del ${x.day} restaurada.`);
+      });
+  };
+
+  // Daily reminder on devices that do not write a folder copy (phones, tablets, Safari): their data only leaves the device by hand.
+  F.renderBackupBanner = function () {
+    const el = $('backup-banner'); if (!el) return;
+    const tab = document.querySelector('.tab-btn.active')?.dataset.tab;
+    const lastEdit = Math.max(0, ...C.COLLECTIONS.flatMap(c => (state[c] || []).map(r => r._u || 0)));
+    const since = meta.lastExport || 0;
+    const show = tab === 'dashboard' && !meta.folderName && !localStorage.getItem('ikal_fb_config') && state.orders.length && lastEdit > since && Date.now() - since > 20 * 3600000;
+    el.classList.toggle('hidden', !show);
+    if (show) el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><p><i class="fa-solid fa-shield-halved"></i> <strong>Hay cambios sin copia fuera de este equipo.</strong> Si el equipo se pierde o se borra el navegador, se pierden. ${since ? `Última copia: ${new Date(since).toLocaleDateString('es-MX')}.` : 'Nunca se ha sacado una copia.'}</p>
+      <button onclick="Features.shareBackup()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-share-nodes"></i> Enviar mis datos ahora</button></div>`;
   };
 
   F.shareBackup = async function () {
@@ -612,7 +690,7 @@
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: ownFileName() });
-        meta.lastExport = Date.now(); await kvSet('meta', meta);
+        meta.lastExport = Date.now(); await kvSet('meta', meta); F.renderBackupBanner();
         return;
       } catch (e) { if (e.name === 'AbortError') return; }
     }
@@ -1138,9 +1216,104 @@
     });
   };
 
+  // ==================== 18. TENDENCIAS DE ESTUDIOS ====================
+  const trendsEnd = () => ($('trends-month') && $('trends-month').value) || today().slice(0, 7);
+  const trends = () => C.studyTrends(state.orders, state.catalog, trendsEnd(), 12);
+  const shortMonth = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 15).toLocaleDateString('es-MX', { month: 'short' }).replace('.', '') + (mo === 1 ? ` ${String(y).slice(2)}` : ''); };
+  F.renderTrends = function () {
+    const el = $('trends-report'); if (!el) return;
+    const inp = $('trends-month'); if (inp && !inp.value) inp.value = today().slice(0, 7);
+    const t = trends();
+    if (!t.rows.length) { el.innerHTML = '<p class="text-sm text-slate-400">Aún no hay órdenes en estos 12 meses.</p>'; return; }
+    const max = Math.max(1, ...t.rows.flatMap(r => r.counts));
+    const cell = v => { const a = v / max; return `<td class="text-center text-[11px] px-1 py-1 ${a > 0.55 ? 'text-white font-bold' : 'text-slate-700'}" style="background:rgba(15,118,110,${v ? (0.08 + a * 0.85).toFixed(2) : 0})">${v || ''}</td>`; };
+    const chg = v => v == null ? '<span class="text-slate-300">—</span>' : `<span class="${v > 0 ? 'text-emerald-700' : v < 0 ? 'text-rose-700' : 'text-slate-500'} font-semibold">${v > 0 ? '↑' : v < 0 ? '↓' : ''}${Math.abs(v)}%</span>`;
+    const hasPrev = t.rows.some(r => r.prevTotal);
+    const movers = t.rows.filter(r => r.recentChange != null && r.counts.slice(-6).reduce((a, b) => a + b, 0) >= 4);
+    const up = movers.filter(r => r.recentChange >= 25).sort((a, b) => b.recentChange - a.recentChange).slice(0, 3);
+    const down = movers.filter(r => r.recentChange <= -25).sort((a, b) => a.recentChange - b.recentChange).slice(0, 3);
+    const busiest = t.months[t.monthTotals.indexOf(Math.max(...t.monthTotals))];
+    el.innerHTML = `
+      <div class="flex flex-wrap gap-2 mb-3 text-xs">
+        <span class="bg-slate-100 rounded-lg px-2 py-1">Mes con más estudios: <strong>${esc(monthName(busiest))}</strong> (${Math.max(...t.monthTotals)})</span>
+        ${up.length ? `<span class="bg-emerald-50 text-emerald-800 rounded-lg px-2 py-1">Subiendo (últimos 3 meses vs 3 anteriores): ${up.map(r => `<strong>${esc(r.name)}</strong> ${chg(r.recentChange)}`).join(', ')}</span>` : ''}
+        ${down.length ? `<span class="bg-rose-50 text-rose-800 rounded-lg px-2 py-1">Bajando: ${down.map(r => `<strong>${esc(r.name)}</strong> ${chg(r.recentChange)}`).join(', ')}</span>` : ''}
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-sm whitespace-nowrap"><thead class="text-[10px] uppercase text-slate-500"><tr>
+        <th class="text-left py-1 pr-2 sticky left-0 bg-white">Estudio</th>${t.months.map(m => `<th class="px-1 font-semibold">${esc(shortMonth(m))}</th>`).join('')}
+        <th class="px-2">Total</th><th class="px-2">Pico</th>${hasPrev ? '<th class="px-2">vs año anterior</th>' : ''}</tr></thead><tbody>
+        ${t.rows.map(r => `<tr class="border-t border-slate-100"><td class="py-1 pr-2 text-xs font-medium text-slate-800 sticky left-0 bg-white max-w-[220px] truncate" title="${esc(r.name)}">${esc(r.name)}</td>
+          ${r.counts.map(cell).join('')}<td class="text-center text-xs font-bold px-2">${r.total}</td><td class="text-center text-[11px] text-slate-500 px-2">${r.peak ? esc(shortMonth(r.peak)) : ''}</td>
+          ${hasPrev ? `<td class="text-center text-xs px-2">${chg(r.change)} <span class="text-[10px] text-slate-400">(${r.prevTotal})</span></td>` : ''}</tr>`).join('')}
+        <tr class="border-t-2 border-slate-300"><td class="py-1 pr-2 text-xs font-bold sticky left-0 bg-white">Todos</td>${t.monthTotals.map(v => `<td class="text-center text-[11px] font-bold">${v || ''}</td>`).join('')}<td class="text-center text-xs font-bold">${t.monthTotals.reduce((a, b) => a + b, 0)}</td><td></td>${hasPrev ? '<td></td>' : ''}</tr>
+      </tbody></table></div>
+      ${hasPrev ? '' : '<p class="text-[11px] text-slate-400 mt-2">La comparación con el año anterior aparece cuando haya datos de hace más de 12 meses.</p>'}`;
+  };
+  F.trendsCSV = function () {
+    const t = trends();
+    const rows = [['Estudio', ...t.months, 'Total', 'Mismos meses año anterior', 'Cambio %', 'Pico'],
+      ...t.rows.map(r => [r.name, ...r.counts, r.total, r.prevTotal, r.change == null ? '' : r.change, r.peak || '']),
+      ['Todos', ...t.monthTotals, t.monthTotals.reduce((a, b) => a + b, 0)]];
+    downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Tendencias_${t.months[0]}_a_${t.months[11]}.csv`);
+  };
+
+  // ==================== 17. ÓRDENES DUPLICADAS (misma visita capturada en dos equipos) ====================
+  let dupSeen = null;
+  F.renderDuplicates = function () {
+    const el = $('dup-panel'); if (!el) return;
+    const tab = document.querySelector('.tab-btn.active')?.dataset.tab;
+    const dups = C.findDuplicateOrders(state.orders);
+    if (!dups.length || !['dashboard', 'results'].includes(tab)) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+    const name = id => (state.catalog.find(t => t.id === id) || {}).name || id;
+    const paid = id => (state.payments || []).filter(p => p.orderId === id).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+    el.innerHTML = `<p class="font-bold text-amber-900"><i class="fa-solid fa-clone"></i> Posibles órdenes duplicadas (${dups.length})</p>
+      <p class="text-xs text-amber-800 mb-2">Mismo paciente, mismo día y mismo estudio, normalmente porque se capturó en la PC y en el celular. Revise y elimine la que sobra, o marque que sí son dos visitas.</p>
+      ${dups.map(d => `<div class="border-t border-amber-200 pt-2 mt-2 text-xs">
+        <p class="font-semibold text-slate-800">${esc(d.name)} · ${esc(d.date)} · ${esc(d.common.map(name).join(', '))}</p>
+        <div class="flex flex-wrap gap-2 mt-1">${d.ids.map(id => { const o = state.orders.find(x => x.id === id);
+          return `<span class="inline-flex items-center gap-2 bg-white border border-amber-300 rounded-lg px-2 py-1"><span class="font-mono">${esc(id)}</span>
+            <span class="text-slate-500">${esc(formatMXN(o.total))}${paid(id) ? ' · pagó ' + esc(formatMXN(paid(id))) : ''} · ${Object.values(o.results || {}).filter(v => String(v).trim()).length} resultado(s)</span>
+            <button class="text-rose-700 font-semibold hover:underline" onclick="Features.removeDuplicate('${esc(id)}', '${esc(d.ids.find(x => x !== id))}')">Eliminar esta</button></span>`; }).join('')}
+          <button class="${BTN} bg-white border border-slate-300 text-slate-700" onclick="Features.notDuplicate('${esc(d.ids.join('|'))}')">Son visitas distintas</button></div></div>`).join('')}`;
+    el.classList.remove('hidden');
+  };
+  F.notDuplicate = function (idsJoined) {
+    const ids = idsJoined.split('|');
+    ids.forEach(id => { const o = state.orders.find(x => x.id === id); if (o) o.notDup = [...new Set([...(o.notDup || []), ...ids.filter(x => x !== id)])]; });
+    saveState(); renderAll(); showToast('Marcadas como visitas distintas.');
+  };
+  F.removeDuplicate = function (dropId, keepId) {
+    const drop = state.orders.find(o => o.id === dropId), keep = state.orders.find(o => o.id === keepId);
+    if (!drop || !keep) return;
+    const pays = (state.payments || []).filter(p => p.orderId === dropId);
+    const movs = (state.movements || []).filter(m => m.type === 'salida' && String(m.reason || '').startsWith(`Orden ${dropId} `));
+    const newRes = Object.keys(drop.results || {}).filter(k => String(drop.results[k]).trim() && !String((keep.results || {})[k] || '').trim());
+    openConfirmModal('Eliminar orden duplicada',
+      `Se elimina la orden ${dropId} en todos los equipos y se conserva ${keepId}.` +
+      (pays.length ? ` Sus ${pays.length} pago(s) pasan a ${keepId}.` : '') +
+      (newRes.length ? ` ${newRes.length} resultado(s) que solo tenía esta orden se copian a ${keepId}.` : '') +
+      (movs.length ? ` ${movs.length} tubo(s)/frasco(s) regresan al inventario.` : ''),
+      () => {
+        pays.forEach(p => { p.orderId = keepId; });
+        newRes.forEach(k => { keep.results[k] = drop.results[k]; });
+        if (newRes.length && keep.status !== 'Completado' && drop.status === 'Completado') keep.status = drop.status;
+        movs.forEach(m => logInventoryMovement(m.itemId, m.itemName, m.qty, 'entrada', `Orden duplicada ${dropId} eliminada (se conserva ${keepId})`));
+        state.orders = state.orders.filter(o => o.id !== dropId);
+        if (state.selectedOrderId === dropId) state.selectedOrderId = keepId;
+        saveState(); renderAll();
+        showToast(`Orden ${dropId} eliminada. Se conserva ${keepId}.`);
+      });
+  };
+  /** Called after combining data from another device. */
+  F.afterMerge = function () {
+    const n = C.findDuplicateOrders(state.orders).length;
+    if (n && n !== dupSeen) setTimeout(() => showToast(`Al combinar se encontraron ${n} posible(s) orden(es) duplicada(s). Revíselas en Resumen.`, 'warning'), 900);
+    dupSeen = n;
+  };
+
   F.renderAll = function () {
     renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras(); renderMonthly(); renderFollowUps();
-    F.renderQC(); F.fillNomSettings();
+    F.renderQC(); F.fillNomSettings(); F.renderDuplicates(); F.renderTrends(); F.renderBackupBanner(); renderSnapshots();
   };
   F.clinicalBadge = function (o) {
     const L = F.clinicalLines(o); if (o.diagnosis) L.push(['Motivo', o.diagnosis]);
@@ -1153,6 +1326,7 @@
     renderSettingsExtras();
     setTimeout(F.preloadPDF, 3000);
     if (meta.folderName) { F.folderSync(false); folderTimer = setInterval(() => F.folderSync(false), 3 * 60000); }
+    setTimeout(F.takeSnapshot, 8000);
   };
   F.isLocked = () => locked;
 })();

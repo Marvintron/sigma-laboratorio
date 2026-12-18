@@ -188,6 +188,10 @@
             <label class="block text-xs font-semibold text-slate-700 mb-1">Caducidad (lote más próximo)</label>
             <input id="inv-expiry" type="date" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
           </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Días que tarda el proveedor en entregar</label>
+            <input id="inv-lead" type="number" min="0" step="1" placeholder="3" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+          </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeInventoryModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
@@ -298,6 +302,8 @@
 
       <div class="p-4 sm:p-6 space-y-6 flex-1 max-w-7xl w-full mx-auto">
         <div id="tab-warning" class="hidden no-print rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-900"></div>
+        <div id="dup-panel" class="hidden no-print rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm"></div>
+        <div id="backup-banner" class="hidden no-print rounded-2xl border border-sky-300 bg-sky-50 p-4 text-sm text-sky-900"></div>
 
         <!-- ==================== TAB 1: DASHBOARD ==================== -->
         <section id="tab-dashboard" class="tab-panel space-y-6">
@@ -408,6 +414,14 @@
               <button onclick="Features.monthlyWhatsApp()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 text-white"><i class="fa-brands fa-whatsapp"></i> Enviarme el resumen</button></div>
           </div>
           <div id="monthly-report"></div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+            <div><h3 class="font-bold text-slate-900">Tendencias de estudios (12 meses)</h3><p class="text-[11px] text-slate-500">Cuántas veces se pidió cada estudio por mes. Más oscuro = más pedidos. Sirve para ver temporadas y planear compras.</p></div>
+            <div class="flex flex-wrap gap-2"><input id="trends-month" type="month" onchange="Features.renderTrends()" class="px-2 py-1 rounded-lg border border-slate-300 text-xs" title="Último mes de la tabla">
+              <button onclick="Features.trendsCSV()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white"><i class="fa-solid fa-file-excel"></i> CSV</button></div>
+          </div>
+          <div id="trends-report"></div>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
@@ -670,7 +684,7 @@
                 <h3 class="font-bold text-base sm:text-lg flex items-center gap-2">
                   <i class="fa-solid fa-calculator text-teal-400"></i> Calculadora de Consumo y Proyección
                 </h3>
-                <p class="text-xs text-slate-300 mt-0.5">Analiza cuánto has consumido y proyecta tu próxima compra con margen de seguridad.</p>
+                <p class="text-xs text-slate-300 mt-0.5">Uso por día de las últimas 12 semanas (las recientes pesan más), ajustado por temporada cuando hay más de un año de datos. Cuenta los días de entrega del proveedor y no cuenta lo que caducará sin usarse.</p>
               </div>
               <div class="flex flex-wrap items-center gap-2.5">
                 <div class="bg-white/10 p-1 rounded-xl flex items-center">
@@ -694,10 +708,11 @@
                 <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
                   <tr>
                     <th class="px-4 py-3 font-semibold">Insumo / Reactivo</th>
-                    <th class="px-4 py-3 font-semibold text-center">Consumo Periodo</th>
-                    <th class="px-4 py-3 font-semibold text-center">Prom. Diario</th>
-                    <th class="px-4 py-3 font-semibold text-center">Stock Actual</th>
-                    <th class="px-4 py-3 font-semibold text-center">Proyección Próx. Periodo</th>
+                    <th class="px-4 py-3 font-semibold text-center">Uso por día</th>
+                    <th class="px-4 py-3 font-semibold text-center">Stock</th>
+                    <th class="px-4 py-3 font-semibold text-center">Alcanza para</th>
+                    <th class="px-4 py-3 font-semibold text-center">Pedir a más tardar</th>
+                    <th class="px-4 py-3 font-semibold text-center">Necesario (periodo + entrega)</th>
                     <th class="px-4 py-3 font-semibold text-center">A Comprar Sugerido</th>
                     <th class="px-4 py-3 font-semibold text-right">Costo Est. (MXN)</th>
                   </tr>
@@ -891,7 +906,7 @@
 
               <div id="folder-box" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
                 <h3 class="font-bold text-slate-900 text-base flex items-center gap-2"><i class="fa-solid fa-folder-tree text-brand-700"></i> Sincronizar sin nube (Google Drive)</h3>
-                <p class="text-xs text-slate-600"><strong>En la PC:</strong> conecta la carpeta de Google Drive para escritorio (ej. <em>G:\Mi unidad\Sigma Laboratorio Respaldos</em>). La app guarda ahí su archivo y combina sola los archivos del celular cada 3 minutos.</p>
+                <p class="text-xs text-slate-600"><strong>En la PC (recomendado):</strong> conecta la carpeta de Google Drive para escritorio (ej. <em>G:\Mi unidad\Sigma Laboratorio Respaldos</em>). La app reescribe ahí su archivo <strong>4 segundos después de cada cambio</strong>, guarda una copia por día en <em>Respaldos_PC</em> (últimos 30 días) y combina sola los archivos del celular cada 3 minutos. Google Drive la sube a la nube en cuanto hay internet.</p>
                 <p id="folder-name" class="text-xs font-semibold text-slate-800"></p>
                 <p id="folder-status" class="text-xs text-slate-600"></p>
                 <p id="folder-unsupported" class="hidden text-xs text-amber-700">Este navegador no permite carpetas (solo Chrome/Edge en PC). En el celular usa el botón de abajo.</p>
@@ -904,6 +919,12 @@
                   <p class="text-xs text-slate-600 mb-2"><strong>En el celular:</strong> toca "Enviar mis datos" → Drive → carpeta <em>Sigma Laboratorio Respaldos</em>. Para recibir lo de la PC: "Combinar Respaldo" y elige <em>Sigma_Laboratorio_PC.json</em> en Drive.</p>
                   <button type="button" onclick="Features.shareBackup()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-share-nodes"></i> Enviar mis datos (Drive / WhatsApp)</button>
                 </div>
+              </div>
+
+              <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-2">
+                <h3 class="font-bold text-slate-900 text-base flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-brand-700"></i> Copias automáticas en este equipo</h3>
+                <p class="text-xs text-slate-600">La app guarda sola dos copias por día (la primera y la última) de los últimos 7 días, en este mismo equipo. Sirven para deshacer un error (un "Combinar" equivocado, un borrado). <strong>No protegen si el equipo se pierde:</strong> para eso está la carpeta de Drive o "Enviar mis datos".</p>
+                <div id="snapshot-list"></div>
               </div>
 
               <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
@@ -969,8 +990,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.9.1"></script>
-  <script src="cloud.js?v=3.9.1"></script>
+  <script src="core.js?v=3.10.0"></script>
+  <script src="cloud.js?v=3.10.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1361,6 +1382,7 @@
       schedulePersist();
       if (queueForCloud && window.IkalCloud) window.IkalCloud.schedulePush();
       renderAll();
+      if (changed && changed.length && window.Features && Features.afterMerge) Features.afterMerge();
       if (state.selectedOrderId && document.getElementById('tab-results') && !document.getElementById('tab-results').classList.contains('hidden')) {
         if (!document.activeElement || !document.activeElement.classList.contains('res-inp')) renderResultsWorkspace();
       }
@@ -1736,6 +1758,7 @@
         document.getElementById('inv-min').value = item.min;
         document.getElementById('inv-cost').value = item.unitCost;
         document.getElementById('inv-expiry').value = item.expiry || '';
+        document.getElementById('inv-lead').value = item.leadDays ?? '';
       } else {
         title.innerHTML = '<i class="fa-solid fa-vials text-brand-700"></i> Nuevo Insumo / Reactivo';
         document.getElementById('inv-edit-id').value = '';
@@ -1746,6 +1769,7 @@
         document.getElementById('inv-min').value = 10;
         document.getElementById('inv-cost').value = 0;
         document.getElementById('inv-expiry').value = '';
+        document.getElementById('inv-lead').value = '';
       }
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1779,6 +1803,8 @@
           item.min = min;
           item.unitCost = unitCost;
           item.expiry = document.getElementById('inv-expiry').value || '';
+          const lead = document.getElementById('inv-lead').value;
+          if (lead === '') delete item.leadDays; else item.leadDays = Math.max(0, Math.round(Number(lead) || 0));
           if (diff !== 0) {
             logInventoryMovement(item.id, name, Math.abs(diff), diff > 0 ? 'entrada' : 'salida', 'Ajuste manual (Edición)');
           }
@@ -1786,7 +1812,8 @@
         }
       } else {
         const newId = 'inv_' + Date.now();
-        state.inventory.push({ id: newId, name, category, unit, stock, min, unitCost, expiry: document.getElementById('inv-expiry').value || '' });
+        const lead = document.getElementById('inv-lead').value;
+        state.inventory.push(Object.assign({ id: newId, name, category, unit, stock, min, unitCost, expiry: document.getElementById('inv-expiry').value || '' }, lead === '' ? {} : { leadDays: Math.max(0, Math.round(Number(lead) || 0)) }));
         if (stock > 0) {
           logInventoryMovement(newId, name, stock, 'entrada', 'Alta de inventario inicial');
         }
@@ -2049,32 +2076,29 @@
       });
     }
 
+    const DEFAULT_LEAD_DAYS = 3;
     function renderInventoryForecast() {
       const bufferPct = Number(document.getElementById('calc-buffer')?.value || 0);
-      const cutoff = new Date();
-      cutoff.setDate(cutoff.getDate() - forecastDays);
+      const today = localDateStr();
       let totalBudget = 0;
-
+      const fmtDay = d => new Date(d + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
       const rows = state.inventory.map(item => {
-        const consumed = (state.movements || [])
-          .filter(m => m.itemId === item.id && m.type === 'salida' && new Date(m.date) >= cutoff)
-          .reduce((sum, m) => sum + Number(m.qty || 0), 0);
-
-        const dailyAvg = consumed / forecastDays;
-        const projected = Math.ceil(consumed * (1 + bufferPct / 100));
-        const toBuy = Math.max(0, projected - item.stock);
-        const estCost = toBuy * Number(item.unitCost || 0);
+        const lead = item.leadDays ?? DEFAULT_LEAD_DAYS;
+        const f = C.forecastItem(state.movements, item.id, { today, horizon: forecastDays, leadDays: lead, bufferPct, stock: item.stock, expiry: item.expiry });
+        const estCost = f.toBuy * Number(item.unitCost || 0);
         totalBudget += estCost;
-
+        const late = f.orderBy && f.orderBy <= today;
+        const notes = [f.seasonal && Math.abs(f.factor - 1) >= 0.1 ? `temporada ×${f.factor}` : '', f.expiringUnused ? `${f.expiringUnused} caducarán sin usarse` : '', `entrega ${lead} día(s)`].filter(Boolean).join(' · ');
         return `
           <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 font-semibold text-slate-900">${esc(item.name)}</td>
-            <td class="px-4 py-2.5 text-center font-medium text-slate-700">${consumed} ${esc(item.unit)}</td>
-            <td class="px-4 py-2.5 text-center text-xs text-slate-500">${dailyAvg.toFixed(1)} / día</td>
-            <td class="px-4 py-2.5 text-center font-bold ${item.stock <= item.min ? 'text-rose-600' : 'text-slate-800'}">${item.stock}</td>
-            <td class="px-4 py-2.5 text-center font-semibold text-brand-700">${projected}</td>
+            <td class="px-4 py-2.5"><p class="font-semibold text-slate-900">${esc(item.name)}</p><p class="text-[10px] text-slate-400">${esc(notes)}</p></td>
+            <td class="px-4 py-2.5 text-center text-slate-700">${f.daily ? f.daily.toFixed(1) : '0'} ${esc(item.unit)}</td>
+            <td class="px-4 py-2.5 text-center font-bold ${item.stock <= item.min ? 'text-rose-600' : 'text-slate-800'}">${item.stock}${f.expiringUnused ? `<span class="block text-[10px] font-normal text-amber-700">útil ${f.usable}</span>` : ''}</td>
+            <td class="px-4 py-2.5 text-center">${f.daysLeft === null ? '<span class="text-xs text-slate-400">sin uso</span>' : `${f.daysLeft} día(s)`}</td>
+            <td class="px-4 py-2.5 text-center">${f.orderBy ? `<span class="${late ? 'bg-rose-100 text-rose-700 font-bold' : 'text-slate-700'} text-xs px-2 py-0.5 rounded-full">${late ? 'Hoy' : esc(fmtDay(f.orderBy))}</span>` : '—'}</td>
+            <td class="px-4 py-2.5 text-center font-semibold text-brand-700">${f.demand}</td>
             <td class="px-4 py-2.5 text-center">
-              ${toBuy > 0 ? `<span class="bg-amber-100 text-amber-800 font-bold text-xs px-2.5 py-0.5 rounded-full">Comprar ${toBuy}</span>` : '<span class="text-xs text-emerald-600 font-semibold">Cubierto</span>'}
+              ${f.toBuy > 0 ? `<span class="bg-amber-100 text-amber-800 font-bold text-xs px-2.5 py-0.5 rounded-full">Comprar ${f.toBuy}</span>` : '<span class="text-xs text-emerald-600 font-semibold">Cubierto</span>'}
             </td>
             <td class="px-4 py-2.5 text-right font-bold ${estCost > 0 ? 'text-slate-900' : 'text-slate-400'}">${formatMXN(estCost)}</td>
           </tr>`;
@@ -2628,7 +2652,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.9.1"></script>
+  <script src="features.js?v=3.10.0"></script>
 </body>
 
 </html>

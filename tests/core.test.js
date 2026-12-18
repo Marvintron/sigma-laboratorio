@@ -412,6 +412,66 @@
     eq(pc.state.inventory.map(i => [i.id, i.stock, i.min]), [['tube', 0, 5]]);
     eq(pc.state.catalog.map(c => c.id), ['bh']); eq(pc.state.settings.labName, 'Ikal');
   });
+  // ---------- v3.10: duplicates, forecast, trends ----------
+  test('duplicate visit: same patient, same day, same study on PC and phone is flagged once', () => {
+    const o = [order('SIG-2026-PC-001', { phone: '228-111-2233', patientName: 'Laura Herrera', tests: ['qs6', 'bh'] }),
+      order('SIG-2026-CEL-001', { phone: '2281112233', patientName: 'laura herrera', tests: ['bh'] }),
+      order('SIG-2026-PC-002', { phone: '2281112233', patientName: 'Laura Herrera', date: '2026-12-02', tests: ['bh'] }),
+      order('SIG-2026-PC-003', { phone: '2289990000', patientName: 'Otra', tests: ['bh'] })];
+    const d = C.findDuplicateOrders(o);
+    eq(d.length, 1);
+    eq(d[0].ids.slice().sort(), ['SIG-2026-CEL-001', 'SIG-2026-PC-001']);
+    eq(d[0].common, ['bh']);
+  });
+  test('duplicate visit: name match catches a mistyped phone; different studies or a dismissed pair do not count', () => {
+    const a = order('A', { phone: '2281112233', patientName: 'José  Pérez', tests: ['bh'] });
+    const b = order('B', { phone: '2281112234', patientName: 'jose perez', tests: ['bh'] });
+    const c = order('C', { phone: '2281112233', patientName: 'José Pérez', tests: ['ego'] });
+    eq(C.findDuplicateOrders([a, b, c]).map(x => x.ids.slice().sort()), [['A', 'B']]);
+    b.notDup = ['A'];
+    eq(C.findDuplicateOrders([a, b, c]), [], 'dismissed by the user');
+  });
+  const mov = (daysAgo, qty, type) => ({ id: 'm' + daysAgo + type + qty, itemId: 'tube', qty, type: type || 'salida', date: new Date(Date.UTC(2026, 11, 18, 12) - daysAgo * 86400000).toISOString() });
+  test('forecast: steady use of 2 a day, 10 in stock, 3 days delivery → 5 days left, order in 2 days', () => {
+    const m = []; for (let d = 0; d < 84; d++) m.push(mov(d, 2));
+    const f = C.forecastItem(m, 'tube', { today: '2026-12-18', horizon: 30, leadDays: 3, stock: 10 });
+    eq([f.daily, f.daysLeft, f.orderBy, f.toBuy, f.seasonal], [2, 5, '2026-12-20', 56, false]);
+  });
+  test('forecast: recent weeks weigh more than old ones; buffer adds margin', () => {
+    const m = []; for (let d = 0; d < 84; d++) m.push(mov(d, d < 14 ? 4 : 1));
+    const f = C.forecastItem(m, 'tube', { today: '2026-12-18', horizon: 7, leadDays: 0, stock: 0, bufferPct: 0 });
+    ok(f.daily > 2 && f.daily < 4, 'weighted toward recent 4/day, got ' + f.daily);
+    const g = C.forecastItem(m, 'tube', { today: '2026-12-18', horizon: 7, leadDays: 0, stock: 0, bufferPct: 20 });
+    ok(g.toBuy > f.toBuy, 'buffer must raise the purchase');
+    eq(C.forecastItem([], 'tube', { today: '2026-12-18', horizon: 30, stock: 5 }).daysLeft, null, 'no use → no estimate');
+  });
+  test('forecast: stock that expires before it is used does not count; seasonal peak raises demand', () => {
+    const m = []; for (let d = 0; d < 84; d++) m.push(mov(d, 2));
+    const f = C.forecastItem(m, 'tube', { today: '2026-12-18', horizon: 30, leadDays: 0, stock: 40, expiry: '2026-12-28' });
+    eq([f.usable, f.expiringUnused, f.daysLeft], [20, 20, 10], 'current lot lasts until it expires');
+    const slow = C.forecastItem([mov(0, 1), mov(200, 1), mov(380, 1)], 'tube', { today: '2026-12-18', horizon: 30, leadDays: 3, stock: 50, expiry: '2026-12-27' });
+    eq([slow.daysLeft, slow.orderBy], [9, '2026-12-24'], 'slow item: lasts until expiry, order 3 days before');
+    const few = []; for (let d = 0; d < 400; d += 5) few.push(mov(d, 1)); few.push(mov(350, 3));
+    const fs = C.forecastItem(few, 'tube', { today: '2026-12-18', horizon: 30, leadDays: 0, stock: 0 });
+    ok(fs.factor > 0.8 && fs.factor < 1.25, 'a few units are not a season, factor ' + fs.factor);
+    const y = []; for (let d = 0; d < 400; d++) y.push(mov(d, d >= 335 && d < 365 ? 6 : 2));
+    const s = C.forecastItem(y, 'tube', { today: '2026-12-18', horizon: 30, leadDays: 0, stock: 0 });
+    ok(s.seasonal && s.factor > 1.5, 'same month last year was 3x busier, factor ' + s.factor);
+  });
+  test('study trends: 12 months of counts per study, same months last year, and change', () => {
+    const o = [];
+    const add = (month, tests, n) => { for (let i = 0; i < n; i++) o.push(order(month + '-' + tests.join() + i, { date: month + '-10', tests })); };
+    add('2026-07', ['dengue'], 5); add('2026-08', ['dengue'], 9); add('2026-12', ['bh'], 3); add('2025-08', ['dengue'], 3); add('2025-12', ['bh'], 6);
+    const t = C.studyTrends(o, [{ id: 'bh', name: 'BH' }, { id: 'dengue', name: 'Dengue' }], '2026-12', 12);
+    eq(t.months.length, 12); eq(t.months[0], '2026-01'); eq(t.months[11], '2026-12');
+    const den = t.rows.find(r => r.id === 'dengue'), bh = t.rows.find(r => r.id === 'bh');
+    eq([den.total, den.prevTotal, den.peak], [14, 3, '2026-08']);
+    eq(den.counts[7], 9); eq(den.prevCounts[7], 3);
+    eq([bh.total, bh.prevTotal, bh.change], [3, 6, -50]);
+    eq(t.rows[0].id, 'dengue', 'sorted by total');
+    eq(t.monthTotals[7], 9);
+  });
+
   test('start fresh reaches the other device; its old demo data does not come back', () => {
     const pc = device('dev-pc', 'PC', seed()); pc.state.orders.push(order('SIG-2026-DEMO-001')); pc.save();
     const ph = device('dev-ph', 'CEL', pc.state, pc.now);

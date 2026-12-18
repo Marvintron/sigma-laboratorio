@@ -234,6 +234,15 @@
       <li>Al editar un insumo puede poner su <strong>caducidad</strong>; el Resumen avisa 30 días antes.</li>
       <li>El número rojo junto al menú son los insumos bajo el mínimo.</li>
     </ul>
+    <h3>Cuánto comprar y cuándo</h3>
+    <p>La tabla <strong>Calculadora de Consumo</strong> dice, por insumo: uso por día, para cuántos días alcanza, la fecha límite para pedir y cuánto comprar.</p>
+    <ul>
+      <li><strong>Uso por día</strong> sale de las últimas 12 semanas. Las semanas recientes cuentan más, así que si sube el trabajo la cifra sube pronto.</li>
+      <li>Con más de un año de datos, se ajusta por temporada: si el año pasado en estas fechas se usó el doble (por ejemplo, dengue en verano), pide más. Aparece como "temporada ×1.8".</li>
+      <li><strong>Pedir a más tardar</strong> descuenta los días que tarda el proveedor. Póngalos al editar el insumo en <em>Días que tarda el proveedor en entregar</em> (si lo deja vacío, usa 3).</li>
+      <li>Si el lote caduca antes de usarse, la parte que caducará no cuenta como existencia y se avisa "N caducarán sin usarse".</li>
+      <li><em>Semanal / Mensual</em> elige para cuántos días comprar; <em>Margen</em> agrega un extra de seguridad.</li>
+    </ul>
   </section>
 
   <section id="resumen">
@@ -244,6 +253,7 @@
       <li><span class="btn">CSV</span> para Excel y <span class="btn">Enviarme el resumen</span> por WhatsApp.</li>
       <li><strong>Médico referente</strong>: pacientes e ingreso que trae cada médico o canal por mes.</li>
       <li><strong>Caducidad de insumos</strong> de los próximos 30 días.</li>
+      <li><strong>Tendencias de estudios (12 meses)</strong>: cuántas veces se pidió cada estudio cada mes; más oscuro = más pedidos. Muestra el mes con más trabajo, los estudios que suben o bajan (últimos 3 meses contra los 3 anteriores) y, cuando ya hay más de un año, la comparación con los mismos meses del año anterior. Cambie el último mes con el calendario; <span class="btn">CSV</span> la abre en Excel.</li>
     </ul>
   </section>
 
@@ -265,13 +275,29 @@
       <li>En el equipo B: <span class="btn">Combinar Respaldo (JSON)</span> y elija ese archivo.</li>
     </ol>
     <div class="tip"><strong>Combinar</strong> suma lo nuevo de ambos lados y nunca borra. Combinar el mismo archivo dos veces no duplica nada.</div>
+    <h3>Si registró al mismo paciente en los dos equipos</h3>
+    <p>Son dos órdenes con folios distintos (por ejemplo SIG-2026-PC-014 y SIG-2026-CEL-003), así que la app no puede saber sola si es un error. Después de combinar, si hay el mismo paciente (mismo teléfono o mismo nombre), el mismo día y con un estudio en común, el Resumen muestra <strong>Posibles órdenes duplicadas</strong> con el total, lo pagado y los resultados de cada una.</p>
+    <ul>
+      <li><span class="btn">Eliminar esta</span> borra la que sobra en todos los equipos. Sus pagos pasan a la otra, los resultados que solo tenía ella se copian, y los tubos regresan al inventario.</li>
+      <li><span class="btn">Son visitas distintas</span> si de verdad vino dos veces; ya no vuelve a avisar.</li>
+    </ul>
     <div class="warn"><strong>Restaurar (reemplazar todo)</strong> cambia todo lo del equipo por lo del archivo. Úselo solo en un equipo nuevo o vacío. Antes, la app guarda una copia; si la cancela, no reemplaza nada.</div>
-    <h3>Automático en la computadora</h3>
-    <p>Con Google Drive para escritorio: <span class="btn">Elegir carpeta</span> y elija la carpeta de Drive. La PC guarda y lee ahí cada 3 minutos. Si Chrome se reinicia, presione <span class="btn">Sincronizar carpeta</span> una vez para dar permiso.</p>
+    <h3>Automático en la computadora (la mejor protección)</h3>
+    <p>Con Google Drive para escritorio: <span class="btn">Elegir carpeta</span> y elija la carpeta de Drive. Desde entonces:</p>
+    <ul>
+      <li>4 segundos después de cada cambio, la PC reescribe su archivo <em>Sigma_Laboratorio_PC.json</em> en esa carpeta, y Drive lo sube a la nube en cuanto hay internet.</li>
+      <li>Guarda además una copia por día en la subcarpeta <em>Respaldos_PC</em> (últimos 30 días), por si necesita volver a un día anterior.</li>
+      <li>Cada 3 minutos lee los archivos de los otros equipos y los combina.</li>
+    </ul>
+    <p>Si Chrome se reinicia, presione <span class="btn">Sincronizar carpeta</span> una vez para dar permiso. Si Chrome ofrece <em>Permitir en cada visita</em>, elíjalo y no volverá a preguntar.</p>
+    <h3>Celular y tablet</h3>
+    <p>Un celular no puede guardar archivos solo. Cuando hay cambios sin copia fuera del equipo por más de un día, el Resumen muestra un aviso azul con <span class="btn">Enviar mis datos ahora</span>: tóquelo y elija Drive. Hágalo al cerrar el día.</p>
+    <h3>Copias automáticas en el equipo</h3>
+    <p>Todos los equipos guardan solos dos copias por día (la primera y la última) de los últimos 7 días, en <span class="menu">Configuración y Datos</span> → <em>Copias automáticas en este equipo</em>. Sirven para deshacer un error, por ejemplo un "Combinar" equivocado: <span class="btn">Restaurar</span> regresa el equipo a esa hora (antes guarda un respaldo de lo actual). No protegen si el equipo se pierde; para eso es la carpeta de Drive o "Enviar mis datos".</p>
     <h3>Qué pasa si…</h3>
     <table>
       <tr><th>Situación</th><th>¿Se pierde algo?</th><th>Qué hacer</th></tr>
-      <tr><td>Se va la luz o la app se cierra de golpe</td><td>No</td><td>Nada.</td></tr>
+      <tr><td>Se va la luz, se apaga la PC o la app se cierra de golpe</td><td>No</td><td>Nada. Cada cambio queda guardado en menos de un segundo.</td></tr>
       <tr><td>No hay internet</td><td>No</td><td>Trabaje normal. Solo el primer PDF y WhatsApp necesitan señal.</td></tr>
       <tr><td>La app se actualiza</td><td>No</td><td>Nada; se actualiza sola al abrirla con internet.</td></tr>
       <tr><td>La abre en <strong>otro navegador</strong> de la misma PC</td><td>No, pero la verá vacía</td><td>Cada navegador guarda aparte. Use siempre el mismo ícono.</td></tr>
@@ -279,7 +305,7 @@
       <tr><td>Borra el historial o los "datos de sitios", o desinstala la app</td><td><strong>Sí</strong></td><td>Restaure el último respaldo.</td></tr>
       <tr><td>Se descompone la PC, pierde o cambia el celular</td><td>Lo que no estaba respaldado</td><td>En el equipo nuevo: instale, ponga su código y use <span class="btn">Restaurar respaldo (reemplazar todo)</span>.</td></tr>
       <tr><td>Registró órdenes en el celular y en la PC el mismo día</td><td>No</td><td>Combine el respaldo de uno en el otro.</td></tr>
-      <tr><td>Restauró un archivo viejo por error</td><td>Lo posterior a ese archivo, en ese equipo</td><td>Combine la copia que la app guardó justo antes.</td></tr>
+      <tr><td>Restauró un archivo viejo o combinó algo por error</td><td>No</td><td>Configuración → Copias automáticas → <span class="btn">Restaurar</span> la de antes del error.</td></tr>
     </table>
   </section>
 
