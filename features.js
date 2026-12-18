@@ -758,6 +758,84 @@
     } catch (e) { showToast(e.message || 'No se pudo crear el historial.', 'error'); }
   };
 
+  // ==================== 12. PACIENTES DE DEMOSTRACIÓN ====================
+  // Deterministic ids (SIG-YYYY-DEMO-NNN, pay_demo_N, mov_demo_N): loading twice updates instead of duplicating.
+  F.loadShowcase = function () {
+    const real = state.orders.filter(o => !/-DEMO-/.test(o.id));
+    if (real.length) { showToast(`Ya hay ${real.length} orden(es) reales en este equipo. La demostración solo se carga en un equipo sin pacientes reales.`, 'warning'); return; }
+    openConfirmModal('Cargar pacientes de demostración',
+      'Se agregarán pacientes de ejemplo con 12 meses de visitas, resultados, pagos y movimientos de inventario. Cuando termines de probar, usa "Limpiar Datos de Prueba" para borrarlos.',
+      () => {
+        const d = buildShowcase();
+        const put = (col, recs) => recs.forEach(r => { const i = state[col].findIndex(x => x.id === r.id); if (i >= 0) state[col][i] = r; else state[col].push(r); });
+        put('orders', d.orders); put('payments', d.payments); put('movements', d.movements);
+        state.orders.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id));
+        saveState(); renderAll();
+        showToast(`Listo: ${d.orders.length} órdenes de ${d.patients} pacientes de demostración. Mira Resumen, Pacientes y Recordatorios.`);
+      });
+  };
+
+  function buildShowcase() {
+    let seed = 20261217; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    const ago = n => { const x = new Date(); x.setDate(x.getDate() - n); return localDateStr(x); };
+    const byId = id => state.catalog.find(t => t.id === id);
+    const REF = ['Directo / Mostrador', 'Recomendación Familiar', 'Facebook El Castillo', 'Dr. Roberto Méndez (General)', 'Dra. Ana Lucía Torres (Ginecología)', 'Farmacia El Castillo', 'Google Maps / WhatsApp Directo'];
+    const normalValue = (p, sex) => {
+      if (p.options || p.normal) return p.normal || (p.options || [])[0] || '';
+      const r = C.rangeFor(p, sex); if (r.min == null || r.max == null || !isFinite(r.min) || !isFinite(r.max) || r.max >= 999) return '';
+      const v = r.min + (r.max - r.min) * (0.25 + rnd() * 0.5); return String(r.max - r.min < 5 ? Math.round(v * 10) / 10 : Math.round(v));
+    };
+    // [name, sex, age, phone, visits: [daysAgo, tests[], overrides{}], clinical]
+    const P = [
+      ['Rosa Elena Vásquez', 'Femenino', 62, '2281000101', [[372, ['pkg_diab'], { gluc_a: '182', pd_gluc: '182', hba1c: '8.4', pd_a1c: '8.4' }], [282, ['glucosa', 'hba1c'], { gluc_a: '165', hba1c: '7.9' }], [190, ['glucosa', 'hba1c'], { gluc_a: '149', hba1c: '7.4' }], [86, ['pkg_diab'], { gluc_a: '131', pd_gluc: '131', hba1c: '7.0', pd_a1c: '7.0' }]], { weight: 78, height: 156, meds: 'Metformina 850 mg', bloodType: 'O+' }],
+      ['Juan Carlos Ortiz', 'Masculino', 55, '2281000102', [[360, ['lipidos'], { col_l: '262', ldl: '178', trig_l: '240', hdl: '38' }], [176, ['lipidos', 'qs6'], { col_l: '231', ldl: '150', trig_l: '205', hdl: '41', col: '231', trig: '205' }]], { weight: 92, height: 172, meds: 'Atorvastatina 20 mg' }],
+      ['Guadalupe Martínez Cruz', 'Femenino', 34, '2281000103', [[180, ['bh', 'ferritina'], { hb: '9.6', hto: '30', ferr: '6' }], [118, ['bh'], { hb: '10.4', hto: '32' }], [58, ['bh', 'ferritina'], { hb: '11.3', hto: '35', ferr: '11' }]], { weight: 58, height: 158, meds: 'Sulfato ferroso' }],
+      ['Alberto Sánchez Luna', 'Masculino', 48, '2281000104', [[300, ['tiroideo'], { tsh: '6.9' }], [210, ['tiroideo'], { tsh: '5.4' }], [32, ['tiroideo'], { tsh: '3.1' }]], { meds: 'Levotiroxina 50 mcg', weight: 84, height: 175 }],
+      ['Sofía Hernández Ruiz', 'Femenino', 28, '2281000105', [[75, ['pkg_prenatal'], { pp_hb: '11.9', pp_gluc: '84' }], [12, ['bh', 'ego'], { hb: '11.6' }]], { pregnant: true, weight: 64, height: 162, bloodType: 'A+' }],
+      ['Pedro Ramírez Aguilar', 'Masculino', 74, '2281000106', [[340, ['pkg_adulto'], {}], [250, ['qs6', 'psa'], { psa: '5.2', creat: '1.4' }], [150, ['psa'], { psa: '5.9' }], [40, ['pkg_adulto'], { creat: '1.5' }]], { weight: 70, height: 165, meds: 'Losartán 50 mg', homeDraw: true }],
+      ['Leticia Morales Paz', 'Femenino', 41, '2281000107', [[362, ['qs6', 'bh', 'ego'], {}]], { weight: 66, height: 160 }],
+      ['Martha Jiménez Rivas', 'Femenino', 58, '2281000108', [[268, ['colesterol', 'trigliceridos'], { col_t: '228', trig_t: '190' }], [88, ['glucosa', 'colesterol'], { gluc_a: '112', col_t: '205' }]], { weight: 74, height: 155 }]
+    ];
+    const SINGLE = [['bh'], ['ego'], ['qs6'], ['glucosa'], ['grupo_rh'], ['embarazo_orina'], ['febriles'], ['pcr'], ['dengue'], ['vdrl', 'vih'], ['bh', 'ego'], ['pkg_esc'], ['urocultivo'], ['vitd'], ['copro']];
+    const FIRST = ['María', 'José', 'Carmen', 'Luis', 'Ana', 'Miguel', 'Verónica', 'Jorge', 'Patricia', 'Ricardo', 'Laura', 'Fernando', 'Diana', 'Raúl', 'Isabel', 'Daniel', 'Gabriela', 'Héctor', 'Silvia', 'Arturo', 'Teresa', 'Óscar'];
+    const LAST = ['García', 'López', 'Pérez', 'González', 'Rodríguez', 'Flores', 'Torres', 'Domínguez', 'Castillo', 'Romero', 'Herrera', 'Medina', 'Aguilar', 'Vargas', 'Reyes', 'Cortés', 'Mendoza', 'Silva', 'Navarro', 'Ríos', 'Luna', 'Campos'];
+    FIRST.forEach((f, i) => {
+      const n = rnd() < 0.3 ? 2 : 1, visits = [];
+      const dom = new Date().getDate(); // busier current month so the monthly report shows growth
+      for (let k = 0; k < n; k++) visits.push([rnd() < 0.4 ? 1 + Math.floor(rnd() * Math.max(1, dom - 1)) : Math.floor(rnd() * 330) + 3, pick(SINGLE), {}]);
+      P.push([`${f} ${LAST[i]} ${pick(LAST)}`, /a$|en$|el$/.test(f) ? 'Femenino' : 'Masculino', 18 + Math.floor(rnd() * 55), '22810002' + String(i).padStart(2, '0'), visits, rnd() < 0.5 ? { weight: 55 + Math.floor(rnd() * 35), height: 152 + Math.floor(rnd() * 28) } : {}]);
+    });
+    const visits = [];
+    P.forEach(([name, sex, age, phone, vs, clin]) => vs.forEach(([days, tests, over]) => visits.push({ name, sex, age, phone, days, tests, over, clin, ref: pick(REF) })));
+    visits.sort((a, b) => b.days - a.days);
+    const orders = [], payments = [], movements = [];
+    const counters = {};
+    state.inventory.forEach((it, i) => movements.push({ id: 'mov_demo_in_' + it.id, date: new Date(Date.now() - 380 * 86400000).toISOString(), itemId: it.id, itemName: it.name, qty: 150, type: 'entrada', device: 'Demostración', reason: 'Compra inicial (demostración)' }));
+    visits.forEach((v, idx) => {
+      const date = ago(v.days), year = date.slice(0, 4);
+      counters[year] = (counters[year] || 0) + 1;
+      const id = `SIG-${year}-DEMO-${String(counters[year]).padStart(3, '0')}`;
+      const tests = v.tests.filter(byId);
+      const home = !!v.clin.homeDraw || rnd() < 0.15;
+      const total = tests.reduce((s, t) => s + Number(byId(t).price || 0), 0) + (home ? Number(state.settings.homeDrawFee || 0) : 0);
+      const pending = v.days <= 2;
+      const results = {};
+      if (!pending) tests.forEach(t => (byId(t).params || []).forEach(p => { const val = v.over[p.key] != null ? v.over[p.key] : normalValue(p, v.sex); if (val !== '') results[p.key] = val; }));
+      const clin = Object.assign({}, v.clin); delete clin.homeDraw;
+      if (clin.weight) clin.weight = Math.round((clin.weight + (rnd() - 0.5) * 3) * 10) / 10;
+      orders.push(Object.assign({ id, date, patientName: v.name, age: v.age, sex: v.sex, phone: v.phone, referral: v.ref, homeDraw: home,
+        address: home ? 'Col. El Castillo, Xalapa' : '', fastingNote: home ? 'Ayuno 8 hrs' : '', tests, total, status: pending ? 'Pendiente' : 'Completado',
+        results, payTracked: true, fastingHours: 8 + Math.floor(rnd() * 4) }, clin));
+      const partial = v.days < 25 && rnd() < 0.35;
+      const paid = partial ? Math.round(total * 0.5 / 10) * 10 : total;
+      payments.push({ id: 'pay_demo_' + idx, orderId: id, date, time: date + 'T10:30:00', amount: paid, method: pick(['Efectivo', 'Efectivo', 'Transferencia', 'Tarjeta']), device: 'DEMO' });
+      tests.forEach((t, k) => { const c = byId(t).consumable; const it = state.inventory.find(i => i.id === c);
+        if (it) movements.push({ id: `mov_demo_${idx}_${k}`, date: date + 'T10:00:00.000Z', itemId: it.id, itemName: it.name, qty: 1, type: 'salida', device: 'Demostración', reason: `Orden ${id}` }); });
+    });
+    return { orders, payments, movements, patients: P.length };
+  }
+
   F.renderAll = function () {
     renderCash(); renderPatients(); renderExpiryAlerts(); renderDoctorReport(); renderSettingsExtras(); renderMonthly(); renderFollowUps();
   };

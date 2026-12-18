@@ -850,7 +850,7 @@
                 </div>
                 <div class="pt-2 border-t border-slate-100">
                   <button onclick="runTwoYearMergeTest()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
-                    <i class="fa-solid fa-vial-circle-check"></i> Probar sincronización PC + Celular (1,500 órdenes, sobre una copia)
+                    <i class="fa-solid fa-vial-circle-check"></i> Prueba técnica de sincronización (1,500 órdenes en una copia; no cambia tus datos)
                   </button>
                   <div id="merge-test-report" class="hidden mt-3 bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 text-xs text-indigo-950 space-y-1.5"></div>
                 </div>
@@ -896,6 +896,10 @@
                 <p class="text-xs text-rose-800 leading-relaxed">
                   Borra <strong>todas las órdenes, pagos y movimientos de inventario</strong> y deja las existencias en 0, para empezar con datos reales. Se conservan el catálogo (precios, rangos y costos), la lista de insumos y la configuración. Antes de borrar se descarga una copia de seguridad.
                 </p>
+                <div class="bg-white/70 border border-rose-100 rounded-xl p-3 text-xs text-slate-700 space-y-2">
+                  <p><strong>¿Quieres ver la app llena antes de empezar?</strong> Carga ~20 pacientes de ejemplo con 12 meses de visitas, resultados, pagos y recordatorios pendientes, para ver el Resumen, el reporte mensual y las gráficas de cada paciente. Solo funciona si aún no hay pacientes reales.</p>
+                  <button type="button" onclick="Features.loadShowcase()" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-4 py-2 rounded-xl"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Cargar pacientes de demostración</button>
+                </div>
                 <button type="button" onclick="confirmClearDemo()" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer">
                   <i class="fa-solid fa-trash-can"></i> Limpiar Datos de Prueba (Salir del Modo Demo)
                 </button>
@@ -932,8 +936,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.6.0"></script>
-  <script src="cloud.js?v=3.6.0"></script>
+  <script src="core.js?v=3.7.0"></script>
+  <script src="cloud.js?v=3.7.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -2330,9 +2334,10 @@
         'Empezar de cero',
         `Se borrarán ${n} orden(es), ${p} pago(s) y ${m} movimiento(s) de inventario, y las existencias quedarán en 0. ` +
         'Se conservan el catálogo (precios, rangos, costos), la lista de insumos (mínimos, costos, caducidad) y la configuración. ' +
-        'Antes de borrar se descargará una copia de seguridad. Si tienes la app en otro equipo, también se vaciará al sincronizar.',
-        () => {
-          exportJSON();
+        'Antes de borrar se guardará una copia de seguridad (en la computadora te pregunta dónde; si la cancelas, no se borra nada). Si tienes la app en otro equipo, también se vaciará al sincronizar.',
+        async () => {
+          const saved = await exportJSON();
+          if (saved === false) { showToast('No se borró nada porque se canceló la copia de seguridad.', 'warning'); return; }
           C.startFresh(state);
           state.selectedOrderId = null;
           saveState();
@@ -2380,11 +2385,25 @@
       }
     }
 
-    function exportJSON() {
+    // Computer (Chrome/Edge): asks where to save, so she can pick the Google Drive folder. Elsewhere: normal download.
+    async function exportJSON() {
       const data = Object.assign({ exportedAt: new Date().toISOString(), exportedBy: meta.deviceCode }, window.getSerializableState());
-      downloadBlob(JSON.stringify(data), 'application/json', `Sigma_Laboratorio_Respaldo_${meta.deviceCode}_${stampForFile()}.json`);
+      const name = `Sigma_Laboratorio_Respaldo_${meta.deviceCode}_${stampForFile()}.json`;
+      const text = JSON.stringify(data);
+      let where = 'en Descargas';
+      if (window.showSaveFilePicker && !/Android|iPhone|iPad/i.test(navigator.userAgent)) {
+        try {
+          const h = await window.showSaveFilePicker({ suggestedName: name, id: 'sigma-respaldos', startIn: 'documents', types: [{ description: 'Respaldo Sigma', accept: { 'application/json': ['.json'] } }] });
+          const w = await h.createWritable(); await w.write(text); await w.close();
+          where = 'donde elegiste';
+        } catch (e) {
+          if (e.name === 'AbortError') { showToast('Respaldo cancelado: no se guardó ningún archivo.', 'warning'); return false; }
+          downloadBlob(text, 'application/json', name);
+        }
+      } else downloadBlob(text, 'application/json', name);
       meta.lastExport = Date.now(); kvSet('meta', meta);
-      showToast('Respaldo JSON descargado. Súbelo a tu carpeta de Google Drive.');
+      showToast(`Respaldo guardado ${where} (${name}). Guárdalo en tu carpeta de Google Drive.`);
+      return true;
     }
 
     function readJSONFile(e, cb) {
@@ -2406,8 +2425,8 @@
       readJSONFile(e, parsed => {
         openConfirmModal('Restaurar respaldo (reemplazar todo)',
           `Se reemplazarán TODOS los datos de este equipo (${state.orders.length} órdenes) por los del archivo (${parsed.orders.length} órdenes). Para juntar datos de la PC y el celular usa "Combinar". Antes de reemplazar se descargará una copia de seguridad automática.`,
-          () => {
-            exportJSON();
+          async () => {
+            if (await exportJSON() === false) { showToast('No se restauró nada porque se canceló la copia de seguridad.', 'warning'); return; }
             const s = C.migrate(parsed);
             applyState(s, [], false);
             window.IkalApp.queueAll();
@@ -2529,7 +2548,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.6.0"></script>
+  <script src="features.js?v=3.7.0"></script>
 </body>
 
 </html>

@@ -58,6 +58,7 @@
       <li><a href="#respaldos">Respaldos y sincronización PC ↔ celular</a></li>
       <li><a href="#pin">PIN de seguridad</a></li>
       <li><a href="#folios">Cómo funcionan los folios</a></li>
+      <li><a href="#datos">¿Dónde se guardan mis datos? (escenarios)</a></li>
       <li><a href="#problemas">Preguntas frecuentes</a></li>
     </ol>
   </nav>
@@ -80,6 +81,9 @@
       <li>En <strong>Código de este equipo</strong> escribir <code>PC</code> en la computadora y <code>CEL</code> en el celular.</li>
       <li>Presionar <span class="btn">Guardar código</span>. Este código aparece en los folios (ver <a href="#folios">sección 12</a>).</li>
     </ol>
+    <h3>Probar con pacientes de demostración</h3>
+    <p>Para ver la app "llena" antes de usarla: <span class="menu">Configuración y Datos</span> → <span class="btn">Cargar pacientes de demostración</span>. Agrega unos 30 pacientes con 12 meses de visitas, resultados con tendencias (por ejemplo una paciente diabética cuya glucosa baja de 182 a 131), pagos, adeudos y recordatorios pendientes. Así se pueden ver el Resumen, el reporte mensual, las gráficas de Pacientes y el Historial PDF. Solo se puede cargar si todavía no hay pacientes reales.</p>
+    <p>El botón <em>Prueba técnica de sincronización</em> es distinto: solo comprueba que la sincronización funcione, sobre una copia, y no agrega nada a la app.</p>
     <h3>Quitar los datos de ejemplo</h3>
     <p>La app trae órdenes, pagos y existencias de ejemplo. Cuando esté lista para usarla en serio: <span class="menu">Configuración y Datos</span> → <span class="btn">Limpiar Datos de Prueba (Salir del Modo Demo)</span>. Se borran órdenes, pagos y movimientos de inventario y las existencias quedan en 0; el catálogo, la lista de insumos y la configuración se conservan. Antes de borrar se descarga una copia. Después registre sus existencias reales en <span class="menu">Inventario e Insumos</span> como <em>Entrada</em>.</p>
     <div class="tip">Revise también nombre del laboratorio, Q.C., cédula, dirección y teléfono en <span class="menu">Configuración y Datos</span> → <span class="btn">Guardar Configuración</span>. Esos datos salen en los reportes.</div>
@@ -233,8 +237,42 @@
     <p>Así la PC y el celular pueden registrar órdenes sin internet al mismo tiempo y nunca se repite un folio. Los folios anteriores <code>IKL-</code> (versión de prueba) se conservan y la numeración continúa.</p>
   </section>
 
+  <section id="datos">
+    <h2>13. ¿Dónde se guardan mis datos? (escenarios)</h2>
+    <h3>¿Dónde está la información?</h3>
+    <p>Dentro de la app, en la memoria del propio equipo (no es un archivo que usted tenga que buscar). La app la encuentra sola cada vez que se abre <strong>en el mismo equipo y desde el mismo navegador o ícono</strong>.</p>
+    <h3>¿Tengo que guardar después de cada cambio?</h3>
+    <p>No. Cada orden, pago, cambio de precio o movimiento se guarda automáticamente en menos de un segundo. El botón <span class="btn">Guardar</span> de resultados sirve para registrar lo que escribió en las casillas.</p>
+    <h3>Entonces, ¿para qué son los respaldos?</h3>
+    <p>Son una <strong>copia</strong> de la información en un archivo <code>.json</code>, para dos cosas: (1) no perder nada si el equipo se descompone, se pierde o se borra el navegador, y (2) pasar la información a otro equipo con <span class="btn">Combinar Respaldo (JSON)</span>. La app no lee esos archivos por su cuenta: solo cuando usted presiona <em>Combinar</em> o <em>Restaurar</em> y elige uno.</p>
+    <h3>¿Dónde queda el archivo de respaldo?</h3>
+    <table>
+      <tr><th>Equipo</th><th>Dónde queda</th></tr>
+      <tr><td>Computadora (Chrome / Edge)</td><td>La app <strong>pregunta dónde guardarlo</strong>. Elija su carpeta de Google Drive (por ejemplo <em>Sigma Laboratorio Respaldos</em>); la próxima vez propone la misma carpeta.</td></tr>
+      <tr><td>Android</td><td>En <em>Descargas</em> (app Archivos). Mejor use <span class="btn">Enviar mis datos (Drive / WhatsApp)</span> y elija Drive.</td></tr>
+      <tr><td>iPhone</td><td>Use <span class="btn">Enviar mis datos (Drive / WhatsApp)</span> → Drive o <em>Guardar en Archivos</em>.</td></tr>
+    </table>
+    <h3>Al salir del modo demo, ¿se crea un archivo?</h3>
+    <p>Sí. Antes de borrar, la app guarda una copia de seguridad (en la computadora le pregunta dónde). Si cancela esa copia, <strong>no se borra nada</strong>. Lo mismo pasa con <em>Restaurar</em>.</p>
+    <h3>Escenarios</h3>
+    <table>
+      <tr><th>Qué pasa</th><th>¿Se pierde algo?</th><th>Qué hacer</th></tr>
+      <tr><td>Se va la luz o se cierra la app de golpe</td><td>No</td><td>Nada: todo se guardó al momento.</td></tr>
+      <tr><td>No hay internet</td><td>No</td><td>Trabaje normal. Solo el primer PDF y WhatsApp necesitan señal.</td></tr>
+      <tr><td>Se actualiza la app</td><td>No</td><td>Nada: la actualización no toca los datos.</td></tr>
+      <tr><td>Abre la app en <strong>otro navegador</strong> de la misma PC (ej. Safari en vez de Chrome)</td><td>No, pero la verá vacía</td><td>Cada navegador tiene su propia memoria. Use siempre el mismo ícono / navegador.</td></tr>
+      <tr><td>Usa ventana de incógnito / privada</td><td>Sí, al cerrarla</td><td>No use incógnito para trabajar.</td></tr>
+      <tr><td>Borra el historial o "datos de sitios" del navegador, o desinstala la app</td><td><strong>Sí</strong></td><td>Restaure el último respaldo. Por eso conviene respaldar cada 3 días.</td></tr>
+      <tr><td>Se descompone la PC o pierde el celular</td><td>Solo lo que no estaba respaldado</td><td>En el equipo nuevo: instale, ponga su código y use <span class="btn">Restaurar respaldo (reemplazar todo)</span>.</td></tr>
+      <tr><td>Registró órdenes en el celular y en la PC el mismo día</td><td>No</td><td>Combine el respaldo de uno en el otro. Nada se duplica ni se borra.</td></tr>
+      <tr><td>Combina el mismo archivo dos veces</td><td>No</td><td>No pasa nada; no se duplica.</td></tr>
+      <tr><td>Usó <em>Restaurar</em> con un archivo viejo por error</td><td>Lo posterior a ese archivo, en ese equipo</td><td>La app guardó una copia justo antes: combínela o restáurela.</td></tr>
+    </table>
+    <div class="tip">Regla de oro: <strong>un respaldo en Google Drive al cerrar el día</strong> (o la carpeta automática en la PC). Con eso, cualquier problema se recupera.</div>
+  </section>
+
   <section id="problemas">
-    <h2>13. Preguntas frecuentes</h2>
+    <h2>14. Preguntas frecuentes</h2>
     <h3>¿Funciona sin internet?</h3>
     <p>Sí, después de abrirla una vez con internet. Las órdenes, resultados y pagos se guardan en el equipo. El internet solo se necesita para actualizar la app, el primer PDF y WhatsApp.</p>
     <h3>¿Se ven los datos de los pacientes en internet?</h3>
