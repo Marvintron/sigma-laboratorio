@@ -147,7 +147,7 @@
 
   <!-- Add / Edit Inventory Item Modal -->
   <div id="inventory-modal" class="fixed inset-0 z-50 bg-slate-900/60 hidden items-center justify-center p-4 no-print">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
       <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
         <h3 id="inv-modal-title" class="text-lg font-bold text-slate-900 flex items-center gap-2">
           <i class="fa-solid fa-vials text-brand-700"></i> Nuevo Insumo / Reactivo
@@ -163,7 +163,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Categoría *</label>
-            <select id="inv-category" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-600 outline-none">
+            <select id="inv-category" onchange="Features.kitDraw()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-600 outline-none">
               <option value="Tubo">Tubo</option>
               <option value="Aguja">Aguja / Mariposa</option>
               <option value="Contenedor">Contenedor</option>
@@ -171,23 +171,28 @@
               <option value="Material">Material de Curación</option>
             </select>
           </div>
-          <div>
+          <div id="inv-unit-box">
             <label class="block text-xs font-semibold text-slate-700 mb-1">Unidad *</label>
             <input id="inv-unit" type="text" required value="pza" placeholder="pza, ml, caja, fco" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
           </div>
         </div>
+        <div id="inv-kit-box" class="hidden rounded-xl bg-teal-50 border border-teal-200 p-3">
+          <label for="inv-pack" class="block text-xs font-semibold text-slate-800 mb-1">¿Cuántas pruebas da una caja?</label>
+          <input id="inv-pack" type="number" min="1" step="1" inputmode="numeric" placeholder="Ej. 100" oninput="Features.kitDraw(true)" class="w-28 px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-600 outline-none">
+          <p id="inv-kit-msg" role="status" class="text-sm text-slate-800 mt-2"></p>
+        </div>
         <div class="grid grid-cols-3 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Stock Actual *</label>
+            <label id="inv-stock-label" for="inv-stock" class="block text-xs font-semibold text-slate-700 mb-1">Stock Actual *</label>
             <input id="inv-stock" type="number" min="0" step="1" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Alerta Mínimo *</label>
+            <label id="inv-min-label" for="inv-min" class="block text-xs font-semibold text-slate-700 mb-1">Alerta Mínimo *</label>
             <input id="inv-min" type="number" min="0" step="1" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Costo Unit. (MXN) *</label>
-            <input id="inv-cost" type="number" min="0" step="0.01" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+            <label id="inv-cost-label" for="inv-cost" class="block text-xs font-semibold text-slate-700 mb-1">Costo Unit. (MXN) *</label>
+            <input id="inv-cost" oninput="Features.kitDraw()" type="number" min="0" step="0.01" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Caducidad (lote más próximo)</label>
@@ -203,6 +208,12 @@
             <p class="text-xs text-slate-500 mt-1">Ayuda a calcular las primeras 12 semanas. Después la app usa el consumo real.</p>
           </div>
         </div>
+        <fieldset id="inv-kit-studies" class="hidden" onchange="Features.kitDraw()">
+          <legend class="text-sm font-semibold text-slate-800">¿Qué estudios lo usan? (<span id="inv-kit-count">0</span>)</legend>
+          <p class="text-xs text-slate-600">Incluya los paquetes. El número es cuántas pruebas gasta cada vez.</p>
+          <input id="inv-kit-find" type="search" placeholder="Buscar estudio" oninput="Features.kitFind()" aria-label="Buscar estudio" class="mt-2 w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+          <div id="inv-kit-list" class="max-h-52 overflow-y-auto mt-1 pr-1"></div>
+        </fieldset>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeInventoryModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
           <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold text-white bg-brand-700 hover:bg-brand-800 transition">Guardar Insumo</button>
@@ -744,7 +755,7 @@
                     <th class="px-4 py-3 font-semibold">Categoría</th>
                     <th class="px-4 py-3 font-semibold">Ayuno / Nota</th>
                     <th class="px-4 py-3 font-semibold w-32">Precio (MXN)</th>
-                    <th class="px-4 py-3 font-semibold w-40" title="Costo de reactivo por estudio. El tubo o frasco se suma solo desde Inventario.">Costo reactivo · Ganancia</th>
+                    <th class="px-4 py-3 font-semibold w-40" title="Costo de reactivo por prueba, tomado de Inventario o escrito a mano. El tubo o frasco se suma solo.">Costo reactivo · Ganancia</th>
                     <th class="px-4 py-3 font-semibold w-28" title="Días hábiles para tener el resultado. Solo lo ve el laboratorio.">Meta (días)</th>
                     <th class="px-4 py-3 font-semibold text-right">Acciones</th>
                   </tr>
@@ -1166,8 +1177,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.24.0"></script>
-  <script src="cloud.js?v=3.24.0"></script>
+  <script src="core.js?v=3.25.0"></script>
+  <script src="cloud.js?v=3.25.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1940,15 +1951,15 @@
           : '<span class="bg-emerald-100 text-emerald-700 font-bold text-[11px] px-2 py-0.5 rounded-full">Óptimo</span>';
         return `
           <tr class="hover:bg-slate-50">
-            <td class="px-4 py-3 font-semibold text-slate-900">${esc(item.name)}${Features.expiryBadge(item)}</td>
+            <td class="px-4 py-3 font-semibold text-slate-900">${esc(item.name)}${Features.expiryBadge(item)}${Features.kitNote(item)}</td>
             <td class="px-4 py-3 text-xs text-slate-500">${esc(item.category)}</td>
-            <td class="px-4 py-3 font-bold ${isLow ? 'text-rose-600' : 'text-slate-900'}">${item.stock} ${esc(item.unit)}</td>
+            <td class="px-4 py-3 font-bold ${isLow ? 'text-rose-600' : 'text-slate-900'}">${item.stock} ${esc(item.unit)}${Features.kitBoxes(item)}</td>
             <td class="px-4 py-3 text-xs text-slate-500">${item.min}</td>
-            <td class="px-4 py-3 text-xs font-medium text-slate-700">${formatMXN(item.unitCost)}</td>
+            <td class="px-4 py-3 text-xs font-medium text-slate-700">${Features.kitPrice(item)}</td>
             <td class="px-4 py-3">${statusBadge}</td>
             <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
               <button onclick="openInventoryModal('${item.id}')" title="Editar insumo, precio o stock" class="text-xs bg-slate-100 text-slate-700 hover:bg-brand-700 hover:text-white font-bold px-2.5 py-1 rounded-lg transition"><i class="fa-solid fa-pen"></i></button>
-              <button onclick="restockItem('${item.id}', 10)" class="text-xs bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition">+10</button>
+              <button onclick="restockItem('${item.id}', ${item.packSize || 10})" class="text-xs bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition">${item.packSize ? '+1 caja' : '+10'}</button>
               <button onclick="useItem('${item.id}', 1)" class="text-xs bg-amber-50 text-amber-700 hover:bg-amber-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition">-1</button>
               <button onclick="deleteInventoryItem('${item.id}')" title="Eliminar" class="text-xs bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white font-bold px-2.5 py-1 rounded-lg transition"><i class="fa-solid fa-trash"></i></button>
             </td>
@@ -1989,6 +2000,7 @@
         document.getElementById('inv-expiry').value = '';
         document.getElementById('inv-lead').value = '';
       }
+      Features.kitForm(editId ? state.inventory.find(i => i.id === editId) : null);
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
@@ -2020,6 +2032,7 @@
           item.stock = stock;
           item.min = min;
           item.unitCost = unitCost;
+          Features.kitSave(item);
           item.expiry = document.getElementById('inv-expiry').value || '';
           const lead = document.getElementById('inv-lead').value;
           if (lead === '') delete item.leadDays; else item.leadDays = Math.max(0, Math.round(Number(lead) || 0));
@@ -2034,6 +2047,7 @@
         const newId = 'inv_' + Date.now();
         const lead = document.getElementById('inv-lead').value;
         state.inventory.push(Object.assign({ id: newId, name, category, unit, stock, min, unitCost, expiry: document.getElementById('inv-expiry').value || '' }, lead === '' ? {} : { leadDays: Math.max(0, Math.round(Number(lead) || 0)) }, Number(document.getElementById('inv-expected').value) > 0 ? { expectedMonthly: Number(document.getElementById('inv-expected').value) } : {}));
+        Features.kitSave(state.inventory[state.inventory.length - 1]);
         if (stock > 0) {
           logInventoryMovement(newId, name, stock, 'entrada', 'Alta de inventario inicial');
         }
@@ -2049,8 +2063,9 @@
       if (!item) return;
       openConfirmModal(
         'Eliminar Insumo',
-        `¿Seguro que deseas eliminar "${esc(item.name)}" del inventario?`,
+        `¿Seguro que deseas eliminar "${esc(item.name)}" del inventario?` + (Features.kitUsers(id).length ? ` Lo usan ${Features.kitUsers(id).length} estudio(s): su costo vuelve al que esté escrito a mano en el catálogo.` : ''),
         () => {
+          Features.dropKit(id);
           state.inventory = state.inventory.filter(i => i.id !== id);
           saveState();
           renderAll();
@@ -2232,13 +2247,8 @@
 
       // Auto-deduct consumables from inventory and log movements
       selectedTests.forEach(t => {
-        if (t.consumable && t.consumable !== 'none') {
-          const item = state.inventory.find(i => i.id === t.consumable);
-          if (item) {
-            item.stock -= 1; // final value recomputed from the ledger in saveState()
-            logInventoryMovement(item.id, item.name, 1, 'salida', `Orden ${id} (${esc(t.name)})`);
-          }
-        }
+        // stock itself is recomputed from the ledger in saveState()
+        C.studyMaterials(t, state.inventory).forEach(m => logInventoryMovement(m.item.id, m.item.name, m.qty, 'salida', `Orden ${id} (${esc(t.name)})`));
       });
 
       Features.orderExtras(order, price);
@@ -2271,8 +2281,8 @@
           <td class="px-4 py-2.5 text-xs text-slate-600">${esc(t.category)}</td>
           <td class="px-4 py-2.5"><input type="text" id="cat-fast-${t.id}" value="${esc(t.fasting)}" class="w-full px-2 py-1 rounded-lg border border-transparent hover:border-slate-300 focus:border-brand-600 text-xs text-slate-600 outline-none"></td>
           <td class="px-4 py-2.5"><input type="number" id="cat-price-${t.id}" value="${t.price}" class="w-24 px-2 py-1 rounded-lg border border-slate-300 text-sm font-bold text-right outline-none focus:ring-2 focus:ring-brand-600"></td>
-          <td class="px-4 py-2.5 whitespace-nowrap"><input type="number" min="0" step="0.5" id="cat-cost-${t.id}" value="${t.reagentCost || ''}" placeholder="0" class="w-20 px-2 py-1 rounded-lg border border-slate-300 text-sm text-right outline-none focus:ring-2 focus:ring-brand-600">
-            ${(() => { const c = C.studyCost(t, state.inventory), g = Number(t.price || 0) - c; return `<span class="block text-xs ${g < 0 ? 'text-rose-700' : 'text-emerald-700'}">${t.reagentCost ? '' : 'solo tubo · '}${formatMXN(g)} (${t.price ? Math.round(g / t.price * 100) : 0}%)</span>`; })()}</td>
+          <td class="px-4 py-2.5 whitespace-nowrap">${Features.reagentCell(t)}
+            ${(() => { const c = C.studyCost(t, state.inventory), g = Number(t.price || 0) - c; return `<span class="block text-xs ${g < 0 ? 'text-rose-700' : 'text-emerald-700'}">${C.noReagentCost(t, state.inventory) ? 'solo tubo · ' : ''}${formatMXN(g)} (${t.price ? Math.round(g / t.price * 100) : 0}%)</span>`; })()}</td>
           <td class="px-4 py-2.5"><input type="number" min="0" max="60" step="1" id="cat-days-${t.id}" aria-label="Meta de entrega en días" value="${t.targetDays ?? ''}" placeholder="${C.targetDays(Object.assign({}, t, { targetDays: '' }), state.settings)}" class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-sm text-right outline-none focus:ring-2 focus:ring-brand-600"></td>
           <td class="px-4 py-2.5 text-right whitespace-nowrap">
             <button onclick="Features.rangeEditor('${t.id}')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1 rounded-lg transition mr-1"><i class="fa-solid fa-sliders"></i> Rangos</button>
@@ -2353,7 +2363,7 @@
         // Too new to predict: use her own minimum instead of inventing a number.
         const byMin = f.toBuy === null;
         if (byMin) f.toBuy = item.stock <= item.min ? Math.max(0, 2 * item.min - item.stock) : 0;
-        const estCost = f.toBuy * Number(item.unitCost || 0);
+        const plan = C.buyPlan(item, f.toBuy), estCost = plan.cost;
         totalBudget += estCost;
         const late = f.orderBy && f.orderBy <= today;
         const notes = [f.method && f.method !== 'reciente' ? Features.METHOD_TEXT[f.method] : '', f.safety ? `reserva ${f.safety}` : '', f.expiringUnused ? `${f.expiringUnused} caducarán sin usarse` : '', `entrega ${lead} día(s)`].filter(Boolean).join(' · ');
@@ -2366,7 +2376,7 @@
             <td class="px-4 py-2.5 text-center">${f.orderBy ? `<span class="${late ? 'bg-rose-100 text-rose-700 font-bold' : 'text-slate-700'} text-xs px-2 py-0.5 rounded-full">${late ? 'Hoy' : esc(fmtDay(f.orderBy))}</span>` : '—'}</td>
             <td class="px-4 py-2.5 text-center font-semibold text-brand-700">${byMin ? '—' : `${f.demand}<span class="block text-[11px] font-normal text-slate-500">(${f.demandLo} a ${f.demandHi})</span>`}</td>
             <td class="px-4 py-2.5 text-center">
-              ${f.toBuy > 0 ? `<span class="bg-amber-100 text-amber-800 font-bold text-xs px-2.5 py-0.5 rounded-full">Comprar ${f.toBuy}</span>${byMin ? '<span class="block text-[11px] text-slate-500 mt-0.5">por su mínimo</span>' : ''}` : '<span class="text-xs text-emerald-600 font-semibold">Cubierto</span>'}
+              ${f.toBuy > 0 ? `<span class="bg-amber-100 text-amber-800 font-bold text-xs px-2.5 py-0.5 rounded-full">Comprar ${plan.packs ? `${plan.packs} caja${plan.packs === 1 ? '' : 's'}` : f.toBuy}</span>${byMin ? '<span class="block text-[11px] text-slate-500 mt-0.5">por su mínimo</span>' : ''}` : '<span class="text-xs text-emerald-600 font-semibold">Cubierto</span>'}
             </td>
             <td class="px-4 py-2.5 text-right font-bold ${estCost > 0 ? 'text-slate-900' : 'text-slate-500'}">${formatMXN(estCost)}</td>
           </tr>`;
@@ -2938,10 +2948,10 @@
       }
     });
   </script>
-  <script src="ask.js?v=3.24.0"></script>
-  <script src="features.js?v=3.24.0"></script>
-  <script src="visit.js?v=3.24.0"></script>
-  <script src="desk.js?v=3.24.0"></script>
+  <script src="ask.js?v=3.25.0"></script>
+  <script src="features.js?v=3.25.0"></script>
+  <script src="visit.js?v=3.25.0"></script>
+  <script src="desk.js?v=3.25.0"></script>
 </body>
 
 </html>

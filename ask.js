@@ -133,7 +133,7 @@
   }
 
   // Studies ordered in this period whose reagent cost was never typed: their "cost" is only the tube, so profit looks too high.
-  const noCost = (list, cat) => { const used = new Set(); list.forEach(o => (o.tests || []).forEach(id => used.add(id))); return cat.filter(c => used.has(c.id) && !(Number(c.reagentCost) > 0)).length; };
+  const noCost = (list, cat, inv) => { const used = new Set(); list.forEach(o => (o.tests || []).forEach(id => used.add(id))); return cat.filter(c => used.has(c.id) && C.noReagentCost(c, inv)).length; };
   const noCostText = n => n ? `${many(n, 'estudio')} sin costo de reactivo en el catálogo: la ganancia real es menor.` : '';
 
   const EXAMPLES = ['¿Cuánto vendí este mes?', '¿Quién me debe?', '¿Qué tengo que comprar?', '¿Qué resultados faltan?', '¿Cuánto gané el mes pasado?', '¿Qué estudios se piden más?', '¿Cómo cancelo una orden?'];
@@ -181,8 +181,8 @@
         while (x <= p.to.slice(0, 7) && x <= m && months.length < 240) { months.push(x); x = monthAdd(x, 1); }
         const byId = new Map(cat.map(c => [c.id, c])), rev = sum(l, q => q.total), cost = sum(l, q => sum(q.tests || [], id => byId.has(id) ? C.studyCost(byId.get(id), inv) : 0));
         const full = p.month || p.from.slice(8) === '01' || p.from < '2000', exp = full ? sum(months, q => C.expensesForMonth(state.expenses, q).total) : 0;
-        if (!full) return out({ title: `${money(rev - cost)} antes de gastos del local`, lines: [`Periodo: ${p.label}.`, `Vendido ${money(rev)} − insumos ${money(cost)}.`], note: `La renta y otros gastos son por mes: pregunte por un mes completo para restarlos. ${noCostText(noCost(l, cat))}`.trim(), go: { tab: 'expenses', label: 'Ver Gastos' }, suggest: ['¿Cuánto gané este mes?'] });
-        return out({ title: `${rev - cost - exp < 0 ? 'Pérdida' : 'Ganancia'}: ${money(rev - cost - exp)}`, lines: [`Periodo: ${p.label}.`, `Vendido ${money(rev)} − insumos ${money(cost)} − gastos del local ${money(exp)}.`, p.month === m && exp ? 'El mes no ha terminado: ya resta los gastos del mes completo.' : ''], note: [exp ? '' : 'No hay gastos registrados en ese periodo (renta, luz…): la ganancia real es menor.', noCostText(noCost(l, cat))].filter(Boolean).join(' '), go: { tab: 'expenses', label: 'Ver Gastos' }, suggest: ['¿Y el mes pasado?', '¿Cuánto me falta para cubrir gastos?'] });
+        if (!full) return out({ title: `${money(rev - cost)} antes de gastos del local`, lines: [`Periodo: ${p.label}.`, `Vendido ${money(rev)} − insumos ${money(cost)}.`], note: `La renta y otros gastos son por mes: pregunte por un mes completo para restarlos. ${noCostText(noCost(l, cat, inv))}`.trim(), go: { tab: 'expenses', label: 'Ver Gastos' }, suggest: ['¿Cuánto gané este mes?'] });
+        return out({ title: `${rev - cost - exp < 0 ? 'Pérdida' : 'Ganancia'}: ${money(rev - cost - exp)}`, lines: [`Periodo: ${p.label}.`, `Vendido ${money(rev)} − insumos ${money(cost)} − gastos del local ${money(exp)}.`, p.month === m && exp ? 'El mes no ha terminado: ya resta los gastos del mes completo.' : ''], note: [exp ? '' : 'No hay gastos registrados en ese periodo (renta, luz…): la ganancia real es menor.', noCostText(noCost(l, cat, inv))].filter(Boolean).join(' '), go: { tab: 'expenses', label: 'Ver Gastos' }, suggest: ['¿Y el mes pasado?', '¿Cuánto me falta para cubrir gastos?'] });
       },
       expenses() {
         const p = P(thisMonth), one = ['renta', 'luz', 'agua', 'gasolina', 'gas', 'sueldo', 'internet', 'impuesto', 'publicidad', 'mantenimiento', 'limpieza'].find(w => new RegExp(`\\b${w}${w === 'gas' ? '\\b' : ''}`).test(t)), tot = {}; let x = p.from.slice(0, 7), n = 0;
@@ -235,8 +235,8 @@
         return out({ title: l.length ? `${many(l.length, 'orden pendiente', 'órdenes pendientes')} de resultado` : 'Todo está entregado', lines: l.length > 8 ? ['Las 8 más antiguas:'] : [], list: l.slice(0, 8).map(x => `${x.patientName}, ${x.id}: ${dayText(x.date)}`), go: { tab: 'results', label: 'Ver órdenes' } });
       },
       buy() {
-        const rows = inv.map(i => { const f = C.predictItem(state.movements, i.id, { today, horizon: 30, leadDays: i.leadDays == null ? 3 : i.leadDays, bufferPct: null, stock: i.stock, expiry: i.expiry, expectedMonthly: i.expectedMonthly }); const n = f.toBuy === null ? (i.stock <= i.min ? Math.max(0, 2 * i.min - i.stock) : 0) : f.toBuy; return { i, f, n }; }).filter(r => r.n > 0).sort((a, b) => (a.f.orderBy || '0').localeCompare(b.f.orderBy || '0'));
-        return out({ title: rows.length ? `Comprar ${many(rows.length, 'insumo')}: ${money(sum(rows, r => r.n * (Number(r.i.unitCost) || 0)))}` : 'No necesita comprar nada', lines: ['Para los próximos 30 días.'], list: rows.map(r => `${r.i.name}: ${r.n} ${r.i.unit || ''} (hay ${r.i.stock})${r.f.orderBy ? (r.f.orderBy <= today ? ', pedir hoy' : `, pedir antes del ${dayText(r.f.orderBy)}`) : ''}`), note: rows.length ? 'Es un cálculo con su consumo: revíselo antes de pedir.' : '', go: { tab: 'inventory', label: 'Ver Inventario' } });
+        const rows = inv.map(i => { const f = C.predictItem(state.movements, i.id, { today, horizon: 30, leadDays: i.leadDays == null ? 3 : i.leadDays, bufferPct: null, stock: i.stock, expiry: i.expiry, expectedMonthly: i.expectedMonthly }); const n = f.toBuy === null ? (i.stock <= i.min ? Math.max(0, 2 * i.min - i.stock) : 0) : f.toBuy; return { i, f, n, b: C.buyPlan(i, n) }; }).filter(r => r.n > 0).sort((a, b) => (a.f.orderBy || '0').localeCompare(b.f.orderBy || '0'));
+        return out({ title: rows.length ? `Comprar ${many(rows.length, 'insumo')}: ${money(sum(rows, r => r.b.cost))}` : 'No necesita comprar nada', lines: ['Para los próximos 30 días.'], list: rows.map(r => `${r.i.name}: ${r.b.packs ? `${many(r.b.packs, 'caja')} de ${r.i.packSize} pruebas` : `${r.n} ${r.i.unit || ''}`} (hay ${r.i.stock})${r.f.orderBy ? (r.f.orderBy <= today ? ', pedir hoy' : `, pedir antes del ${dayText(r.f.orderBy)}`) : ''}`), note: rows.length ? 'Es un cálculo con su consumo: revíselo antes de pedir.' : '', go: { tab: 'inventory', label: 'Ver Inventario' } });
       },
       stock() {
         const it = findItem(t, inv), low = inv.filter(i => i.stock <= i.min);
@@ -347,7 +347,7 @@
     const f = C.autoForecast(C.weeklySeries(live.map(x => ({ date: x.date, qty: 1 })), today), 30 / 7), k = 30 / 7, paid = C.paidByOrder(state.payments);
     L.push('', 'OTROS DATOS', `- Por cobrar: ${money(sum(live, o => C.balanceOf(o, state.payments, paid)))}`);
     if (f.weekly !== null) L.push(`- Órdenes esperadas en 30 días: ${Math.round(f.weekly * k)} (entre ${Math.round(f.lo * k)} y ${Math.round(f.hi * k)})`);
-    const nc = noCost(live.filter(o => o.date >= from), cat); if (nc) L.push(`- OJO: ${nc} de estos estudios no tienen registrado el costo del reactivo (solo el tubo), así que los costos están incompletos y la ganancia real es menor.`);
+    const nc = noCost(live.filter(o => o.date >= from), cat, inv); if (nc) L.push(`- OJO: ${nc} de estos estudios no tienen registrado el costo del reactivo (solo el tubo), así que los costos están incompletos y la ganancia real es menor.`);
     const low = inv.filter(i => i.stock <= i.min); if (low.length) L.push(`- Insumos en su mínimo: ${low.map(i => i.name).join(', ')}`);
     L.push('', 'Con estos datos, dígame en español sencillo: 1) qué va bien, 2) qué me preocupa, 3) tres acciones concretas para este mes. Diga qué cifra apoya cada punto y qué dato le falta. No invente cifras.');
     return L.join('\n');

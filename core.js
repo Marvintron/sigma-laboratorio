@@ -515,10 +515,28 @@
   }
 
   // ---------- Insights (v3.5) ----------
-  // Cost of running one study once: reagent cost typed in the catalog + the tube/container it uses.
+  // Reagents are counted in tests: {packSize: tests per box, packCost: price of the box}. A study says which it uses: reagents {itemId: tests}.
+  const perUnit = i => Number(i.packSize) > 0 ? (Number(i.packCost) || 0) / Number(i.packSize) : Number(i.unitCost) || 0;
+  function linkedReagents(test, inventory) {
+    return Object.entries((test && test.reagents) || {}).map(([id, qty]) => ({ item: (inventory || []).find(i => i.id === id && Number(i.packSize) > 0), qty: Number(qty) || 0 }))
+      .filter(m => m.item && m.qty > 0 && m.item.id !== test.consumable);
+  }
+  /** Everything one study takes out of the inventory: its tube or container, and its reagents. */
+  function studyMaterials(test, inventory) {
+    const tube = (inventory || []).find(i => i.id === (test && test.consumable));
+    return (tube ? [{ item: tube, qty: 1 }] : []).concat(linkedReagents(test, inventory));
+  }
+  // Cost of running one study once. Reagents linked from Inventario replace the cost typed in the catalog, so none is counted twice.
+  const hasKit = (test, inventory) => studyMaterials(test, inventory).some(m => Number(m.item.packSize) > 0);
   function studyCost(test, inventory) {
-    const item = (inventory || []).find(i => i.id === (test && test.consumable));
-    return round2((Number(test && test.reagentCost) || 0) + (item ? Number(item.unitCost) || 0 : 0));
+    const typed = hasKit(test, inventory) ? 0 : Number(test && test.reagentCost) || 0;
+    return round2(typed + studyMaterials(test, inventory).reduce((s, m) => s + perUnit(m.item) * m.qty, 0));
+  }
+  const noReagentCost = (test, inventory) => !hasKit(test, inventory) && !(Number(test && test.reagentCost) > 0);
+  /** What to order for `n` units: reagents come in whole boxes. */
+  function buyPlan(item, n) {
+    const size = Number(item.packSize) || 0; if (!(size > 0)) return { qty: n, packs: null, cost: round2(n * (Number(item.unitCost) || 0)) };
+    const packs = Math.ceil(n / size); return { qty: packs * size, packs, cost: round2(packs * (Number(item.packCost) || 0)) };
   }
   function round2(n) { return Math.round(n * 100) / 100; }
   // Name part keeps only letters, digits and spaces: the key goes inside onclick attributes.
@@ -1232,7 +1250,7 @@
     SCHEMA_VERSION, COLLECTIONS, normName, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
     sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, searchMatch, consentFor, newestConsent, thinStroke, signatureOk, fastingHours, firstFullMonth, targetDays, closedDays, dueDate, isLate, deliveryStats, toRemind, agenda, fastFrom, sheetId, sheetOrder, sheetRanges, sheetMatch, nextSheetNo, repeatedSheets, codeTaken, mustChangeCode, missingSheets, isHiv, hasHiv, hivMaySend, hivReactive, plusDays, addWorkdays, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
-    studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
+    studyCost, studyMaterials, linkedReagents, noReagentCost, buyPlan, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
     findDuplicateOrders, linReg, autoForecast, weeklySeries, predictItem, realChange, recentChanges, studyPairs, qcDrift, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,
     tidyText, coloniaKey, coloniaSpellings, canonicalColonia, similarColonias, distanceKm,

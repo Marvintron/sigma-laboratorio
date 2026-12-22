@@ -369,6 +369,22 @@
   test('study cost = reagent cost + consumable cost', () => {
     eq(C.studyCost(CAT[0], INV), 10); eq(C.studyCost(CAT[1], INV), 4); eq(C.studyCost(CAT[2], INV), 40);
   });
+  // ---------- v3.25: reagents from Inventario ----------
+  const KIT = { id: 'kit', name: 'Kit', category: 'Reactivo', packSize: 96, packCost: 1500, unitCost: 15.625, stock: 200, min: 50 };
+  test('reagent from inventory: box price / tests, replaces the typed cost, never counted twice', () => {
+    const inv = [...INV, KIT, { id: 'k2', packSize: 50, packCost: 100, unitCost: 2 }], t = x => Object.assign({}, CAT[0], x);
+    eq(C.studyCost(t({ reagents: { kit: 1 } }), inv), 19.63); // 15.625 + tube 4; the typed 6 is not added
+    eq(C.studyCost(t({ reagents: { kit: 3 } }), inv), 50.88); eq(C.studyCost(t({ reagents: { kit: 1, k2: 2 } }), inv), 23.63);
+    eq(C.studyCost(t({ consumable: 'kit', reagents: { kit: 1 } }), inv), 15.63); // same kit chosen in both places
+    eq(C.studyCost(t({ reagents: { gone: 1 } }), inv), 10); eq(C.studyCost(t({ reagents: { kit: 0 } }), inv), 10); eq(C.studyCost(t({ reagents: null }), inv), 10);
+    eq(C.studyCost(t({ reagents: { kit: 1 } }), [...INV, { id: 'kit', unitCost: 1500 }]), 10); // a box without its number of tests is not charged to one patient
+  });
+  test('materials of a study, purchases in whole boxes, studies without reagent cost', () => {
+    const inv = [...INV, KIT];
+    eq(C.studyMaterials({ consumable: 'tube', reagents: { kit: 2 } }, inv).map(m => [m.item.id, m.qty]), [['tube', 1], ['kit', 2]]); eq(C.studyMaterials({ consumable: 'none' }, inv), []);
+    eq(C.buyPlan(KIT, 100), { qty: 192, packs: 2, cost: 3000 }); eq(C.buyPlan(KIT, 96), { qty: 96, packs: 1, cost: 1500 }); eq(C.buyPlan(KIT, 0), { qty: 0, packs: 0, cost: 0 }); eq(C.buyPlan({ unitCost: 4 }, 7), { qty: 7, packs: null, cost: 28 });
+    eq([CAT[0], CAT[1], Object.assign({}, CAT[1], { reagents: { kit: 1 } })].map(t => C.noReagentCost(t, inv)), [false, true, false]);
+  });
   test('monthly report: revenue, new vs returning, change vs last month, top study, weekday', () => {
     const orders = [
       order('A', { date: '2026-11-20', phone: '2281110000', patientName: 'Rosa', tests: ['glu'], total: 80 }),

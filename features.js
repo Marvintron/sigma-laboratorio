@@ -9,6 +9,7 @@
   const F = window.Features = {};
   const $ = id => document.getElementById(id);
   const money = v => (Number(v) < 0 ? '−' : '') + formatMXN(Math.abs(Number(v) || 0));
+  const money2 = v => (Number(v) < 0 ? '−' : '') + '$' + Math.abs(Number(v) || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const METHODS = ['Efectivo', 'Transferencia', 'Tarjeta'];
   const INP = 'w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600';
   const LBL = 'block text-xs font-semibold text-slate-700 mb-1 mt-2';
@@ -1190,8 +1191,7 @@
       const partial = v.days < 25 && rnd() < 0.35;
       const paid = v.opts.unpaid ? 0 : partial ? Math.round(total * 0.5 / 10) * 10 : total;
       if (paid > 0) payments.push({ id: 'pay_demo_' + idx, orderId: id, date, time: date + 'T10:30:00', amount: paid, method: pick(['Efectivo', 'Efectivo', 'Transferencia', 'Tarjeta']), device: 'DEMO' });
-      tests.forEach((t, k) => { const c = byId(t).consumable; const it = state.inventory.find(i => i.id === c);
-        if (it) movements.push({ id: `mov_demo_${idx}_${k}`, date: date + 'T10:00:00.000Z', itemId: it.id, itemName: it.name, qty: 1, type: 'salida', device: 'Demostración', reason: `Orden ${id} (demostración)` }); });
+      tests.forEach((t, k) => { C.studyMaterials(byId(t), state.inventory).forEach(({ item: it, qty }, n) => movements.push({ id: `mov_demo_${idx}_${k}${n ? '_' + n : ''}`, date: date + 'T10:00:00.000Z', itemId: it.id, itemName: it.name, qty, type: 'salida', device: 'Demostración', reason: `Orden ${id} (demostración)` })); });
     });
     // Purchases: opening stock, then a delivery each time an item gets close to its minimum.
     state.inventory.forEach(it => {
@@ -1654,7 +1654,7 @@
       `Se elimina la orden ${dropId} en todos los equipos y se conserva ${keepId}.` +
       (pays.length ? ` Sus ${pays.length} pago(s) pasan a ${keepId}.` : '') +
       (newRes.length ? ` ${newRes.length} resultado(s) que solo tenía esta orden se copian a ${keepId}.` : '') +
-      (movs.length ? ` ${movs.length} tubo(s)/frasco(s) regresan al inventario.` : ''),
+      (movs.length ? ` Su material regresa al inventario.` : ''),
       () => {
         pays.forEach(p => { p.orderId = keepId; });
         newRes.forEach(k => { keep.results[k] = drop.results[k]; });
@@ -1691,12 +1691,16 @@
   const itemName = id => (state.inventory.find(i => i.id === id) || { name: id }).name;
   function returnTubes(id, why) { tubesOut(id).forEach(([itemId, q]) => logInventoryMovement(itemId, itemName(itemId), q, 'entrada', `Orden ${id}: ${why}`)); }
   function takeTube(id, testId) {
-    const t = state.catalog.find(x => x.id === testId);
-    if (t && t.consumable && t.consumable !== 'none' && state.inventory.some(i => i.id === t.consumable)) logInventoryMovement(t.consumable, itemName(t.consumable), 1, 'salida', `Orden ${id} (${t.name})`);
+    const t = state.catalog.find(x => x.id === testId); if (!t) return;
+    C.studyMaterials(t, state.inventory).forEach(m => logInventoryMovement(m.item.id, m.item.name, m.qty, 'salida', `Orden ${id} (${t.name})`));
   }
-  function giveTube(id, testId, why) {
-    const t = state.catalog.find(x => x.id === testId);
-    if (t && t.consumable && t.consumable !== 'none' && state.inventory.some(i => i.id === t.consumable)) logInventoryMovement(t.consumable, itemName(t.consumable), 1, 'entrada', `Orden ${id}: ${why} (${t.name})`);
+  /** Give back only what this order really took: a reagent linked after the order was made never left the shelf. */
+  function giveTube(id, testId, why, staying) {
+    const t = state.catalog.find(x => x.id === testId); if (!t) return;
+    const out = new Map(tubesOut(id)), need = new Map(), tail = [` (${t.name})`, ` (${esc(t.name)})`];
+    staying.forEach(k => C.studyMaterials(state.catalog.find(x => x.id === k), state.inventory).forEach(m => need.set(m.item.id, (need.get(m.item.id) || 0) + m.qty)));
+    const own = itemId => state.movements.reduce((n, m) => { const x = String(m.reason || ''); return m.itemId === itemId && x.startsWith(`Orden ${id}`) && tail.some(y => x.endsWith(y)) ? n + (m.type === 'salida' ? 1 : -1) * (Number(m.qty) || 0) : n; }, 0);
+    C.studyMaterials(t, state.inventory).forEach(m => { const net = out.get(m.item.id) || 0, q = Math.min(m.qty, net, Math.max(net - (need.get(m.item.id) || 0), own(m.item.id))); if (q > 0) logInventoryMovement(m.item.id, m.item.name, q, 'entrada', `Orden ${id}: ${why} (${t.name})`); });
   }
   const promoById = id => (F.S().promos || []).find(p => p.id === id);
   const feeOf = o => o.homeDraw ? (o.fee != null ? Number(o.fee) : Number(state.settings.homeDrawFee || 0)) : 0;
@@ -1743,7 +1747,7 @@
       const patient = { patientName: name, phone: $('eo-phone').value.trim(), sex: $('eo-sex').value, colonia: C.canonicalColonia(state.orders.filter(x => x.id !== id), $('eo-colonia').value), cp: $('eo-cp').value.replace(/\D/g, '').slice(0, 5) };
       (($('eo-all') && $('eo-all').checked) ? [o, ...others] : [o]).forEach(x => Object.assign(x, patient));
       o.age = parseInt($('eo-age').value, 10) || 0; o.referral = $('eo-referral').value.trim() || o.referral;
-      removed.forEach(t => giveTube(id, t, 'estudio quitado'));
+      removed.forEach(t => giveTube(id, t, 'estudio quitado', tests));
       added.forEach(t => takeTube(id, t));
       if (removed.length || added.length || promoId !== (o.promoId || '')) {
         const p = promoById(promoId);
@@ -1785,7 +1789,7 @@
 
   F.reactivateOrder = function (id) {
     const o = state.orders.find(x => x.id === id); if (!o || !C.isCancelled(o)) return;
-    openConfirmModal('Reactivar orden', `La orden ${id} vuelve a contar en ingresos y cobranza.${o.tubesReturned ? ' Sus tubos se descuentan otra vez del inventario.' : ''}`, () => {
+    openConfirmModal('Reactivar orden', `La orden ${id} vuelve a contar en ingresos y cobranza.${o.tubesReturned ? ' Su material se descuenta otra vez del inventario.' : ''}`, () => {
       if (o.tubesReturned) { (o.tests || []).forEach(t => takeTube(id, t)); delete o.tubesReturned; }
       o.status = (o.cancel && o.cancel.prevStatus) || 'Pendiente'; delete o.cancel;
       saveState(); renderAll(); if (state.selectedOrderId === id) renderResultsWorkspace();
@@ -1796,7 +1800,7 @@
   F.deleteOrder = function (id) {
     const o = state.orders.find(x => x.id === id); if (!o) return;
     if (hasResults(o) || paidOf(id) !== 0) { showToast('Tiene resultados o pagos: use Cancelar.', 'warning'); return; }
-    openConfirmModal('Eliminar orden', `Se borra la orden ${id} de ${o.patientName} en todos los equipos y sus tubos regresan al inventario. El folio no se vuelve a usar.`, () => {
+    openConfirmModal('Eliminar orden', `Se borra la orden ${id} de ${o.patientName} en todos los equipos y su material regresa al inventario. El folio no se vuelve a usar.`, () => {
       returnTubes(id, 'orden eliminada (capturada por error)');
       state.orders = state.orders.filter(x => x.id !== id);
       if (state.selectedOrderId === id) state.selectedOrderId = null;
@@ -2368,7 +2372,7 @@
     const box = inner => `<div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm"><h3 class="font-bold text-slate-900">¿Mis precios cubren el local?</h3>${inner}</div>`;
     if (!oh.expenses) { el.innerHTML = box(`<p class="text-sm text-slate-500 mt-1">Primero capture renta, luz y demás en <a href="#" class="underline text-brand-700" onclick="switchTab('expenses');return false">Gastos del local</a>. Con eso la app calcula cuánto le toca pagar a cada estudio.</p>`); return; }
     if (oh.perStudy == null) { el.innerHTML = box('<p class="text-sm text-slate-500 mt-1">Aún no hay estudios en los últimos 3 meses para repartir los gastos.</p>'); return; }
-    const rows = C.priceCheck(state.catalog, state.inventory, oh.perStudy), noCost = rows.filter(r => !r.material).length, vol = C.priceVolume(rows, oh);
+    const rows = C.priceCheck(state.catalog, state.inventory, oh.perStudy), noCost = state.catalog.filter(t => !t.archived && C.noReagentCost(t, state.inventory)).length, vol = C.priceVolume(rows, oh);
     const bad = vol.problem === 'volume' ? [] : rows.filter(r => r.status !== 'ok');
     const tag = { loses: '<span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">PIERDE</span>', short: '<span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">NO CUBRE</span>', ok: '<span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">BIEN</span>' };
     const row = r => `<div class="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_repeat(4,6rem)_auto] gap-x-3 gap-y-0.5 items-center border-t border-slate-100 py-2 text-sm">
@@ -2388,6 +2392,61 @@
       ${rows.length > bad.length ? `<details class="mt-1"><summary class="text-xs text-slate-500 cursor-pointer py-1">Ver los ${rows.length - bad.length} que están bien</summary>${rows.filter(r => r.status === 'ok').map(row).join('')}</details>` : ''}`}
       <p class="text-xs text-slate-500 mt-2">Precio sugerido = material + parte del local + 25% de ganancia, redondeado a $10. Compárelo también con lo que cobran otros laboratorios de la zona.</p>`);
   };
+  // ==================== REACTIVOS: from the box on the shelf to the cost of one test ====================
+  const kits = () => state.inventory.filter(i => Number(i.packSize) > 0), perTest = i => (Number(i.packCost) || 0) / Number(i.packSize);
+  const usedBy = id => state.catalog.filter(t => t.reagents && Number(t.reagents[id]) > 0);
+  F.kitUsers = usedBy;
+  const setKit = (t, itemId, qty) => { const r = Object.assign({}, t.reagents); if (qty > 0) r[itemId] = qty; else delete r[itemId]; if (Object.keys(r).length) t.reagents = r; else delete t.reagents; };
+  F.dropKit = itemId => usedBy(itemId).forEach(t => setKit(t, itemId, 0));
+  const kitRow = (cls, id, label, sub, qty) => `<div class="flex items-center gap-2 py-1.5 border-b border-slate-100 text-sm"><label class="flex items-center gap-2 flex-1 min-w-0"><input type="checkbox" class="${cls} w-5 h-5 shrink-0" value="${esc(id)}" ${qty ? 'checked' : ''}><span class="min-w-0">${esc(label)}${sub ? `<span class="block text-xs text-slate-600">${sub}</span>` : ''}</span></label><input type="number" min="1" step="1" value="${qty || 1}" aria-label="Pruebas que gasta: ${esc(label)}" title="Pruebas que gasta cada vez" class="w-14 px-2 py-1 rounded-lg border border-slate-300 text-right"></div>`;
+  const kitRows = cls => [...document.querySelectorAll('.' + cls)].map(c => [c.value, c.checked ? Math.max(1, Math.round(Number(c.closest('div').querySelector('input[type=number]').value)) || 1) : 0]);
+
+  /** Inventario form: a reagent asks for the box, the tests it gives, and the studies that use it. */
+  let was = null; // {stock, min, unit} of an item still counted in boxes
+  F.kitForm = function (item) {
+    was = item && !item.packSize ? { stock: item.stock, min: item.min, unit: item.unit } : null;
+    $('inv-pack').value = (item && item.packSize) || ''; if (item && item.packSize) $('inv-cost').value = item.packCost;
+    $('inv-kit-list').innerHTML = state.catalog.filter(t => !t.archived).map(t => kitRow('inv-kit', t.id, t.name, t.reagentCost > 0 && !t.reagents ? `Reemplaza los ${money(t.reagentCost)} escritos en el catálogo` : '', item && t.reagents && Number(t.reagents[item.id]))).join('');
+    $('inv-kit-find').value = ''; F.kitDraw();
+  };
+  F.kitFind = () => document.querySelectorAll('.inv-kit').forEach(c => { const d = c.closest('div'); d.classList.toggle('hidden', !c.checked && !C.searchMatch($('inv-kit-find').value, [d.querySelector('label').textContent])); });
+  F.kitDraw = function (packChanged) {
+    const kit = $('inv-category').value === 'Reactivo', n = Math.floor(Number($('inv-pack').value)) || 0, on = kit && n > 0;
+    if (packChanged && on && was) { $('inv-stock').value = Math.round(was.stock * n); $('inv-min').value = Math.round(was.min * n); }
+    $('inv-kit-box').classList.toggle('hidden', !kit); $('inv-unit-box').classList.toggle('hidden', on); $('inv-kit-studies').classList.toggle('hidden', !on);
+    $('inv-cost-label').textContent = kit ? 'Precio de la caja *' : 'Costo Unit. (MXN) *'; $('inv-stock-label').textContent = on ? 'Pruebas que hay *' : 'Stock Actual *'; $('inv-min-label').textContent = on ? 'Avisar en (pruebas) *' : 'Alerta Mínimo *';
+    $('inv-kit-msg').innerHTML = !kit ? '' : !on ? 'Sin este número, el reactivo no cuenta en la ganancia ni se descuenta con cada orden.'
+      : `<strong>Cada prueba cuesta ${money2((Number($('inv-cost').value) || 0) / n)}.</strong> ${was && was.stock ? `Las ${esc(String(was.stock))} cajas que tenía son ${Math.round(was.stock * n)} pruebas. Corríjalo si alguna está empezada.` : `Dos cajas llenas son ${2 * n} pruebas.`}`;
+    $('inv-kit-count').textContent = document.querySelectorAll('.inv-kit:checked').length;
+  };
+  /** Copy the reagent part of the form into the item. Call after name, category and cost are set. */
+  F.kitSave = function (item) {
+    const n = Math.floor(Number($('inv-pack').value)) || 0;
+    if (item.category !== 'Reactivo' || n < 1) { delete item.packSize; delete item.packCost; F.dropKit(item.id); return; }
+    item.packSize = n; item.packCost = item.unitCost; item.unitCost = Math.round(item.packCost / n * 10000) / 10000; item.unit = 'pruebas';
+    kitRows('inv-kit').forEach(([id, q]) => { const t = state.catalog.find(x => x.id === id); if (t) setKit(t, item.id, q); });
+  };
+  /** Inventario table: a reagent that is not connected yet, and stock and price in boxes. */
+  F.kitNote = i => i.category !== 'Reactivo' ? '' : !i.packSize || !usedBy(i.id).length ? `<button type="button" onclick="openInventoryModal('${esc(i.id)}')" class="block text-xs font-semibold text-amber-800 underline text-left py-1">${i.packSize ? 'Falta decir qué estudios lo usan' : 'Falta decir cuántas pruebas da'}</button>` : `<span class="block text-xs font-normal text-slate-600">${usedBy(i.id).length === 1 ? esc(usedBy(i.id)[0].name) : usedBy(i.id).length + ' estudios'}</span>`;
+  F.kitBoxes = i => i.packSize ? `<span class="block text-xs font-normal text-slate-600">${(Math.round(i.stock / i.packSize * 10) / 10).toLocaleString('es-MX')} caja(s) de ${i.packSize}</span>` : '';
+  F.kitPrice = i => i.packSize ? `${money2(i.packCost)} la caja<span class="block text-slate-600">${money2(perTest(i))} por prueba</span>` : money2(i.unitCost);
+
+  /** Catálogo cell: the cost comes from Inventario, or is typed by hand. */
+  F.reagentCell = function (t) {
+    const l = C.linkedReagents(t, state.inventory), link = txt => `<button type="button" onclick="Features.kitPick('${esc(t.id)}')" class="block text-xs font-semibold text-brand-700 underline py-1">${txt}</button>`;
+    if (l.length) return `<span class="font-semibold text-slate-900" title="${esc(l.map(m => `${m.item.name} x${m.qty}`).join(', '))}">${money2(l.reduce((s, m) => s + perTest(m.item) * m.qty, 0))}</span> <span class="text-xs text-slate-600">de Inventario</span>${link(`Cambiar (${l.length})`)}`;
+    return `<input type="number" min="0" step="0.5" id="cat-cost-${t.id}" aria-label="Costo de reactivo por prueba" value="${t.reagentCost || ''}" placeholder="0" class="w-20 px-2 py-1 rounded-lg border border-slate-300 text-sm text-right outline-none focus:ring-2 focus:ring-brand-600">${link('Tomar de Inventario')}`;
+  };
+  F.kitPick = function (testId) {
+    const t = state.catalog.find(x => x.id === testId), l = kits(), half = state.inventory.filter(i => i.category === 'Reactivo' && !i.packSize); if (!t) return;
+    const nuevo = `<button type="button" class="text-sm font-semibold text-brand-700 underline py-2" onclick="document.getElementById('fm-cancel').click();switchTab('inventory');openInventoryModal();document.getElementById('inv-category').value='Reactivo';Features.kitDraw()">Dar de alta un reactivo</button>`;
+    formModal(`Reactivos de ${t.name}`, `${l.length ? `<p class="text-sm text-slate-700 mb-2">Marque <strong>todos</strong> los que gasta este estudio y cuántas pruebas de cada uno.${t.reagentCost > 0 ? ` Reemplazan los ${money2(t.reagentCost)} escritos a mano.` : ''}</p>${l.map(i => kitRow('kp-kit', i.id, i.name, `${money2(perTest(i))} por prueba`, t.reagents && Number(t.reagents[i.id]))).join('')}` : '<p class="text-sm text-slate-700">Todavía no hay reactivos con precio de caja y número de pruebas.</p>'}
+      ${half.length ? `<p class="text-sm text-amber-900 mt-3">Falta decir cuántas pruebas dan: ${half.map(i => `<button type="button" class="underline font-semibold" onclick="document.getElementById('fm-cancel').click();switchTab('inventory');openInventoryModal('${esc(i.id)}')">${esc(i.name)}</button>`).join(', ')}.</p>` : ''}${nuevo}`, () => {
+      kitRows('kp-kit').forEach(([id, q]) => setKit(t, id, q)); saveState(); renderAll();
+      const c = C.studyCost(t, state.inventory); showToast(`${t.name}: material ${money2(c)}, ganancia ${money2((Number(t.price) || 0) - c)}.`);
+    });
+  };
+
   F.useSuggested = function (id, price) {
     const t = state.catalog.find(x => x.id === id); if (!t) return;
     openConfirmModal(`Nuevo precio: ${t.name}`, `Pasa de ${money(t.price)} a ${money(price)} para las órdenes nuevas. Las órdenes ya registradas no cambian.`, () => {

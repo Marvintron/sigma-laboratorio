@@ -323,7 +323,12 @@
       <li>Si casi todos salen mal, el problema no son los precios sino que <strong>faltan estudios</strong>: la app dice cuántos al mes hacen falta para cubrir el local.</li>
     </ul>
     <h3>Costo y ganancia</h3>
-    <p>En <strong>Costo reactivo</strong> escriba cuánto le cuesta el reactivo por estudio; el tubo se suma solo desde el inventario. Debajo sale la <strong>ganancia</strong> y su porcentaje (en rojo si pierde). Esto alimenta el reporte mensual.</p>
+    <p><strong>Ganancia = precio − reactivo − tubo o frasco.</strong> Sale debajo del costo, con su porcentaje (en rojo si pierde), y alimenta el reporte mensual.</p>
+    <ul>
+      <li><strong>Lo más exacto:</strong> toque <span class="btn">Tomar de Inventario</span> y marque los reactivos que gasta el estudio. El costo por prueba se calcula solo y cambia si cambia el precio de la caja. Vea <a href="#reactivos">cómo dar de alta un reactivo</a>.</li>
+      <li><strong>A mano:</strong> escriba cuánto cuesta el reactivo de una prueba. Así no se descuenta del inventario.</li>
+    </ul>
+    <p>Se usa uno u otro, nunca los dos. Por eso marque <strong>todos</strong> los reactivos del estudio. Si dice <em>solo tubo</em>, falta el costo del reactivo y la ganancia real es menor. No anote también los reactivos en Gastos: se restarían dos veces.</p>
     <h3>Rangos de referencia</h3>
     <p><span class="btn">Rangos</span> abre el editor del estudio: rango general o por sexo; para resultados de texto (Negativo, Reactivo…), el valor normal y las opciones separadas con <code>|</code>; <strong>Crít. bajo / Crít. alto</strong> (valores críticos); <strong>Nota (NOM)</strong>, el texto que sale bajo el resultado; y <span class="btn">Agregar parámetro</span>.</p>
     <div class="warn"><strong>Revise cada rango con el inserto de su reactivo y su equipo</strong> y ajústelo si es diferente. La NOM-007 pide que los intervalos correspondan a los métodos del laboratorio.</div>
@@ -355,6 +360,16 @@
       <li>Al editar un insumo puede poner su <strong>caducidad</strong>; el Resumen avisa 30 días antes.</li>
       <li>El número rojo junto al menú son los insumos bajo el mínimo.</li>
     </ul>
+    <h3 id="reactivos">¿Cómo doy de alta un reactivo?</h3>
+    <ol>
+      <li>Toque <span class="btn">Nuevo Insumo / Reactivo</span> y elija la categoría <strong>Reactivo</strong>.</li>
+      <li>Escriba el precio de la caja y cuántas pruebas da. Una caja de $1,500 para 100 pruebas cuesta <strong>$15 por prueba</strong>.</li>
+      <li>En <strong>Pruebas que hay</strong> cuente pruebas, no cajas: dos cajas llenas de 100 son 200.</li>
+      <li>Marque los estudios que lo usan, también los paquetes. Si un estudio gasta más de una prueba, cambie el número. La curva de glucosa, por ejemplo, puede gastar 3.</li>
+    </ol>
+    <p>Desde entonces cada orden descuenta el reactivo, y la calculadora dice cuántas <strong>cajas</strong> comprar. Con <span class="btn">+1 caja</span> registra una compra y con <span class="btn">-1</span> una prueba usada en control de calidad o repetida.</p>
+    <p>Si ya tenía un reactivo contado en cajas, la tabla dice <strong>Falta decir cuántas pruebas da</strong>. Tóquelo y escriba el número: la app convierte las cajas en pruebas.</p>
+    <p>Si manda una muestra a otro laboratorio, su reactivo no se gastó: corrija las pruebas que hay al editarlo.</p>
     <h3>Cuánto comprar y cuándo</h3>
     <p>La tabla <strong>Calculadora de Consumo</strong> dice, por insumo: uso por día, para cuántos días alcanza, la fecha límite para pedir y cuánto comprar.</p>
     <ul>
