@@ -100,7 +100,16 @@
     <h3>Datos del laboratorio</h3>
     <p>En <span class="menu">Configuración y Datos</span> revise nombre del laboratorio, Responsable Sanitario, <strong>número de cédula profesional</strong>, dirección y teléfono, y presione <span class="btn">Guardar Configuración</span>. Salen en todos los reportes.</p>
     <h3>Probar con pacientes de demostración</h3>
-    <p><span class="btn">Cargar pacientes de demostración</span> (en <span class="menu">Configuración y Datos</span>) agrega unos 30 pacientes con 12 meses de visitas, pagos, adeudos y recordatorios. Sirve para ver el Resumen, el reporte mensual, las gráficas de Pacientes y el Historial PDF; por ejemplo, una paciente diabética cuya glucosa baja de 182 a 131. Solo se carga si aún no hay pacientes reales.</p>
+    <p>En <span class="menu">Configuración y Datos</span> elija un <strong>laboratorio de ejemplo</strong> y toque <span class="btn">Cargar pacientes de demostración</span>. Puede cambiar de uno a otro; cada uno reemplaza al anterior. Solo se cargan si aún no hay pacientes reales.</p>
+    <table>
+      <tr><th>Ejemplo</th><th>Para ver</th></tr>
+      <tr><td>Completo</td><td>Todas las funciones: un año, un brote de dengue, un control que se desvía y pacientes difíciles.</td></tr>
+      <tr><td>Recién abierto (3 semanas)</td><td>Cómo se ve al principio, cuando la app todavía está aprendiendo.</td></tr>
+      <tr><td>Dos meses</td><td>Los primeros cálculos, con rango amplio.</td></tr>
+      <tr><td>Estable</td><td>Un año parejo, casi sin avisos.</td></tr>
+      <tr><td>Por temporada</td><td>Dos años con mucho dengue de agosto a octubre.</td></tr>
+      <tr><td>Bajó de golpe</td><td>El aviso de caída y las compras ajustadas al nivel nuevo.</td></tr>
+    </table>
     <p><em>Prueba técnica de sincronización</em> es otra cosa: revisa la sincronización sobre una copia y no agrega nada.</p>
     <h3>Empezar con datos reales</h3>
     <p><span class="btn">Limpiar Datos de Prueba (Salir del Modo Demo)</span> borra órdenes, pagos y movimientos de inventario y deja las existencias en 0. Conserva catálogo, insumos y configuración. Antes de borrar guarda una copia de seguridad; si cancela la copia, no borra nada. Después registre sus existencias reales en <span class="menu">Inventario e Insumos</span> como <em>Entrada</em>.</p>
@@ -267,11 +276,11 @@
     <h3>Cuánto comprar y cuándo</h3>
     <p>La tabla <strong>Calculadora de Consumo</strong> dice, por insumo: uso por día, para cuántos días alcanza, la fecha límite para pedir y cuánto comprar.</p>
     <ul>
-      <li><strong>Uso por día</strong> sale de las últimas 12 semanas. Las semanas recientes cuentan más, así que si sube el trabajo la cifra sube pronto.</li>
-      <li>Con más de un año de datos, se ajusta por temporada: si el año pasado en estas fechas se usó el doble (por ejemplo, dengue en verano), pide más. Aparece como "temporada ×1.8".</li>
+      <li><strong>Uso por día:</strong> la app prueba varios métodos con sus semanas pasadas y usa el que menos falla. La etiqueta dice qué tan confiable es, y entre paréntesis va el rango probable.</li>
+      <li><strong>Insumo nuevo:</strong> las primeras 4 semanas no calcula; sugiere comprar según su mínimo. Si ya sabe cuánto gastará, edite el insumo y escriba <em>Uso esperado al mes</em>.</li>
       <li><strong>Pedir a más tardar</strong> descuenta los días que tarda el proveedor. Póngalos al editar el insumo en <em>Días que tarda el proveedor en entregar</em> (si lo deja vacío, usa 3).</li>
       <li>Si el lote caduca antes de usarse, la parte que caducará no cuenta como existencia y se avisa "N caducarán sin usarse".</li>
-      <li><em>Semanal / Mensual</em> elige para cuántos días comprar; <em>Margen</em> agrega un extra de seguridad.</li>
+      <li><em>Semanal / Mensual</em> elige para cuántos días comprar; <em>Reserva automática</em> agrega más a los insumos de uso disparejo y a los que tardan en llegar. También puede elegir un margen fijo.</li>
     </ul>
   </section>
 
@@ -441,6 +450,27 @@
       <li>Si un historial mezcla edades que no coinciden (por ejemplo 8 y 41 años), en Pacientes sale un aviso con el botón <span class="btn">Separar en 2 pacientes</span>.</li>
       <li><strong>Teléfono:</strong> debe tener 10 dígitos, porque es el WhatsApp de los resultados. Puede escribirlo con espacios o con +52. Si el paciente no tiene, use el de un familiar.</li>
     </ul>
+  </section>
+
+  <section id="predicciones">
+    <h3>Predicciones y avisos</h3>
+    <p>Están en <span class="menu">Resumen</span>. Se calculan en su equipo, sin internet, y no envían datos a nadie. Son una ayuda para planear; usted decide.</p>
+    <ul>
+      <li><strong>Órdenes en los próximos 30 días:</strong> una cifra y un rango. Fíjese más en el rango.</li>
+      <li><strong>Cambios reales:</strong> avisa solo cuando una subida o bajada es más grande que lo que pasa por casualidad.</li>
+      <li><strong>Estudios que se piden juntos:</strong> ideas para paquetes.</li>
+      <li><strong>Control de calidad:</strong> avisa cuando un control sube o baja poco a poco y se acerca al límite. No sustituye las reglas de Westgard.</li>
+    </ul>
+    <h3>¿Por qué al principio no predice?</h3>
+    <p>Porque con pocos datos se equivocaría mucho. Va activando funciones conforme aprende:</p>
+    <table>
+      <tr><th>Tiempo de uso</th><th>Qué hace</th></tr>
+      <tr><td>Menos de 4 semanas</td><td>No da cifras. Las compras se guían por el mínimo de cada insumo.</td></tr>
+      <tr><td>4 a 12 semanas</td><td>Cálculo <em>preliminar</em>, con rango amplio.</td></tr>
+      <tr><td>Desde 12 semanas</td><td>Se pone a prueba: esconde semanas pasadas, las calcula y dice cuánto suele fallar.</td></tr>
+      <tr><td>Desde 4 meses</td><td>Distingue cambios reales de la casualidad.</td></tr>
+      <tr><td>Desde 16 meses</td><td>Puede reconocer temporadas.</td></tr>
+    </table>
   </section>
 
   <section id="papanicolaou">

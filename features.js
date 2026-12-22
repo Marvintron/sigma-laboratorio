@@ -1043,22 +1043,40 @@
 
   // ==================== 12. PACIENTES DE DEMOSTRACIÓN ====================
   // Deterministic ids (SIG-YYYY-DEMO-NNN, pay_demo_N, mov_demo_N): loading twice updates instead of duplicating.
+  // Example labs. Each one shows a different situation for the forecasts; 'completo' shows every feature.
+  const DEMOS = {
+    completo: { label: 'Completo: un año, para ver todas las funciones', hint: 'Crece de 25 a 45 órdenes al mes, con un brote de dengue, un control de calidad que se desvía y pacientes con datos difíciles.', days: 364, rate: m => 25 + (11 - m) * 1.8, full: true },
+    nuevo: { label: 'Recién abierto: 3 semanas', hint: 'Así se ve al principio: la app dice que está aprendiendo y compra por el mínimo, sin inventar números.', days: 20, rate: () => 45 },
+    inicio: { label: 'Dos meses: cálculo preliminar', hint: 'Ya calcula, pero con un rango amplio y sin haberse puesto a prueba.', days: 58, rate: () => 40 },
+    estable: { label: 'Estable: un año igual', hint: 'Unas 40 órdenes al mes. Casi no debe haber avisos: las subidas y bajadas son casualidad.', days: 364, rate: () => 40 },
+    temporada: { label: 'Por temporada: dos años', hint: 'Mucho más trabajo y dengue de agosto a octubre. Con dos años la app puede reconocer la temporada.', days: 729, rate: (m, month) => month >= 8 && month <= 10 ? 85 : 35, rainy: true },
+    caida: { label: 'Bajó de golpe: hace 5 semanas', hint: 'De unas 60 órdenes al mes a unas 18. La app debe avisar y dejar de comprar para el nivel anterior.', days: 364, rate: () => 60, drop: 35 }
+  };
+  F.demoHint = function () {
+    const el = $('demo-kind'); if (!el) return;
+    if (!el.options.length) el.innerHTML = Object.entries(DEMOS).map(([k, d]) => `<option value="${k}">${esc(d.label)}</option>`).join('');
+    $('demo-hint').textContent = DEMOS[el.value].hint;
+  };
   F.loadShowcase = function () {
+    const kind = DEMOS[$('demo-kind')?.value] ? $('demo-kind').value : 'completo';
     const real = state.orders.filter(o => !/-DEMO-/.test(o.id));
     if (real.length) { showToast(`Ya hay ${real.length} orden(es) reales en este equipo. La demostración solo se carga en un equipo sin pacientes reales.`, 'warning'); return; }
     openConfirmModal('Cargar pacientes de demostración',
-      'Se agregarán pacientes de ejemplo con 12 meses de visitas, resultados, pagos y movimientos de inventario. Cuando termines de probar, usa "Limpiar Datos de Prueba" para borrarlos.',
+      `${DEMOS[kind].label}. Reemplaza la demostración anterior, si hay una. Cuando termines de probar, usa "Limpiar Datos de Prueba" para borrar todo.`,
       () => {
-        const d = buildShowcase();
-        const put = (col, recs) => recs.forEach(r => { const i = state[col].findIndex(x => x.id === r.id); if (i >= 0) state[col][i] = r; else state[col].push(r); });
-        put('orders', d.orders); put('payments', d.payments); put('movements', d.movements); put('qcControls', d.qcControls); put('qcRuns', d.qcRuns); put('expenses', d.expenses);
+        const isDemo = { orders: r => /-DEMO-/.test(r.id), payments: r => /^pay_demo_/.test(r.id) || /-DEMO-/.test(r.orderId || ''), movements: r => /^mov_demo_/.test(r.id), qcControls: r => /^qc_demo_/.test(r.id), qcRuns: r => /^qcr_demo_/.test(r.id), expenses: r => /^exp_demo_/.test(r.id) };
+        const d = buildShowcase(kind);
+        Object.keys(isDemo).forEach(col => { state[col] = (state[col] || []).filter(r => !isDemo[col](r)).concat(d[col]); });
+        C.recomputeStock(state);
         state.orders.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id));
+        state.selectedOrderId = null; F.invalidatePaid();
         saveState(); renderAll();
-        showToast(`Listo: ${d.orders.length} órdenes de ${d.patients} pacientes de demostración. Mira Resumen, Pacientes y Recordatorios.`);
+        showToast(`Listo: ${d.orders.length} órdenes de ${d.patients} pacientes de demostración. Mira Resumen e Inventario.`);
       });
   };
 
-  function buildShowcase() {
+  function buildShowcase(kind) {
+    const SC = DEMOS[kind] || DEMOS.completo;
     let seed = 20261217; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     const pick = a => a[Math.floor(rnd() * a.length)];
     const ago = n => { const x = new Date(); x.setDate(x.getDate() - n); return localDateStr(x); };
@@ -1091,14 +1109,16 @@
     const LAST = ['García', 'López', 'Pérez', 'González', 'Rodríguez', 'Flores', 'Torres', 'Domínguez', 'Castillo', 'Romero', 'Herrera', 'Medina', 'Aguilar', 'Vargas', 'Reyes', 'Cortés',
       'Mendoza', 'Silva', 'Navarro', 'Ríos', 'Luna', 'Campos', 'Hernández', 'Martínez', 'Sánchez', 'Ramírez', 'Cruz', 'Morales', 'Jiménez', 'Ortiz', 'Gutiérrez', 'Chávez', 'Ramos',
       'Ruiz', 'Álvarez', 'Contreras', 'Landa', 'Murrieta', 'Bárcenas', 'Utrera'];
+    if (!SC.full) P.length = 0; // the story patients belong to the full demo only
     const usedPhones = new Set(P.map(x => x[3]));
     const newPhone = () => { let ph; do ph = '228' + String(1000000 + Math.floor(rnd() * 8999999)); while (usedPhones.has(ph)); usedPhones.add(ph); return ph; };
     const newAge = () => { const r = rnd(); return r < 0.1 ? 1 + Math.floor(rnd() * 12) : r < 0.25 ? 13 + Math.floor(rnd() * 12) : r < 0.75 ? 25 + Math.floor(rnd() * 35) : 60 + Math.floor(rnd() * 30); };
     const pool = [];
-    for (let m = 11; m >= 0; m--) {
-      const count = Math.round(25 + (11 - m) * 1.8 + rnd() * 5);
+    for (let m = Math.ceil((SC.days + 1) / 30.4) - 1; m >= 0; m--) {
+      const month = Number(ago(Math.round(m * 30.4 + 15)).slice(5, 7)), count = Math.round(SC.rate(m, month) + rnd() * 5);
       for (let k = 0; k < count; k++) {
-        const days = Math.min(364, Math.floor(m * 30.4 + rnd() * 30.4)) + 1;
+        const days = Math.floor(m * 30.4 + rnd() * 30.4) + 1;
+        if (days > SC.days || (SC.drop && days <= SC.drop && rnd() < 0.7)) continue;
         const back = pool.filter(x => x.firstDays > days + 20);
         let who;
         if (back.length && rnd() < 0.3) who = pick(back);
@@ -1107,7 +1127,7 @@
           who = { row: [`${f} ${pick(LAST)} ${pick(LAST)}`, sx === 'F' ? 'Femenino' : 'Masculino', age, newPhone(), [], rnd() < 0.4 ? { weight: age < 13 ? 12 + age * 3 : 52 + Math.floor(rnd() * 40), height: age < 13 ? 80 + age * 6 : 150 + Math.floor(rnd() * 30) } : {}], firstDays: days };
           pool.push(who); P.push(who.row);
         }
-        let tests = pick(SINGLE);
+        let tests = SC.rainy && month >= 8 && month <= 10 && rnd() < 0.45 ? ['dengue', 'bh'] : pick(SINGLE);
         if (who.row[1] === 'Masculino') tests = tests.filter(t => !['pap', 'embarazo_orina', 'hcg'].includes(t));
         else tests = tests.filter(t => t !== 'psa');
         if (!tests.length) tests = ['bh'];
@@ -1116,7 +1136,8 @@
     }
     // ---- Messy cases a real lab sees. They test that the app keeps different people apart and survives missing data.
     // [name, sex, age, phone, visits, clinical, extra{colonia, cp}]  visit opts: {cancel, unpaid, pending}
-    P.push(
+    if (SC.full) for (let k = 0; k < 14; k++) P.push([`${pick(FIRST)[0]} ${pick(LAST)} ${pick(LAST)}`, 'Femenino', newAge(), newPhone(), [[2 + k * 2, ['dengue', 'bh'], {}]], {}]); // outbreak in the last month
+    if (SC.full) P.push(
       ['María García López', 'Femenino', 34, '2281110001', [[200, ['bh'], {}], [40, ['glucosa'], {}]], {}, { colonia: 'El Castillo', cp: '91196' }],
       ['María García López', 'Femenino', 67, '2281110002', [[150, ['qs6'], {}], [10, ['lipidos'], {}]], {}, { colonia: 'Coatepec Centro', cp: '91500' }],
       ['Juan Pérez Hernández', 'Masculino', 41, '', [[300, ['glucosa'], {}]], {}, { colonia: 'Briones', cp: '91197' }],
@@ -1141,7 +1162,6 @@
     visits.sort((a, b) => b.days - a.days);
     const orders = [], payments = [], movements = [];
     const counters = {};
-    state.inventory.forEach((it, i) => movements.push({ id: 'mov_demo_in_' + it.id, date: new Date(Date.now() - 380 * 86400000).toISOString(), itemId: it.id, itemName: it.name, qty: 150, type: 'entrada', device: 'Demostración', reason: 'Compra inicial (demostración)' }));
     visits.forEach((v, idx) => {
       const date = ago(v.days), year = date.slice(0, 4);
       counters[year] = (counters[year] || 0) + 1;
@@ -1166,21 +1186,30 @@
       tests.forEach((t, k) => { const c = byId(t).consumable; const it = state.inventory.find(i => i.id === c);
         if (it) movements.push({ id: `mov_demo_${idx}_${k}`, date: date + 'T10:00:00.000Z', itemId: it.id, itemName: it.name, qty: 1, type: 'salida', device: 'Demostración', reason: `Orden ${id} (demostración)` }); });
     });
-    // Two control materials with 20 daily runs; the glucose control ends with a 1-2s warning to show the rules.
+    // Purchases: opening stock, then a delivery each time an item gets close to its minimum.
+    state.inventory.forEach(it => {
+      const outs = movements.filter(m => m.itemId === it.id), min = Number(it.min) || 10; let bal = min * 3, n = 0;
+      const buy = (date, qty, reason) => movements.push({ id: `mov_demo_in_${it.id}_${n++}`, date, itemId: it.id, itemName: it.name, qty, type: 'entrada', device: 'Demostración', reason });
+      buy(ago(SC.days + 1) + 'T09:00:00.000Z', bal, 'Compra inicial (demostración)');
+      outs.forEach(m => { bal -= m.qty; if (bal < min * 0.8) { buy(m.date.slice(0, 10) + 'T18:00:00.000Z', min * 2, 'Compra (demostración)'); bal += min * 2; } });
+    });
+    // Three control materials with 20 daily runs; the glucose control ends with a 1-2s warning to show the rules.
     const qcControls = [{ id: 'qc_demo_gluc_n1', analyte: 'Glucosa', level: 'N1', lot: 'DEMO-24', mean: 95, sd: 3, unit: 'mg/dL' },
-      { id: 'qc_demo_col_n1', analyte: 'Colesterol Total', level: 'N1', lot: 'DEMO-24', mean: 180, sd: 6, unit: 'mg/dL' }];
+      { id: 'qc_demo_col_n1', analyte: 'Colesterol Total', level: 'N1', lot: 'DEMO-24', mean: 180, sd: 6, unit: 'mg/dL' },
+      { id: 'qc_demo_creat_n1', analyte: 'Creatinina', level: 'N1', lot: 'DEMO-24', mean: 1, sd: 0.05, unit: 'mg/dL' }];
     const qcRuns = [];
-    qcControls.forEach(c => { for (let d = 19; d >= 0; d--) {
-      const z = c.id === 'qc_demo_gluc_n1' && d === 0 ? 2.3 : (rnd() + rnd() + rnd() - 1.5) * 1.1;
-      qcRuns.push({ id: `qcr_demo_${c.id.slice(8)}_${d}`, controlId: c.id, date: ago(d), value: Math.round((c.mean + z * c.sd) * 10) / 10, t: 0, by: 'DEMO' }); } });
+    qcControls.forEach(c => { for (let d = Math.min(19, SC.days); d >= 0; d--) {
+      // Creatinine climbs a little every day but breaks no Westgard rule yet: only the drift warning sees it.
+      const z = c.id === 'qc_demo_creat_n1' && SC.full ? -1.3 + (19 - d) * 0.125 + (rnd() - 0.5) * 0.4 : c.id === 'qc_demo_gluc_n1' && d === 0 ? 2.3 : (rnd() + rnd() + rnd() - 1.5) * 1.1;
+      qcRuns.push({ id: `qcr_demo_${c.id.slice(8)}_${d}`, controlId: c.id, date: ago(d), value: Math.round((c.mean + z * c.sd) * (c.sd < 1 ? 1000 : 10)) / (c.sd < 1 ? 1000 : 10), t: 0, by: 'DEMO' }); } });
     // Running costs: rent and services every month for the last 13 months, electricity every two months, a few gasoline loads.
-    const m0 = ago(395).slice(0, 7), expenses = [
+    const m0 = ago(Math.min(395, SC.days + 10)).slice(0, 7), expenses = [
       { id: 'exp_demo_renta', kind: 'monthly', category: 'Renta', amount: 4500, from: m0, note: 'Local', dueDay: Number(ago(-3).slice(8, 10)) },
       { id: 'exp_demo_agua', kind: 'monthly', category: 'Agua', amount: 180, from: m0 },
       { id: 'exp_demo_net', kind: 'monthly', category: 'Internet y teléfono', amount: 399, from: m0 },
       { id: 'exp_demo_contador', kind: 'monthly', category: 'Impuestos y contador', amount: 600, from: m0 }];
-    for (let d = 380; d >= 0; d -= 60) expenses.push({ id: 'exp_demo_luz_' + d, kind: 'once', months: 2, category: 'Luz', amount: 1200 + Math.round(rnd() * 500), date: ago(d), note: 'Recibo CFE bimestral' });
-    for (let d = 350; d >= 0; d -= 14) expenses.push({ id: 'exp_demo_gas_' + d, kind: 'once', category: 'Gasolina y transporte', amount: 250 + Math.round(rnd() * 150), date: ago(d) });
+    for (let d = Math.min(380, SC.days); d >= 0; d -= 60) expenses.push({ id: 'exp_demo_luz_' + d, kind: 'once', months: 2, category: 'Luz', amount: 1200 + Math.round(rnd() * 500), date: ago(d), note: 'Recibo CFE bimestral' });
+    for (let d = Math.min(350, SC.days); d >= 0; d -= 14) expenses.push({ id: 'exp_demo_gas_' + d, kind: 'once', category: 'Gasolina y transporte', amount: 250 + Math.round(rnd() * 150), date: ago(d) });
     return { orders, payments, movements, qcControls, qcRuns, expenses, patients: P.length };
   }
 
@@ -1395,6 +1424,7 @@
             <div><label class="block text-xs text-slate-600">Valor (${esc(sel.unit || '')})</label><input id="qc-value" type="number" step="any" class="${inp} w-24"></div>
             <button class="${BTN} bg-brand-700 text-white" onclick="Features.qcAddRun()">Registrar corrida</button>
           </div></div>
+        ${(() => { const d = C.qcDrift(qcRunsOf(sel.id).map(x => x.value), Number(sel.mean), Number(sel.sd)); return d ? `<p class="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-900 mb-2"><i class="fa-solid fa-arrow-trend-up mr-1"></i>${F.driftText(sel, d)}</p>` : ''; })()}
         ${ljChart(sel)}
         <div id="qc-runs" class="mt-3 max-h-64 overflow-y-auto">${F.qcEvaluate(sel).slice(-15).reverse().map(e => `<div class="flex items-center gap-3 border-t border-slate-100 py-1.5 text-xs">
           <span class="font-mono shrink-0">${esc(e.r.date)}</span><span class="font-semibold shrink-0 w-20">${esc(String(e.r.value))} ${esc(sel.unit || '')}</span>
@@ -1462,6 +1492,43 @@
       </tbody></table></div>
       ${hasPrev ? '' : '<p class="text-xs text-slate-500 mt-2">La comparación con el año anterior aparece cuando haya datos de hace más de 12 meses.</p>'}`;
   };
+  // ==================== PREDICCIONES Y AVISOS (v3.20) ====================
+  F.METHOD_TEXT = { ponderado: 'las semanas recientes pesan más', promedio: 'promedio simple', lineal: 'línea de crecimiento', holt: 'promedio con crecimiento', temporada: 'temporada del año pasado', reciente: 'nivel nuevo: últimas 4 semanas', esperado: 'parte del uso esperado que usted escribió' };
+  const pct = v => Math.round(v * 100) + '%';
+  const trust = f => f.error <= 0.2 ? ['bg-emerald-100 text-emerald-800', 'Confiable'] : f.error <= 0.35 ? ['bg-amber-100 text-amber-800', 'Aproximado'] : ['bg-rose-100 text-rose-800', 'Varía mucho'];
+  F.forecastBadge = function (f) {
+    const b = f.method === 'reciente' ? ['bg-amber-100 text-amber-800', 'Cambió de golpe'] : f.stage === 'listo' ? [trust(f)[0], `${trust(f)[1]} · suele fallar ${pct(f.error)}`]
+      : f.stage === 'aprendiendo' ? ['bg-sky-100 text-sky-800', f.weeks < 12 ? `Preliminar · faltan ${f.weeksToGo} semana(s)` : 'Preliminar · se usa poco']
+      : ['bg-slate-100 text-slate-700', f.weeks < 4 ? `Aprendiendo · ${f.weeks} de 4 semanas` : 'Se usa muy poco para calcular'];
+    return `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-lg ${b[0]}">${b[1]}</span>`;
+  };
+  F.renderInsights = function () {
+    const el = $('insights-report'); if (!el) return;
+    const live = state.orders.filter(o => !C.isCancelled(o) && o.date), T = today();
+    if (!live.length) { el.innerHTML = '<p class="text-sm text-slate-500">Aparecen cuando registre órdenes. La primera predicción sale a las 4 semanas.</p>'; return; }
+    const f = C.autoForecast(C.weeklySeries(live.map(o => ({ date: o.date, qty: 1 })), T), 30 / 7), m = 30 / 7, r = v => Math.round(v * m);
+    const ch = C.recentChanges(state.orders, state.catalog, T), pairs = C.studyPairs(state.orders, state.catalog).slice(0, 4);
+    const drift = (state.qcControls || []).map(c => ({ c, d: C.qcDrift(qcRunsOf(c.id).map(x => x.value), Number(c.mean), Number(c.sd)) })).filter(x => x.d);
+    const days = Math.max(0, Math.round((Date.parse(T) - Date.parse(live.reduce((a, o) => o.date < a ? o.date : a, T))) / 86400000));
+    const steps = [[28, 'Primer cálculo, con rango amplio'], [84, 'La app se pone a prueba y dice cuánto falla'], [120, 'Avisa si un cambio es real o casualidad'], [476, 'Puede reconocer temporadas']];
+    const box = (title, body) => `<div class="border border-slate-200 rounded-xl p-4"><h4 class="text-sm font-bold text-slate-900 mb-1">${title}</h4>${body}</div>`;
+    const p = t => `<p class="text-sm text-slate-700">${t}</p>`, small = t => `<p class="text-xs text-slate-500 mt-1">${t}</p>`;
+    const change = (name, x) => `<li class="text-sm ${x.verdict === 'sube' ? 'text-emerald-800' : 'text-rose-800'}">${x.verdict === 'sube' ? '↑' : '↓'} <strong>${esc(name)}</strong>: ${x.count}; lo normal es de ${x.lo} a ${x.hi}</li>`;
+    const moved = (ch.orders.verdict === 'sube' || ch.orders.verdict === 'baja' ? change('Total de órdenes', ch.orders) : '') + ch.studies.map(s => change(s.name, s)).join('');
+    el.innerHTML = `<div class="grid md:grid-cols-2 gap-3">
+      ${box('Órdenes en los próximos 30 días', f.weekly === null
+        ? p('Todavía no hay datos suficientes para calcular.') + small(`Lleva ${f.weeks} de 4 semanas completas. Mientras tanto, el inventario se guía por sus mínimos.`)
+        : `<p class="text-2xl font-extrabold text-brand-700">≈ ${r(f.weekly)} <span class="text-sm font-semibold text-slate-600">entre ${r(f.lo)} y ${r(f.hi)}</span></p>${F.forecastBadge(f)}` + small(`Método: ${F.METHOD_TEXT[f.method]}.`) +
+          (f.lastCheck ? small(`Prueba: escondiendo las últimas 4 semanas, calculó ${f.lastCheck.predicted} y fueron ${f.lastCheck.actual}.`) : small('Aún no se ha puesto a prueba: tómelo como una idea.')))}
+      ${box('Cambios reales en los últimos 30 días', ch.orders.verdict === 'sin-datos' ? p('Se necesitan unos 4 meses de órdenes para distinguir un cambio real de la casualidad.')
+        : moved ? `<ul class="space-y-1">${moved}</ul>` : p(`Nada fuera de lo normal. Fueron ${ch.orders.count} órdenes; lo normal es de ${ch.orders.lo} a ${ch.orders.hi}.`))}
+      ${box('Estudios que se piden juntos', pairs.length ? `<ul class="space-y-1">${pairs.map(x => `<li class="text-sm text-slate-700"><strong>${esc(x.nameA)}</strong> + <strong>${esc(x.nameB)}</strong>: ${x.together} veces · por separado ${money(x.price)}</li>`).join('')}</ul>` + small('Podrían ser un paquete.') : p('Todavía no hay estudios que se pidan juntos con claridad.'))}
+      ${box('Control de calidad', drift.length ? `<ul class="space-y-1">${drift.map(x => `<li class="text-sm text-amber-800">${F.driftText(x.c, x.d)}</li>`).join('')}</ul>` : p((state.qcControls || []).length ? 'Ningún control se está desviando poco a poco.' : 'Sin controles registrados.'))}
+      </div>
+      ${days < 476 ? `<div class="mt-3 rounded-xl bg-slate-50 p-4"><h4 class="text-sm font-bold text-slate-900 mb-1">La app aprende con el tiempo</h4><ul class="grid sm:grid-cols-2 gap-1">${steps.map(([d, t]) => `<li class="text-xs ${days >= d ? 'text-emerald-800' : 'text-slate-600'}"><i class="fa-solid ${days >= d ? 'fa-circle-check' : 'fa-hourglass-half'} mr-1"></i>${t} <span class="text-slate-500">${days >= d ? 'activo' : `en ${d - days > 60 ? Math.round((d - days) / 30) + ' meses' : (d - days) + ' días'}`}</span></li>`).join('')}</ul></div>` : ''}
+      ${Object.keys(f.scores).length ? `<details class="mt-3"><summary class="text-xs font-semibold text-brand-700 cursor-pointer">Cómo le fue a cada método con sus órdenes</summary><table class="text-xs mt-2"><tbody>${Object.entries(f.scores).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<tr><td class="pr-4 py-0.5 ${k === f.method ? 'font-bold' : ''}">${F.METHOD_TEXT[k]}${k === f.method ? ' (en uso)' : ''}</td><td>falla ${pct(v)}</td></tr>`).join('')}</tbody></table><p class="text-xs text-slate-500 mt-1">Solo se cambia de método cuando otro falla claramente menos, para no saltar por casualidad.</p></details>` : ''}`;
+  };
+  F.driftText = (c, d) => `<strong>${esc(c.analyte)} ${esc(c.level || '')}</strong> ${d.dir} poco a poco en las últimas ${d.runs} corridas. ${d.runsToLimit ? `Si sigue así, llega a ±2 DE en unas ${d.runsToLimit} corrida(s).` : 'Ya está en ±2 DE.'} Revise calibración, lote y reactivo.`;
   F.trendsCSV = function () {
     const t = trends();
     const rows = [['Estudio', ...t.months, 'Total', 'Mismos meses año anterior', 'Cambio %', 'Pico'],
@@ -2469,7 +2536,7 @@
     run('Caja', renderCash, 'cash-content'); run('Pacientes', renderPatients, 'patients-list'); run('Caducidad', renderExpiryAlerts);
     run('Médicos', renderDoctorReport, 'doctor-report'); run('Configuración', renderSettingsExtras); run('Reporte mensual', renderMonthly, 'monthly-report');
     run('Seguimiento', renderFollowUps); run('Calidad', F.renderQC); run('Normas', F.fillNomSettings); run('Duplicados', F.renderDuplicates);
-    run('Tendencias', F.renderTrends, 'trends-report'); run('Respaldo', F.renderBackupBanner); run('Copias', renderSnapshots); run('Promociones', F.renderPromoSettings);
+    run('Predicciones', F.renderInsights, 'insights-report'); run('Demostración', F.demoHint); run('Tendencias', F.renderTrends, 'trends-report'); run('Respaldo', F.renderBackupBanner); run('Copias', renderSnapshots); run('Promociones', F.renderPromoSettings);
     run('Colonias', F.renderZones, 'zones-report'); run('Colonias', F.fillColonias, 'pos-catalog-grid'); run('Familia', F.familyHint, 'pos-catalog-grid');
     run('Gastos', F.renderExpenses, 'exp-root'); run('Hoy', F.renderToday); run('Precios', F.renderPriceCheck, 'price-check'); run('Logo', F.renderLogoPicker); run('Logo', F.applyLogo);
   };

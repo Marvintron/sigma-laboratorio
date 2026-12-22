@@ -432,31 +432,83 @@
     eq(C.findDuplicateOrders([a, b, c]), [], 'dismissed by the user');
   });
   const mov = (daysAgo, qty, type) => ({ id: 'm' + daysAgo + type + qty, itemId: 'tube', qty, type: type || 'salida', date: new Date(Date.UTC(2026, 11, 18, 12) - daysAgo * 86400000).toISOString() });
-  test('forecast: steady use of 2 a day, 10 in stock, 3 days delivery → 5 days left, order in 2 days', () => {
-    const m = []; for (let d = 0; d < 84; d++) m.push(mov(d, 2));
-    const f = C.forecastItem(m, 'tube', { today: '2026-12-18', horizon: 30, leadDays: 3, stock: 10 });
-    eq([f.daily, f.daysLeft, f.orderBy, f.toBuy, f.seasonal], [2, 5, '2026-12-20', 56, false]);
+  const TODAY = '2026-12-19', P = (m, o) => C.predictItem(m, 'tube', Object.assign({ today: TODAY, horizon: 30, leadDays: 0, stock: 0 }, o)); // mov(0) = yesterday, the last complete day
+  test('forecast: steady use of 2 a day, 10 in stock → 5 days left; fixed margin adds to the purchase', () => {
+    const m = []; for (let d = 0; d < 140; d++) m.push(mov(d, 2));
+    const f = P(m, { leadDays: 3, stock: 10, bufferPct: 0 });
+    eq([f.daily, f.daysLeft, f.orderBy, f.toBuy, f.stage], [2, 5, '2026-12-21', 56, 'listo']);
+    ok(P(m, { bufferPct: 20 }).toBuy > P(m, { bufferPct: 0 }).toBuy, 'margin must raise the purchase');
+    eq(C.predictItem([], 'tube', { today: TODAY, horizon: 30, stock: 5 }).daysLeft, null, 'no use → no estimate');
   });
-  test('forecast: recent weeks weigh more than old ones; buffer adds margin', () => {
-    const m = []; for (let d = 0; d < 84; d++) m.push(mov(d, d < 14 ? 4 : 1));
-    const f = C.forecastItem(m, 'tube', { today: '2026-12-18', horizon: 7, leadDays: 0, stock: 0, bufferPct: 0 });
-    ok(f.daily > 2 && f.daily < 4, 'weighted toward recent 4/day, got ' + f.daily);
-    const g = C.forecastItem(m, 'tube', { today: '2026-12-18', horizon: 7, leadDays: 0, stock: 0, bufferPct: 20 });
-    ok(g.toBuy > f.toBuy, 'buffer must raise the purchase');
-    eq(C.forecastItem([], 'tube', { today: '2026-12-18', horizon: 30, stock: 5 }).daysLeft, null, 'no use → no estimate');
-  });
-  test('forecast: stock that expires before it is used does not count; seasonal peak raises demand', () => {
-    const m = []; for (let d = 0; d < 84; d++) m.push(mov(d, 2));
-    const f = C.forecastItem(m, 'tube', { today: '2026-12-18', horizon: 30, leadDays: 0, stock: 40, expiry: '2026-12-28' });
+  test('forecast: stock that expires before it is used does not count', () => {
+    const m = []; for (let d = 0; d < 140; d++) m.push(mov(d, 2));
+    const f = P(m, { stock: 40, expiry: '2026-12-29', bufferPct: 0 });
     eq([f.usable, f.expiringUnused, f.daysLeft], [20, 20, 10], 'current lot lasts until it expires');
-    const slow = C.forecastItem([mov(0, 1), mov(200, 1), mov(380, 1)], 'tube', { today: '2026-12-18', horizon: 30, leadDays: 3, stock: 50, expiry: '2026-12-27' });
-    eq([slow.daysLeft, slow.orderBy], [9, '2026-12-24'], 'slow item: lasts until expiry, order 3 days before');
-    const few = []; for (let d = 0; d < 400; d += 5) few.push(mov(d, 1)); few.push(mov(350, 3));
-    const fs = C.forecastItem(few, 'tube', { today: '2026-12-18', horizon: 30, leadDays: 0, stock: 0 });
-    ok(fs.factor > 0.8 && fs.factor < 1.25, 'a few units are not a season, factor ' + fs.factor);
-    const y = []; for (let d = 0; d < 400; d++) y.push(mov(d, d >= 335 && d < 365 ? 6 : 2));
-    const s = C.forecastItem(y, 'tube', { today: '2026-12-18', horizon: 30, leadDays: 0, stock: 0 });
-    ok(s.seasonal && s.factor > 1.5, 'same month last year was 3x busier, factor ' + s.factor);
+  });
+  test('safety stock: automatic, larger for erratic items than for steady ones, zero lead = none', () => {
+    const steady = [], erratic = [];
+    for (let d = 0; d < 140; d++) { steady.push(mov(d, 2)); if (d % 21 === 0) erratic.push(mov(d, 42)); }
+    const a = P(steady, { leadDays: 4 }), b = P(erratic, { leadDays: 4 });
+    ok(a.safety >= 1 && b.safety > a.safety * 1.5, `steady ${a.safety}, erratic ${b.safety}`);
+    eq(P(steady, { leadDays: 0 }).safety, 0);
+  });
+  test('linear regression: worked example 30,34,33,39,44 → 26.1 + 3.3x', () => {
+    const r = C.linReg([30, 34, 33, 39, 44]);
+    eq([Math.round((r.a - r.b) * 10) / 10, Math.round(r.b * 10) / 10], [26.1, 3.3]); // linReg counts x from 0
+    eq(Math.round(r.at(5) * 10) / 10, 45.9);
+  });
+  test('autoForecast: a new lab gets no invented number, then a preliminary one, then a tested one', () => {
+    eq([C.autoForecast([], 4).stage, C.autoForecast([], 4).weekly], ['nuevo', null]);
+    const n = C.autoForecast([9, 12, 10], 4); eq([n.stage, n.weekly, n.weeksToGo], ['nuevo', null, 1]);
+    const l = C.autoForecast([9, 12, 10, 11, 9, 10], 4); eq(l.stage, 'aprendiendo'); ok(l.error === null && l.weekly > 9 && l.weekly < 12);
+    const s = Array.from({ length: 30 }, (_, i) => 10 + (i % 3)), r = C.autoForecast(s, 4);
+    eq(r.stage, 'listo'); ok(r.error < 0.1, 'steady series error ' + r.error); ok(r.lastCheck && r.lastCheck.actual > 0);
+  });
+  test('autoForecast: with an expected use, a new lab starts from it and real data takes over', () => {
+    const a = C.autoForecast([], 4, { prior: 10 }), b = C.autoForecast([20, 20], 4, { prior: 10 }), c = C.autoForecast(Array(10).fill(20), 4, { prior: 10 });
+    eq([a.stage, a.weekly], ['nuevo', 10]); ok(b.weekly > 10 && b.weekly < 20 && c.weekly > b.weekly && c.weekly < 20, [b.weekly, c.weekly].join());
+    ok((a.hi - a.lo) > (c.hi - c.lo) * 0.5, 'a guess has a wide range');
+  });
+  test('autoForecast: few units stay "aprendiendo" however long the history', () => {
+    const s = Array(40).fill(0); s[5] = 1; s[20] = 1; s[33] = 1; eq(C.autoForecast(s, 4).stage === 'listo', false);
+  });
+  test('autoForecast: follows steady growth better than the plain average', () => {
+    const s = Array.from({ length: 52 }, (_, i) => 5 + i), r = C.autoForecast(s, 4);
+    ok(['holt', 'lineal'].includes(r.method), r.method); ok(Math.abs(r.weekly - 58.5) < 4, 'expected about 58.5 a week, got ' + r.weekly);
+  });
+  test('autoForecast: does not mistake growth for a slow season, but learns a real one', () => {
+    const grow = Array.from({ length: 104 }, (_, i) => 10 + i / 4); ok(C.autoForecast(grow, 4).weekly > 33, 'growing lab ' + C.autoForecast(grow, 4).weekly);
+    const seas = Array.from({ length: 108 }, (_, i) => Math.round(20 + 15 * Math.sin(i * 2 * Math.PI / 52)));
+    const r = C.autoForecast(seas, 4); eq(r.method, 'temporada'); const t = [0, 1, 2, 3].reduce((a, k) => a + 20 + 15 * Math.sin((108 + k) * 2 * Math.PI / 52), 0) / 4;
+    ok(Math.abs(r.weekly - t) < t * 0.2, `true ${t} got ${r.weekly}`);
+  });
+  test('autoForecast: after a sudden drop it follows the new level at once', () => {
+    const s = Array.from({ length: 40 }, (_, i) => (i < 35 ? 20 : 8) + (i % 3) - 1), r = C.autoForecast(s, 4);
+    eq(r.method, 'reciente'); ok(Math.abs(r.weekly - 8) < 1.5, 'got ' + r.weekly);
+  });
+  test('realChange: 40 a month → 45 is luck, 70 is real, and too little data says nothing', () => {
+    const b = [40, 38, 43, 41, 37, 41];
+    eq([C.realChange(45, b).verdict, C.realChange(70, b).verdict, C.realChange(15, b).verdict], ['normal', 'sube', 'baja']);
+    eq(C.realChange(5, [1, 0, 1, 0, 0, 1]).verdict, 'sin-datos'); eq(C.realChange(5, [40]).verdict, 'sin-datos');
+  });
+  test('realChange: an outbreak of a study that was rare is flagged', () => {
+    const r = C.realChange(16, [1, 0, 2, 1, 0, 1], 3); eq([r.verdict, r.lo], ['sube', 0]); ok(r.hi < 10);
+    eq(C.realChange(7, [1, 0, 2, 1, 0, 1], 3).verdict, 'sin-datos', 'a handful is not an outbreak');
+  });
+  test('qcDrift: stays quiet while the limit is still far away', () => {
+    eq(C.qcDrift(Array.from({ length: 20 }, (_, i) => 100 + 5 * (-0.9 + i * 0.055)), 100, 5), null);
+  });
+  test('studyPairs: finds studies ordered together, not merely popular ones; ignores cancelled', () => {
+    const o = []; const add = (n, tests, x) => { for (let i = 0; i < n; i++) o.push(Object.assign({ id: 'o' + o.length, date: '2026-12-01', tests }, x)); };
+    add(10, ['vdrl', 'vih']); add(2, ['vdrl']); add(60, ['bh']); add(60, ['ego']); add(20, ['bh', 'ego']); add(30, ['x', 'y'], { status: 'Cancelada' });
+    const r = C.studyPairs(o, [{ id: 'vdrl', name: 'VDRL', price: 120 }, { id: 'vih', name: 'VIH', price: 250 }]);
+    eq(r.map(p => [p.a, p.b, p.together, p.confidence, p.price]), [['vdrl', 'vih', 10, 100, 370]]);
+  });
+  test('qcDrift: warns on a steady climb before the limit, not on noise', () => {
+    const noise = [0.3, -0.2, 0.1, -0.4, 0.2, 0, -0.1, 0.4, -0.3, 0.1, 0.2, -0.2];
+    const up = noise.map((v, i) => 100 + 5 * (-1.2 + i * 0.2 + v));
+    const d = C.qcDrift(up, 100, 5); ok(d && d.dir === 'sube' && d.runsToLimit > 0 && d.runsToLimit < 12, JSON.stringify(d));
+    eq(C.qcDrift(noise.map(v => 100 + 5 * v), 100, 5), null); eq(C.qcDrift(up.slice(0, 6), 100, 5), null, 'too few runs'); eq(C.qcDrift(up, 100, 0), null);
   });
   test('study trends: 12 months of counts per study, same months last year, and change', () => {
     const o = [];

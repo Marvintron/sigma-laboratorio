@@ -717,44 +717,165 @@
 
   const dayNum = d => Math.round(Date.parse(String(d).slice(0, 10) + 'T00:00:00Z') / 86400000);
   const localDay = iso => { const d = new Date(iso); return isNaN(d) ? null : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  /**
-   * Purchase forecast for one item. Use per day = last 12 weeks of "salida", recent weeks weighted more (×0.75 per week back).
-   * With more than a year of history, adjusted by how busy the same weeks were last year (factor 0.5–2).
-   * Stock that would expire before being used does not count. Order date leaves room for the supplier's delivery days.
-   */
-  function forecastItem(movements, itemId, opts) {
-    const o = Object.assign({ horizon: 30, leadDays: 0, bufferPct: 0, stock: 0, weeks: 12 }, opts || {});
-    const today = dayNum(o.today), use = {};
-    let first = null;
-    (movements || []).forEach(m => {
-      if (m.itemId !== itemId) return;
-      const ld = localDay(m.date); if (!ld) return;
-      const ago = today - dayNum(ld); if (ago < 0) return;
-      if (first === null || ago > first) first = ago;
-      if (m.type === 'salida') use[ago] = (use[ago] || 0) + (Number(m.qty) || 0);
-    });
-    const sum = (from, to) => { let t = 0; for (let d = from; d < to; d++) t += use[d] || 0; return t; };
-    const weeks = first === null ? 0 : Math.min(o.weeks, Math.max(1, Math.ceil((first + 1) / 7)));
-    let wsum = 0, qsum = 0;
-    for (let w = 0; w < weeks; w++) { const wt = Math.pow(0.75, w); wsum += wt; qsum += wt * sum(w * 7, w * 7 + 7); }
-    const daily = wsum ? qsum / wsum / 7 : 0;
-    let factor = 1, seasonal = false;
-    if (first !== null && first >= 365) {
-      const yearAvg = sum(0, 365) / 365, window = sum(365 - o.horizon + 1, 366) / o.horizon;
-      // Few units are noise, not a season: pull the factor toward 1 unless last year's window had real volume.
-      const n = window * o.horizon, trust = n / (n + 20);
-      if (yearAvg > 0) { factor = 1 + (Math.min(2, Math.max(0.5, window / yearAvg)) - 1) * trust; seasonal = true; }
+  // ---------- v3.20: predictions that test themselves ----------
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+  const total = a => a.reduce((x, y) => x + y, 0);
+  /** Least squares line y = a + b·x, x = 0,1,2…  t = how many standard errors the slope is away from flat. */
+  function linReg(y) {
+    const n = y.length, mx = (n - 1) / 2, my = avg(y);
+    let sxy = 0, sxx = 0; y.forEach((v, x) => { sxy += (x - mx) * (v - my); sxx += (x - mx) * (x - mx); });
+    const b = sxx ? sxy / sxx : 0, a = my - b * mx, at = x => a + b * x;
+    const sse = y.reduce((s, v, x) => s + (v - at(x)) * (v - at(x)), 0), se = n > 2 && sxx ? Math.sqrt(sse / (n - 2) / sxx) : 0;
+    return { a, b, at, t: se > 1e-9 ? b / se : (Math.abs(b) > 1e-9 ? Math.sign(b) * 99 : 0) };
+  }
+  // Each method: weekly counts so far (oldest first) → expected count per week over the next h weeks, or null if it needs more data.
+  const weighted = s => { let w = 0, q = 0; s.slice(-12).reverse().forEach((v, i) => { const k = Math.pow(0.75, i); w += k; q += k * v; }); return w ? q / w : 0; };
+  const METHODS = {
+    ponderado: weighted, // weighted moving average: the default
+    lineal: (s, h) => { const y = s.slice(-26); if (y.length < 8) return null; return (Math.min(2 * Math.max(...y), Math.max(0, linReg(y).at(y.length - 1 + (h + 1) / 2))) + weighted(s)) / 2; }, // averaged with the default: a line alone overshoots when growth stops
+    // Holt with a damped trend: growth fades with time instead of going on forever.
+    holt: (s, h) => {
+      if (s.length < 8) return null;
+      const A = 0.3, B = 0.1, D = 0.95; let l = avg(s.slice(0, 4)), t = (avg(s.slice(4, 8)) - l) / 4;
+      s.forEach(v => { const p = l + D * t, n = A * v + (1 - A) * p; t = B * (n - l) + (1 - B) * D * t; l = n; });
+      let sum = 0, k = 0, f = 1; for (let i = 0; i < h; i++) { f *= D; k += f; sum += l + k * t; }
+      return Math.max(0, sum / h);
+    },
+    // Season: how the coming weeks compared with the weeks just before them, one year ago (so growth is not mistaken for a season).
+    temporada: (s, h) => {
+      const i = s.length - 52; if (i < 8) return null;
+      const before = s.slice(Math.max(0, i - 8), i), next = s.slice(i, i + h), b = avg(before), n = total(next) + total(before);
+      if (b <= 0 || !n) return null;
+      return avg(s.slice(-8)) * (1 + (Math.min(3, Math.max(0.33, avg(next) / b)) - 1) * n / (n + 20));
     }
-    const rate = daily * factor;
-    const stock = Math.max(0, Number(o.stock) || 0);
+  };
+  /** Did the last 4 weeks break away from the 12 before them? Then older weeks (and the methods that suited them) no longer apply. */
+  const jumped = s => s.length >= 16 && ['sube', 'baja'].includes(realChange(total(s.slice(-4)), [total(s.slice(-8, -4)), total(s.slice(-12, -8)), total(s.slice(-16, -12))], 3).verdict);
+  /**
+   * Forecast of a weekly series that checks itself: hides past weeks, predicts them with every method and keeps the most accurate.
+   * Another method replaces the default only if it was at least 10% better on 4+ checks. `error` comes from choices made
+   * without seeing the answer, so it is the error to really expect.
+   * stage: 'nuevo' (<4 weeks or <5 units: no number unless opts.prior), 'aprendiendo' (preliminary), 'listo' (tested).
+   */
+  function autoForecast(series, h, opts) {
+    const s = series || [], n = s.length, used = total(s), prior = Number((opts || {}).prior) || 0;
+    h = Math.max(1, Math.round(h || 4));
+    const folds = [];
+    for (let i = Math.max(6, n - h - 38); i + h <= n; i++) {
+      const past = s.slice(0, i), p = {}; Object.keys(METHODS).forEach(m => { const v = METHODS[m](past, h); if (v !== null) p[m] = v * h; });
+      folds.push({ i, p, jump: jumped(past) ? avg(past.slice(-4)) * h : null, actual: total(s.slice(i, i + h)) });
+    }
+    const choose = known => {
+      let best = 'ponderado', ratio = 0.9;
+      Object.keys(METHODS).forEach(m => {
+        if (m === 'ponderado') return;
+        const f = known.filter(x => x.p[m] !== undefined).slice(-16); if (f.length < 4) return;
+        const e = k => total(f.map(x => Math.abs(x.p[k] - x.actual))), base = e('ponderado');
+        if (base > 0 && e(m) / base < ratio) { ratio = e(m) / base; best = m; }
+      });
+      return best;
+    };
+    folds.forEach(f => { const m = choose(folds.filter(x => x.i + h <= f.i)); f.pred = f.jump !== null && m !== 'temporada' ? f.jump : f.p[f.p[m] === undefined ? 'ponderado' : m]; });
+    const recent = folds.slice(-26), act = total(recent.map(f => f.actual));
+    const ready = n >= 12 && recent.length >= 4 && used >= 20 && act > 0;
+    const stage = ready ? 'listo' : n >= 4 && used >= 5 ? 'aprendiendo' : 'nuevo';
+    let method = 'ponderado', weekly = null;
+    if (ready) { method = choose(folds); weekly = METHODS[method](s, h); if (weekly === null) { method = 'ponderado'; weekly = weighted(s); }
+      if (method !== 'temporada' && jumped(s)) { method = 'reciente'; weekly = avg(s.slice(-4)); } }
+    else if (prior > 0) { method = 'esperado'; weekly = (prior * 4 + used) / (4 + n); } // the expected use counts as 4 weeks of data
+    else if (stage === 'aprendiendo') { method = 'promedio'; weekly = used / n; }
+    if (weekly === null) return { stage, method: null, weekly, lo: null, hi: null, error: null, lastCheck: null, scores: {}, weeks: n, weeksToGo: Math.max(1, 4 - n) };
+    // 80% range: chance alone (Poisson) plus how little data there is, or the errors actually made if larger.
+    const v = weekly * h, info = Math.max(1, ready ? total(s.slice(-12)) : used + prior * 4 * (n ? 1 : 0.25));
+    const wob = n >= 4 && avg(s) > 0 ? Math.max(1, total(s.slice(-12).map(x => (x - avg(s.slice(-12))) ** 2)) / (Math.min(n, 12) - 1) / Math.max(0.1, avg(s.slice(-12)))) : 1; // weeks more uneven than chance → wider
+    const chance = Math.sqrt((v + v * v / info) * wob) * (ready ? 1 : 1.3), made = ready ? Math.sqrt(avg(recent.map(f => (f.pred - f.actual) * (f.pred - f.actual)))) : 0;
+    const half = 1.28 * Math.max(chance, made) / h, last = ready ? folds[folds.length - 1] : null, scores = {};
+    if (ready) Object.keys(METHODS).forEach(m => { const f = recent.filter(x => x.p[m] !== undefined), t = total(f.map(x => x.actual)); if (f.length >= 4 && t) scores[m] = total(f.map(x => Math.abs(x.p[m] - x.actual))) / t; });
+    return { stage, method, weekly, lo: Math.max(0, weekly - half), hi: weekly + half, scores, weeks: n, weeksToGo: ready ? 0 : Math.max(1, 12 - n),
+      error: ready ? total(recent.map(f => Math.abs(f.pred - f.actual))) / act : null,
+      lastCheck: last ? { predicted: Math.round(last.pred), actual: last.actual } : null };
+  }
+  /** Counts per week ending yesterday (today is not over yet), starting at the first event. events: [{date:'YYYY-MM-DD', qty}] */
+  function weeklySeries(events, today) {
+    const t = dayNum(today) - 1, ev = (events || []).map(e => ({ ago: t - dayNum(e.date), q: Number(e.qty) || 0 })).filter(e => e.ago >= 0);
+    if (!ev.length) return [];
+    const n = Math.floor((ev.reduce((m, e) => Math.max(m, e.ago), 0) + 1) / 7), out = Array(n).fill(0); // an incomplete first week is left out
+    ev.forEach(e => { const w = Math.floor(e.ago / 7); if (w < n) out[n - 1 - w] += e.q; });
+    return out;
+  }
+  /**
+   * Purchase forecast for one item. Stock that would expire before being used does not count.
+   * bufferPct null = automatic safety stock: 1.65 × daily variation × √delivery days (about 95% of deliveries arrive in time).
+   * expectedMonthly (optional, typed by the user) is the starting point while there is little data.
+   */
+  function predictItem(movements, itemId, opts) {
+    const o = Object.assign({ horizon: 30, leadDays: 0, bufferPct: null, stock: 0 }, opts || {}), today = dayNum(o.today), lead = Number(o.leadDays) || 0;
+    const ev = (movements || []).filter(m => m.itemId === itemId && m.type === 'salida').map(m => ({ date: localDay(m.date), qty: m.qty })).filter(e => e.date);
+    const series = weeklySeries(ev, o.today), f = autoForecast(series, (o.horizon + lead) / 7, { prior: (Number(o.expectedMonthly) || 0) * 7 / 30 });
+    const stock = Math.max(0, Number(o.stock) || 0), rate = f.weekly === null ? 0 : f.weekly / 7, days = o.horizon + lead;
     let usable = stock, left = Infinity;
-    if (o.expiry) { left = Math.max(0, dayNum(o.expiry) - today); usable = Math.min(stock, Math.floor(rate * left)); }
-    const demand = rate * (o.horizon + (Number(o.leadDays) || 0)) * (1 + (Number(o.bufferPct) || 0) / 100);
+    if (o.expiry) { left = Math.max(0, dayNum(o.expiry) - today); if (f.weekly !== null) usable = Math.min(stock, Math.floor(rate * left + 1e-9)); }
+    const base = rate * days, w = series.slice(-12), m = avg(w);
+    const sdDay = Math.max(Math.sqrt(rate), w.length > 3 ? Math.sqrt(total(w.map(v => (v - m) * (v - m))) / (w.length - 1) / 7) : 0);
+    const safety = o.bufferPct === null ? Math.ceil(1.65 * sdDay * Math.sqrt(lead)) : Math.ceil(base * (Number(o.bufferPct) || 0) / 100 - 1e-9);
     // Current lot lasts until it runs out or expires, whichever comes first.
-    const daysLeft = rate > 0 ? Math.min(Math.floor(stock / rate), left) : (stock > 0 && left !== Infinity ? left : null);
-    const orderBy = daysLeft === null ? null : new Date((today + Math.max(0, daysLeft - (Number(o.leadDays) || 0))) * 86400000).toISOString().slice(0, 10);
-    return { daily: Math.round(daily * 100) / 100, factor: Math.round(factor * 100) / 100, seasonal, weeks,
-      demand: Math.ceil(demand), usable, expiringUnused: stock - usable, toBuy: Math.max(0, Math.ceil(demand - usable)), daysLeft, orderBy };
+    const daysLeft = rate > 0 ? Math.min(Math.floor(stock / rate + 1e-9), left) : (stock > 0 && left !== Infinity ? left : null);
+    const early = o.bufferPct === null && rate > 0 ? Math.ceil(safety / rate) : 0;
+    const orderBy = daysLeft === null ? null : new Date((today + Math.max(0, daysLeft - lead - early)) * 86400000).toISOString().slice(0, 10);
+    const demand = Math.ceil(base - 1e-9);
+    return Object.assign(f, { daily: Math.round(rate * 100) / 100, demand, demandLo: f.lo === null ? null : Math.floor(f.lo / 7 * days), demandHi: f.hi === null ? null : Math.ceil(f.hi / 7 * days),
+      safety, usable, expiringUnused: stock - usable, daysLeft, orderBy, toBuy: f.weekly === null ? null : Math.max(0, demand + safety - usable) });
+  }
+  /**
+   * Is this count a real change or just luck? Compares with earlier periods of the same length.
+   * Counts vary by about ±√n on their own (Poisson); if past periods varied more than that, the limits widen.
+   */
+  function realChange(count, base, z) {
+    const n = (base || []).length, m = avg(base || []);
+    if (n < 3) return { verdict: 'sin-datos' };
+    if (total(base) < 12) { // rare until now: only a clear jump (8 or more) says something
+      const u = (total(base) + 3) / n, hi = u + 3 * Math.sqrt(u * (1 + 1 / n));
+      return count >= 8 && count > hi ? { verdict: 'sube', expected: Math.round(m), lo: 0, hi: Math.floor(hi) } : { verdict: 'sin-datos' };
+    }
+    const spread = Math.max(1, total(base.map(v => (v - m) * (v - m))) / (n - 1) / m), half = (z || 2) * Math.sqrt(m * (1 + 1 / n) * spread);
+    const lo = Math.max(0, m - half), hi = m + half;
+    return { verdict: count > hi ? 'sube' : count < lo ? 'baja' : 'normal', expected: Math.round(m), lo: Math.ceil(lo), hi: Math.floor(hi) };
+  }
+  /** Last 30 days against the six 30-day periods before: all orders, and each study (stricter limits, since many are checked at once). */
+  function recentChanges(orders, catalog, today) {
+    const t = dayNum(today) - 1, all = Array(7).fill(0), by = new Map(); let first = -1;
+    (orders || []).forEach(o => {
+      if (isCancelled(o) || !o.date) return; const ago = t - dayNum(o.date); if (!(ago >= 0)) return;
+      if (ago > first) first = ago; const k = Math.floor(ago / 30); if (k > 6) return;
+      all[k]++; (o.tests || []).forEach(id => { if (!by.has(id)) by.set(id, Array(7).fill(0)); by.get(id)[k]++; });
+    });
+    const periods = Math.min(7, Math.floor((first + 1) / 30)); // only complete periods since the lab opened
+    const cmp = (a, z) => Object.assign({ count: a[0] }, realChange(a[0], a.slice(1, periods), z));
+    const studies = Array.from(by, ([id, a]) => Object.assign({ id, name: ((catalog || []).find(c => c.id === id) || {}).name || id }, cmp(a, 3))).filter(r => r.verdict === 'sube' || r.verdict === 'baja');
+    return { periods, orders: cmp(all, 2), studies };
+  }
+  /** Studies ordered together clearly more often than chance (association rules). Packages are left out: they are already bundles. */
+  function studyPairs(orders, catalog) {
+    const list = (orders || []).filter(o => !isCancelled(o) && (o.tests || []).length), N = list.length, one = new Map(), two = new Map();
+    list.forEach(o => {
+      const t = Array.from(new Set(o.tests)).filter(id => !/^pkg_/.test(id)).sort();
+      t.forEach((a, i) => { one.set(a, (one.get(a) || 0) + 1); t.slice(i + 1).forEach(b => { const k = a + '|' + b; two.set(k, (two.get(k) || 0) + 1); }); });
+    });
+    const info = id => (catalog || []).find(c => c.id === id) || { name: id, price: 0 };
+    return Array.from(two, ([k, c]) => {
+      const [a, b] = k.split('|'), na = one.get(a), nb = one.get(b), exp = na * nb / N;
+      return { a, b, nameA: info(a).name, nameB: info(b).name, together: c, confidence: Math.round(c / Math.min(na, nb) * 100), lift: Math.round(c / exp * 10) / 10,
+        price: (Number(info(a).price) || 0) + (Number(info(b).price) || 0), z: (c - exp) / Math.sqrt(exp) };
+    }).filter(p => p.together >= 5 && p.lift >= 1.5 && p.z >= 3 && p.confidence >= 30).sort((x, y) => y.together - x.together);
+  }
+  /** Control values creeping toward a limit: a clear slope over the last 8–20 runs that has moved at least 1 SD. null = no drift. */
+  function qcDrift(values, mean, sd) {
+    const y = (values || []).slice(-20).map(v => (Number(v) - mean) / sd);
+    if (y.length < 8 || !(sd > 0) || y.some(v => !isFinite(v))) return null;
+    const r = linReg(y), n = y.length; if (Math.abs(r.t) < 3 || Math.abs(r.b * (n - 1)) < 1) return null;
+    const now = r.at(n - 1), dir = r.b > 0 ? 1 : -1; if (now * dir < 0) return null; // moving toward the mean is not a problem
+    const runsToLimit = Math.max(0, Math.ceil((2 - now * dir) / Math.abs(r.b))); if (runsToLimit > 10) return null; // too far away to act on
+    return { dir: dir > 0 ? 'sube' : 'baja', perRun: Math.round(r.b * 100) / 100, now: Math.round(now * 10) / 10, runsToLimit, runs: n };
   }
 
   /** Studies requested per month for the `months` months ending at endMonth (YYYY-MM), with the same months a year earlier. */
@@ -986,7 +1107,7 @@
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
     sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, searchMatch, consentFor, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
     studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
-    findDuplicateOrders, forecastItem, studyTrends,
+    findDuplicateOrders, linReg, autoForecast, weeklySeries, predictItem, realChange, recentChanges, studyPairs, qcDrift, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,
     tidyText, coloniaKey, coloniaSpellings, canonicalColonia, similarColonias, distanceKm,
     expensesForMonth, changeMonthly, breakEven, overheadPerStudy, priceCheck, priceVolume, expensesDue

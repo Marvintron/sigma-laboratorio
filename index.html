@@ -192,6 +192,11 @@
             <label class="block text-xs font-semibold text-slate-700 mb-1">Días que tarda el proveedor en entregar</label>
             <input id="inv-lead" type="number" min="0" step="1" placeholder="3" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
           </div>
+          <div>
+            <label for="inv-expected" class="block text-xs font-semibold text-slate-700 mb-1">Uso esperado al mes (opcional)</label>
+            <input id="inv-expected" type="number" min="0" step="1" placeholder="Ej. 40" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+            <p class="text-xs text-slate-500 mt-1">Ayuda a calcular las primeras 12 semanas. Después la app usa el consumo real.</p>
+          </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeInventoryModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
@@ -449,6 +454,11 @@
               <button onclick="Features.monthlyWhatsApp()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 text-white"><i class="fa-brands fa-whatsapp"></i> Enviarme el resumen</button></div>
           </div>
           <div id="monthly-report"></div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <h3 class="font-bold text-slate-900">Predicciones y avisos</h3>
+          <p class="text-xs text-slate-500 mb-3">Se calculan en este equipo con sus propias órdenes. Son una ayuda para planear; usted decide.</p>
+          <div id="insights-report"></div>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
@@ -783,7 +793,7 @@
                 <h3 class="font-bold text-base sm:text-lg flex items-center gap-2">
                   <i class="fa-solid fa-calculator text-teal-400"></i> Calculadora de Consumo y Proyección
                 </h3>
-                <p class="text-xs text-slate-300 mt-0.5">Uso por día de las últimas 12 semanas (las recientes pesan más), ajustado por temporada cuando hay más de un año de datos. Cuenta los días de entrega del proveedor y no cuenta lo que caducará sin usarse.</p>
+                <p class="text-xs text-slate-300 mt-0.5">La app prueba varios métodos contra sus propias semanas pasadas y usa el que menos falla. Entre paréntesis va el rango probable. Cuenta los días de entrega y no cuenta lo que caducará sin usarse.</p>
               </div>
               <div class="flex flex-wrap items-center gap-2.5">
                 <div class="bg-white/10 p-1 rounded-xl flex items-center">
@@ -791,9 +801,10 @@
                   <button id="calc-btn-30" onclick="setForecastDays(30)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-teal-500 text-slate-950">Mensual (30 días)</button>
                 </div>
                 <select id="calc-buffer" onchange="renderInventoryForecast()" class="bg-white/10 border border-white/20 text-white text-xs font-semibold px-3 py-2 rounded-xl outline-none">
+                  <option value="auto" selected class="text-slate-900">Reserva automática</option>
                   <option value="0" class="text-slate-900">Margen +0%</option>
                   <option value="15" class="text-slate-900">Margen +15%</option>
-                  <option value="20" selected class="text-slate-900">Margen +20%</option>
+                  <option value="20" class="text-slate-900">Margen +20%</option>
                   <option value="30" class="text-slate-900">Margen +30%</option>
                 </select>
                 <div class="bg-emerald-500/20 border border-emerald-400/30 px-4 py-1.5 rounded-xl text-right">
@@ -1079,7 +1090,10 @@
                   Borra <strong>todas las órdenes, pagos y movimientos de inventario</strong> y deja las existencias en 0, para empezar con datos reales. Se conservan el catálogo (precios, rangos y costos), la lista de insumos y la configuración. Antes de borrar guarda una copia de seguridad; si la cancelas, no se borra nada.
                 </p>
                 <div class="bg-white/70 border border-rose-100 rounded-xl p-3 text-xs text-slate-700 space-y-2">
-                  <p><strong>¿Quieres ver la app llena antes de empezar?</strong> Carga un año de ejemplo (unas 430 órdenes de unos 330 pacientes, con casos difíciles: nombres iguales, datos incompletos, familias con un solo teléfono), resultados, pagos y recordatorios pendientes, para ver el Resumen, el reporte mensual y las gráficas de cada paciente. Solo funciona si aún no hay pacientes reales.</p>
+                  <p><strong>¿Quieres ver la app llena antes de empezar?</strong> Elige un laboratorio de ejemplo. Puedes cambiar de uno a otro; cada uno reemplaza al anterior. Solo se cargan en un equipo sin pacientes reales.</p>
+                  <label for="demo-kind" class="block font-semibold">Laboratorio de ejemplo</label>
+                  <select id="demo-kind" onchange="Features.demoHint()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
+                  <p id="demo-hint"></p>
                   <button type="button" onclick="Features.loadShowcase()" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-4 py-2 rounded-xl"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Cargar pacientes de demostración</button>
                 </div>
                 <button type="button" onclick="confirmClearDemo()" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer">
@@ -1119,8 +1133,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.19.0"></script>
-  <script src="cloud.js?v=3.19.0"></script>
+  <script src="core.js?v=3.20.0"></script>
+  <script src="cloud.js?v=3.20.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1924,8 +1938,10 @@
         document.getElementById('inv-cost').value = item.unitCost;
         document.getElementById('inv-expiry').value = item.expiry || '';
         document.getElementById('inv-lead').value = item.leadDays ?? '';
+        document.getElementById('inv-expected').value = item.expectedMonthly ?? '';
       } else {
         title.innerHTML = '<i class="fa-solid fa-vials text-brand-700"></i> Nuevo Insumo / Reactivo';
+        document.getElementById('inv-expected').value = '';
         document.getElementById('inv-edit-id').value = '';
         document.getElementById('inv-name').value = '';
         document.getElementById('inv-category').value = 'Tubo';
@@ -1970,6 +1986,8 @@
           item.expiry = document.getElementById('inv-expiry').value || '';
           const lead = document.getElementById('inv-lead').value;
           if (lead === '') delete item.leadDays; else item.leadDays = Math.max(0, Math.round(Number(lead) || 0));
+          const expected = Number(document.getElementById('inv-expected').value) || 0;
+          if (expected > 0) item.expectedMonthly = expected; else delete item.expectedMonthly;
           if (diff !== 0) {
             logInventoryMovement(item.id, name, Math.abs(diff), diff > 0 ? 'entrada' : 'salida', 'Ajuste manual (Edición)');
           }
@@ -1978,7 +1996,7 @@
       } else {
         const newId = 'inv_' + Date.now();
         const lead = document.getElementById('inv-lead').value;
-        state.inventory.push(Object.assign({ id: newId, name, category, unit, stock, min, unitCost, expiry: document.getElementById('inv-expiry').value || '' }, lead === '' ? {} : { leadDays: Math.max(0, Math.round(Number(lead) || 0)) }));
+        state.inventory.push(Object.assign({ id: newId, name, category, unit, stock, min, unitCost, expiry: document.getElementById('inv-expiry').value || '' }, lead === '' ? {} : { leadDays: Math.max(0, Math.round(Number(lead) || 0)) }, Number(document.getElementById('inv-expected').value) > 0 ? { expectedMonthly: Number(document.getElementById('inv-expected').value) } : {}));
         if (stock > 0) {
           logInventoryMovement(newId, name, stock, 'entrada', 'Alta de inventario inicial');
         }
@@ -2280,28 +2298,31 @@
 
     const DEFAULT_LEAD_DAYS = 3;
     function renderInventoryForecast() {
-      const bufferPct = Number(document.getElementById('calc-buffer')?.value || 0);
+      const buf = document.getElementById('calc-buffer')?.value || 'auto', bufferPct = buf === 'auto' ? null : Number(buf);
       const today = localDateStr();
       let totalBudget = 0;
       const fmtDay = d => new Date(d + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
       const byItem = new Map(); state.movements.forEach(m => { if (!byItem.has(m.itemId)) byItem.set(m.itemId, []); byItem.get(m.itemId).push(m); });
       const rows = state.inventory.map(item => {
         const lead = item.leadDays ?? DEFAULT_LEAD_DAYS;
-        const f = C.forecastItem(byItem.get(item.id) || [], item.id, { today, horizon: forecastDays, leadDays: lead, bufferPct, stock: item.stock, expiry: item.expiry });
+        const f = C.predictItem(byItem.get(item.id) || [], item.id, { today, horizon: forecastDays, leadDays: lead, bufferPct, stock: item.stock, expiry: item.expiry, expectedMonthly: item.expectedMonthly });
+        // Too new to predict: use her own minimum instead of inventing a number.
+        const byMin = f.toBuy === null;
+        if (byMin) f.toBuy = item.stock <= item.min ? Math.max(0, 2 * item.min - item.stock) : 0;
         const estCost = f.toBuy * Number(item.unitCost || 0);
         totalBudget += estCost;
         const late = f.orderBy && f.orderBy <= today;
-        const notes = [f.seasonal && Math.abs(f.factor - 1) >= 0.1 ? `temporada ×${f.factor}` : '', f.expiringUnused ? `${f.expiringUnused} caducarán sin usarse` : '', `entrega ${lead} día(s)`].filter(Boolean).join(' · ');
+        const notes = [f.method && f.method !== 'reciente' ? Features.METHOD_TEXT[f.method] : '', f.safety ? `reserva ${f.safety}` : '', f.expiringUnused ? `${f.expiringUnused} caducarán sin usarse` : '', `entrega ${lead} día(s)`].filter(Boolean).join(' · ');
         return `
           <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5"><p class="font-semibold text-slate-900">${esc(item.name)}</p><p class="text-[11px] text-slate-500">${esc(notes)}</p></td>
-            <td class="px-4 py-2.5 text-center text-slate-700">${f.daily ? f.daily.toFixed(1) : '0'} ${esc(item.unit)}</td>
+            <td class="px-4 py-2.5 min-w-[150px]"><p class="font-semibold text-slate-900">${esc(item.name)}</p>${Features.forecastBadge(f)}<p class="text-[11px] text-slate-500">${esc(notes)}</p></td>
+            <td class="px-4 py-2.5 text-center text-slate-700">${byMin ? '—' : f.daily.toFixed(1) + ' ' + esc(item.unit)}</td>
             <td class="px-4 py-2.5 text-center font-bold ${item.stock <= item.min ? 'text-rose-600' : 'text-slate-800'}">${item.stock}${f.expiringUnused ? `<span class="block text-[11px] font-normal text-amber-700">útil ${f.usable}</span>` : ''}</td>
-            <td class="px-4 py-2.5 text-center">${f.daysLeft === null ? '<span class="text-xs text-slate-500">sin uso</span>' : `${f.daysLeft} día(s)`}</td>
+            <td class="px-4 py-2.5 text-center">${f.daysLeft === null ? `<span class="text-xs text-slate-500">${byMin ? 'aún no se sabe' : 'sin uso'}</span>` : `${f.daysLeft} día(s)`}</td>
             <td class="px-4 py-2.5 text-center">${f.orderBy ? `<span class="${late ? 'bg-rose-100 text-rose-700 font-bold' : 'text-slate-700'} text-xs px-2 py-0.5 rounded-full">${late ? 'Hoy' : esc(fmtDay(f.orderBy))}</span>` : '—'}</td>
-            <td class="px-4 py-2.5 text-center font-semibold text-brand-700">${f.demand}</td>
+            <td class="px-4 py-2.5 text-center font-semibold text-brand-700">${byMin ? '—' : `${f.demand}<span class="block text-[11px] font-normal text-slate-500">(${f.demandLo} a ${f.demandHi})</span>`}</td>
             <td class="px-4 py-2.5 text-center">
-              ${f.toBuy > 0 ? `<span class="bg-amber-100 text-amber-800 font-bold text-xs px-2.5 py-0.5 rounded-full">Comprar ${f.toBuy}</span>` : '<span class="text-xs text-emerald-600 font-semibold">Cubierto</span>'}
+              ${f.toBuy > 0 ? `<span class="bg-amber-100 text-amber-800 font-bold text-xs px-2.5 py-0.5 rounded-full">Comprar ${f.toBuy}</span>${byMin ? '<span class="block text-[11px] text-slate-500 mt-0.5">por su mínimo</span>' : ''}` : '<span class="text-xs text-emerald-600 font-semibold">Cubierto</span>'}
             </td>
             <td class="px-4 py-2.5 text-right font-bold ${estCost > 0 ? 'text-slate-900' : 'text-slate-500'}">${formatMXN(estCost)}</td>
           </tr>`;
@@ -2867,7 +2888,7 @@
       }
     });
   </script>
-  <script src="features.js?v=3.19.0"></script>
+  <script src="features.js?v=3.20.0"></script>
 </body>
 
 </html>
