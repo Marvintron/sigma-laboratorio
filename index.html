@@ -67,7 +67,7 @@
     @media (max-width: 1023px) { #pos-form.guided:not([data-cur="4"]) #pos-summary { display: none; } }
   </style>
 </head>
-<body class="text-slate-800 antialiased selection:bg-teal-100 selection:text-teal-900">
+<body inert class="text-slate-800 antialiased selection:bg-teal-100 selection:text-teal-900">
 
   <!-- Toast Container (Never use alert/confirm) -->
   <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
@@ -1177,8 +1177,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.25.0"></script>
-  <script src="cloud.js?v=3.25.0"></script>
+  <script src="core.js?v=3.25.1"></script>
+  <script src="cloud.js?v=3.25.1"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -2736,7 +2736,7 @@
     });
     window.addEventListener('appinstalled', () => { document.getElementById('install-btn')?.classList.add('hidden'); document.getElementById('install-banner')?.classList.add('hidden'); showToast('App instalada. Ábrela desde tu escritorio o pantalla de inicio.'); });
     async function installApp() {
-      if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; document.getElementById('install-btn')?.classList.add('hidden'); document.getElementById('install-banner')?.classList.add('hidden'); return; }
+      if (installPrompt) { try { await installPrompt.prompt(); await installPrompt.userChoice; } catch (e) { return; } installPrompt = null; document.getElementById('install-btn')?.classList.add('hidden'); document.getElementById('install-banner')?.classList.add('hidden'); return; }
       if (isIOS()) showToast('En iPhone: botón Compartir (cuadro con flecha) → "Agregar a pantalla de inicio".', 'warning');
     }
     function showInstallHintIfNeeded() {
@@ -2934,8 +2934,11 @@
 
     // ==================== INIT ====================
     window.addEventListener('DOMContentLoaded', async () => {
+      if (window.__incomplete) return; // the check at the end of the page already said so
       if (window.Features && Features.claimWindow) Features.claimWindow();
-      await loadState();
+      try { await loadState(); }
+      catch (e) { reportUIError('Abrir datos', e); stopApp('No se pudieron abrir los datos de este equipo', 'No se borró ni se cambió nada. Cierre las otras ventanas de Sigma y vuelva a intentar. Si sigue igual, reinicie el equipo y no borre los datos del navegador.'); return; }
+      document.body.inert = false; // until here nothing could be typed, so nothing could be lost
       renderAll();
       showInstallHintIfNeeded();
       showTabWarningIfNeeded();
@@ -2948,10 +2951,30 @@
       }
     });
   </script>
-  <script src="ask.js?v=3.25.0"></script>
-  <script src="features.js?v=3.25.0"></script>
-  <script src="visit.js?v=3.25.0"></script>
-  <script src="desk.js?v=3.25.0"></script>
+  <script src="ask.js?v=3.25.1"></script>
+  <script src="features.js?v=3.25.1"></script>
+  <script src="visit.js?v=3.25.1"></script>
+  <script src="desk.js?v=3.25.1"></script>
+  <script>
+    // Weak internet can drop one of the files. Half an app looks fine but its buttons do nothing: retry once, then say so.
+    // Inline styles on purpose: the style sheet may be what is missing.
+    function stopApp(title, text) {
+      [...document.body.children].forEach(c => { c.inert = true; }); document.body.inert = false;
+      const d = document.createElement('div'); d.id = 'app-stopped'; d.setAttribute('role', 'alert');
+      d.style.cssText = 'position:fixed;inset:0;z-index:200;background:#f8fafc;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;color:#0f172a;text-align:center';
+      d.innerHTML = '<div style="max-width:360px"><h1 style="font-size:20px;font-weight:700;margin:0 0 8px"></h1><p style="font-size:16px;line-height:1.5;margin:0 0 20px"></p><button type="button" style="width:100%;padding:14px;border:0;border-radius:12px;background:#0f766e;color:#fff;font-size:16px;font-weight:700">Volver a intentar</button></div>';
+      d.querySelector('h1').textContent = title; d.querySelector('p').textContent = text; d.querySelector('button').onclick = () => location.reload();
+      document.body.appendChild(d); d.querySelector('button').focus();
+    }
+    (() => {
+      const F = window.Features || {}, ok = window.IkalCore && window.IkalCloud && window.SigmaAsk && F.init && F.visitGo && F.renderDesk;
+      let tried = false; try { tried = !!sessionStorage.getItem('sigma_retry'); if (ok) sessionStorage.removeItem('sigma_retry'); else sessionStorage.setItem('sigma_retry', '1'); } catch (e) { tried = true; }
+      if (ok) return;
+      window.__incomplete = true;
+      if (!tried) { location.reload(); return; }
+      stopApp('La app no se descargó completa', 'Sus datos están bien. Revise el internet y vuelva a intentar.');
+    })();
+  </script>
 </body>
 
 </html>
