@@ -639,6 +639,7 @@
   const lockMinutes = () => (meta.pin && meta.pin.minutes) || 10;
 
   function lock() {
+    F.clearAsk();
     if (!pinOn() || locked) return;
     locked = true;
     let o = $('lock-screen');
@@ -1492,6 +1493,76 @@
       </tbody></table></div>
       ${hasPrev ? '' : '<p class="text-xs text-slate-500 mt-2">La comparación con el año anterior aparece cuando haya datos de hace más de 12 meses.</p>'}`;
   };
+  // ==================== PREGUNTAR (v3.21) ====================
+  // Questions are answered by ask.js on this device. The conversation lives in memory only: closing or locking the app erases it.
+  let askCtx = {}, manualParts = null;
+  async function loadManual() {
+    if (manualParts) return manualParts;
+    try {
+      const d = new DOMParser().parseFromString(await (await fetch('manual.html')).text(), 'text/html'), parts = []; let cur = null;
+      d.querySelectorAll('main h2, main h3, main p, main li, main tr').forEach(n => {
+        const txt = n.tagName === 'TR' ? [...n.cells].map(c => c.textContent.trim()).join(': ') : n.textContent; const clean = txt.replace(/\s+/g, ' ').trim(); if (!clean) return;
+        if (/^H[23]$/.test(n.tagName)) { cur = { id: n.id || (n.closest('section') || {}).id || '', title: clean.replace(/^\d+\.\s*/, ''), blocks: [] }; parts.push(cur); }
+        else if (cur) cur.blocks.push(clean);
+      });
+      if (parts.length) manualParts = parts.filter(p => p.blocks.length);
+    } catch (e) { /* manual not cached yet: everything else still answers */ }
+    return manualParts || [];
+  }
+  F.openAsk = function () {
+    let el = $('ask-panel');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'ask-panel'; el.className = 'fixed inset-0 z-40 hidden no-print';
+      el.innerHTML = `<div class="absolute inset-0 bg-slate-900/50" onclick="Features.closeAsk()"></div>
+        <div role="dialog" aria-modal="true" aria-labelledby="ask-title" class="absolute inset-y-0 right-0 w-full sm:w-[420px] bg-slate-50 shadow-2xl flex flex-col">
+          <div class="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2">
+            <div><h3 id="ask-title" class="font-bold text-slate-900">Preguntar</h3><p class="text-xs text-slate-500">Contesta con sus datos, sin internet. Nada sale de este equipo.</p></div>
+            <button type="button" onclick="Features.closeAsk()" aria-label="Cerrar" class="w-10 h-10 rounded-xl hover:bg-slate-100 text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+          </div>
+          <div id="ask-log" aria-live="polite" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+          <form id="ask-form" class="bg-white border-t border-slate-200 p-3 flex gap-2">
+            <input id="ask-q" type="text" maxlength="200" autocomplete="off" enterkeyhint="send" aria-label="Escriba su pregunta" placeholder="Escriba su pregunta" class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm focus:ring-2 focus:ring-brand-600 outline-none">
+            <button type="submit" class="bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm px-4 rounded-xl">Enviar</button>
+          </form>
+        </div>`;
+      document.body.appendChild(el);
+      $('ask-form').addEventListener('submit', e => { e.preventDefault(); const q = $('ask-q').value.trim(); if (q) { $('ask-q').value = ''; F.ask(q); } });
+      $('ask-log').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.q) F.ask(b.dataset.q); else if (b.dataset.tab) { F.closeAsk(); switchTab(b.dataset.tab); } else if (b.dataset.patient) { F.closeAsk(); switchTab('patients'); F.showPatient(b.dataset.patient); } });
+      el.addEventListener('keydown', e => { if (e.key === 'Escape') F.closeAsk(); });
+    }
+    if (!$('ask-log').innerHTML) $('ask-log').innerHTML = `<p class="text-sm text-slate-600">Pregunte con sus palabras. Por ejemplo:</p>${askChips(window.SigmaAsk.EXAMPLES)}`;
+    el.classList.remove('hidden'); loadManual(); if (window.innerWidth >= 1024) $('ask-q').focus();
+  };
+  F.closeAsk = function () { $('ask-panel')?.classList.add('hidden'); $('ask-open')?.focus(); };
+  F.clearAsk = function () { askCtx = {}; if ($('ask-log')) $('ask-log').innerHTML = ''; $('ask-panel')?.classList.add('hidden'); };
+  const askChips = list => list && list.length ? `<div class="flex flex-wrap gap-2">${list.map(q => `<button type="button" data-q="${esc(q)}" class="text-left text-sm bg-white border border-brand-200 text-brand-700 font-medium px-3 py-2 rounded-xl hover:bg-brand-50">${esc(q)}</button>`).join('')}</div>` : '';
+  F.ask = async function (q) {
+    const log = $('ask-log'); let r;
+    try { r = window.SigmaAsk.answer(q, state, { today: today(), ctx: askCtx, manual: await loadManual() }); }
+    catch (e) { window.reportUIError ? window.reportUIError('Preguntar', e) : console.error(e); r = { title: 'No pude calcularlo', lines: ['Sus datos están bien. Revise la cifra en su pantalla correspondiente.'], list: [], suggest: [], ctx: {} }; }
+    askCtx = r.ctx || {};
+    const g = r.go, btn = 'text-sm font-semibold text-brand-700 underline underline-offset-2 py-1';
+    log.insertAdjacentHTML('beforeend', `<div class="flex justify-end"><p class="bg-brand-700 text-white text-sm rounded-2xl rounded-br-md px-3 py-2 max-w-[85%] break-words">${esc(q)}</p></div>
+      <div class="bg-white border border-slate-200 rounded-2xl rounded-bl-md p-3 space-y-1.5">
+        <p class="font-bold text-slate-900 break-words">${esc(r.title)}</p>
+        ${r.lines.map(l => `<p class="text-sm text-slate-700">${esc(l)}</p>`).join('')}
+        ${r.list.length ? `<ul class="text-sm text-slate-700 divide-y divide-slate-100">${r.list.map(l => `<li class="py-1">${esc(l)}</li>`).join('')}</ul>` : ''}
+        ${r.note ? `<p class="text-xs text-slate-500">${esc(r.note)}</p>` : ''}
+        ${g ? (g.manual != null ? `<a href="manual.html#${esc(g.manual)}" target="_blank" class="inline-block ${btn}">${esc(g.label)}</a>` : `<button type="button" ${g.patient ? `data-patient="${esc(g.patient)}"` : `data-tab="${esc(g.tab)}"`} class="${btn}">${esc(g.label)}</button>`) : ''}
+      </div>${askChips(r.suggest)}`);
+    log.scrollTop = log.scrollHeight;
+  };
+  // She sees the exact text before copying it, so nothing leaves the app without her reading it.
+  F.aiSummary = function () {
+    formModal('Resumen para una IA', `<p class="text-sm text-slate-700 mb-2">Solo lleva totales: sin nombres, teléfonos, folios ni médicos. Cópielo y péguelo en la IA que use (Claude, ChatGPT u otra). Revíselo antes: lo que pegue ahí sale de este equipo.</p>
+      <textarea id="ai-text" readonly rows="14" class="w-full text-xs font-mono p-3 rounded-xl border border-slate-300 bg-slate-50">${esc(window.SigmaAsk.summaryForAI(state, today()))}</textarea>`, () => {
+      const box = $('ai-text'), txt = box.value;
+      const done = () => showToast('Resumen copiado. Péguelo en su IA.');
+      const old = () => { box.focus(); box.select(); if (document.execCommand('copy')) done(); else showToast('No se pudo copiar solo: selecciónelo y cópielo a mano.', 'warning'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, old); else old();
+    }, 'Copiar');
+  };
+
   // ==================== PREDICCIONES Y AVISOS (v3.20) ====================
   F.METHOD_TEXT = { ponderado: 'las semanas recientes pesan más', promedio: 'promedio simple', lineal: 'línea de crecimiento', holt: 'promedio con crecimiento', temporada: 'temporada del año pasado', reciente: 'nivel nuevo: últimas 4 semanas', esperado: 'parte del uso esperado que usted escribió' };
   const pct = v => Math.round(v * 100) + '%';

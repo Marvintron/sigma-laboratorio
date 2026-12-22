@@ -733,13 +733,13 @@
   const METHODS = {
     ponderado: weighted, // weighted moving average: the default
     lineal: (s, h) => { const y = s.slice(-26); if (y.length < 8) return null; return (Math.min(2 * Math.max(...y), Math.max(0, linReg(y).at(y.length - 1 + (h + 1) / 2))) + weighted(s)) / 2; }, // averaged with the default: a line alone overshoots when growth stops
-    // Holt with a damped trend: growth fades with time instead of going on forever.
+    // Holt with a damped trend (growth fades with time), averaged with the default so it can't run far past a turning point.
     holt: (s, h) => {
       if (s.length < 8) return null;
       const A = 0.3, B = 0.1, D = 0.95; let l = avg(s.slice(0, 4)), t = (avg(s.slice(4, 8)) - l) / 4;
       s.forEach(v => { const p = l + D * t, n = A * v + (1 - A) * p; t = B * (n - l) + (1 - B) * D * t; l = n; });
       let sum = 0, k = 0, f = 1; for (let i = 0; i < h; i++) { f *= D; k += f; sum += l + k * t; }
-      return Math.max(0, sum / h);
+      return (Math.max(0, sum / h) + weighted(s)) / 2;
     },
     // Season: how the coming weeks compared with the weeks just before them, one year ago (so growth is not mistaken for a season).
     temporada: (s, h) => {
@@ -753,7 +753,8 @@
   const jumped = s => s.length >= 16 && ['sube', 'baja'].includes(realChange(total(s.slice(-4)), [total(s.slice(-8, -4)), total(s.slice(-12, -8)), total(s.slice(-16, -12))], 3).verdict);
   /**
    * Forecast of a weekly series that checks itself: hides past weeks, predicts them with every method and keeps the most accurate.
-   * Another method replaces the default only if it was at least 10% better on 4+ checks. `error` comes from choices made
+   * Another method replaces the default only if it was clearly better on 4+ checks: 10% for a season, 25% for a trend
+   * (a trend keeps going past the turning point of a first, still unknown season). `error` comes from choices made
    * without seeing the answer, so it is the error to really expect.
    * stage: 'nuevo' (<4 weeks or <5 units: no number unless opts.prior), 'aprendiendo' (preliminary), 'listo' (tested).
    */
@@ -771,7 +772,7 @@
         if (m === 'ponderado') return;
         const f = known.filter(x => x.p[m] !== undefined).slice(-16); if (f.length < 4) return;
         const e = k => total(f.map(x => Math.abs(x.p[k] - x.actual))), base = e('ponderado');
-        if (base > 0 && e(m) / base < ratio) { ratio = e(m) / base; best = m; }
+        if (base > 0 && e(m) / base < ratio && (m === 'temporada' || e(m) / base < 0.75)) { ratio = e(m) / base; best = m; }
       });
       return best;
     };

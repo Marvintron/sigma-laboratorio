@@ -855,6 +855,7 @@
     eq(C.samePersonChoices(orders, { patientName: 'juan perez', phone: '', age: 8, date: '2026-06-01' }).length, 2); // two people already: always ask
   });
 
+  if (typeof window !== 'undefined' && window.askTests) window.askTests(test, eq, ok);
   const failed = results.filter(r => !r.ok);
   if (typeof module !== 'undefined' && module.exports) {
     results.forEach(r => console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.name}${r.ok ? '' : ' — ' + r.err}`));
