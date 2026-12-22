@@ -983,6 +983,25 @@
     eq(C.samePersonChoices(orders, { patientName: 'juan perez', phone: '', age: 8, date: '2026-06-01' }).length, 2); // two people already: always ask
   });
 
+  test('backupStatus warns when copies stop, also with a folder or the cloud', () => {
+    const H = 3600000, now = 1000 * 24 * H, s = x => C.backupStatus(Object.assign({ now, lastEdit: now - H, lastExport: now - 2 * H, lastVerified: now - 24 * H }, x));
+    eq(s({}), 'ok');
+    eq(s({ lastExport: now - 30 * H }), 'old'); eq(s({ lastExport: 0, lastVerified: 0 }), 'old');
+    eq(s({ lastExport: now - 30 * H, folder: true }), 'folder'); // the folder used to silence this for good
+    eq(s({ lastExport: now - 90 * H, lastEdit: now - 95 * H }), 'ok'); // nothing new since the copy
+    eq(s({ lastVerified: 0 }), 'check'); eq(s({ lastVerified: now - 31 * 24 * H }), 'check'); eq(s({ lastVerified: 0, checkLater: now + H }), 'ok');
+    eq(s({ lastExport: 0, cloud: true }), 'ok'); eq(s({ lastExport: 0, cloud: true, oldestPending: now - H }), 'ok');
+    eq(s({ lastExport: 0, cloud: true, oldestPending: now - 21 * H }), 'old');
+  });
+  test('compareBackup tells newer work from holes and ignores deletions', () => {
+    const r = (id, u) => ({ id, _u: u }), at = new Date(1000).toISOString();
+    const st = { orders: [r('A', 10), r('B', 2000), r('C', 20), r('D', 3000)], tombstones: { orders: { Z: 5 } } };
+    const c = C.compareBackup(st, { exportedAt: at, orders: [r('A', 10), r('D', 30), r('Z', 1), r('Q', 1)] });
+    eq(c.later, { orders: 2 }); eq(c.laterTotal, 2); eq(c.holes, 1); eq(c.extra, 1);
+    eq(C.compareBackup({ orders: [Object.assign(r('E', 5000), { createdAt: new Date(500).toISOString() })] }, { exportedAt: at, orders: [] }).holes, 1);
+    eq(C.compareBackup(st, Object.assign({ exportedAt: new Date(9000).toISOString() }, st)), { at: 9000, later: {}, laterTotal: 0, holes: 0, extra: 0 });
+  });
+
   if (typeof window !== 'undefined' && window.askTests) window.askTests(test, eq, ok);
   const failed = results.filter(r => !r.ok);
   if (typeof module !== 'undefined' && module.exports) {

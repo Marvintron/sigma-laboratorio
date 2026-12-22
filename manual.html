@@ -473,7 +473,7 @@
     <h3>¿Tengo internet?</h3>
     <p>Arriba a la derecha: <strong>En línea</strong> (verde) o <strong>Sin internet</strong> (gris). Tóquelo para ver qué funciona. Sin internet todo se registra y se guarda igual; solo esperan WhatsApp, el mapa, la nube y Drive. La app revisa sola cada minuto y avisa cuando vuelve la señal.</p>
     <h3>Respaldo: al cerrar el día</h3>
-    <p><span class="btn">Guardar Respaldo (JSON)</span> crea un archivo <code>.json</code> con toda la información. La app avisa si pasan más de 3 días sin respaldo.</p>
+    <p><span class="btn">Guardar Respaldo (JSON)</span> crea un archivo <code>.json</code> con toda la información. Si hay cambios sin copia por casi un día, el Resumen lo avisa.</p>
     <table>
       <tr><th>Equipo</th><th>Dónde queda el archivo</th></tr>
       <tr><td>Computadora (Chrome / Edge)</td><td>La app <strong>pregunta dónde guardarlo</strong>. Elija una carpeta de Google Drive, por ejemplo <em>Sigma Laboratorio Respaldos</em>; la próxima vez propone la misma.</td></tr>
@@ -481,6 +481,14 @@
       <tr><td>iPhone</td><td><span class="btn">Enviar mis datos (Drive / WhatsApp)</span> y elija Drive o <em>Guardar en Archivos</em>.</td></tr>
     </table>
     <p>La app solo lee un respaldo cuando usted presiona <em>Combinar</em> o <em>Restaurar</em> y lo elige.</p>
+    <h3 id="revisar">¿Cómo sé que mi respaldo sirve?</h3>
+    <p>En la computadora, cuando elige dónde guardarlo o tiene una carpeta conectada, la app vuelve a abrir la copia y la comprueba sola. En los demás casos, una vez al mes el Resumen le pide revisarla:</p>
+    <ol>
+      <li>Toque <span class="btn">Revisar un respaldo</span> en el aviso, o en <span class="menu">Configuración y Datos</span>.</li>
+      <li>Elija el archivo en su Drive o en Descargas.</li>
+      <li>La app dice si abre, de cuándo es, cuántas órdenes trae y qué se hizo después de guardarlo.</li>
+    </ol>
+    <p>Solo revisa: no cambia nada en el equipo.</p>
     <h3>Juntar la PC y el celular</h3>
     <ol>
       <li>En el equipo A: <span class="btn">Guardar Respaldo (JSON)</span> o <span class="btn">Enviar mis datos (Drive / WhatsApp)</span> a Drive.</li>
@@ -501,7 +509,7 @@
       <li>Guarda además una copia por día en la subcarpeta <em>Respaldos_PC</em> (últimos 30 días), por si necesita volver a un día anterior.</li>
       <li>Cada 3 minutos lee los archivos de los otros equipos y los combina.</li>
     </ul>
-    <p>Si Chrome se reinicia, presione <span class="btn">Sincronizar carpeta</span> una vez para dar permiso. Si Chrome ofrece <em>Permitir en cada visita</em>, elíjalo y no volverá a preguntar.</p>
+    <p>Si Chrome se reinicia, presione <span class="btn">Sincronizar carpeta</span> una vez para dar permiso. Si Chrome ofrece <em>Permitir en cada visita</em>, elíjalo y no volverá a preguntar. Si la carpeta deja de recibir copias, el Resumen lo avisa con el botón <span class="btn">Reconectar la carpeta</span>.</p>
     <h3>Celular y tablet</h3>
     <p>Un celular no puede guardar archivos solo. Cuando hay cambios sin copia fuera del equipo por más de un día, el Resumen muestra un aviso azul con <span class="btn">Enviar mis datos ahora</span>: tóquelo y elija Drive. Hágalo al cerrar el día.</p>
     <h3>Copias automáticas en el equipo</h3>
@@ -574,8 +582,8 @@
       <li>No interpreta resultados ni sugiere tratamientos. Eso le toca al médico.</li>
       <li>La conversación se borra al cerrar o bloquear la app.</li>
     </ul>
-    <h3 id="sin-respuesta">¿Qué pasa con las preguntas que no entiende?</h3>
-    <p>Se guardan solo en ese equipo, para saber qué agregarle a la app. Al abrir Preguntar toque <strong>preguntas sin respuesta</strong> para verlas, copiarlas o borrarlas. No van en los respaldos y se borran solas a los 90 días.</p>
+    <h3 id="sin-respuesta">¿Qué pasa si no entiende o contesta otra cosa?</h3>
+    <p>Si contestó otra cosa, toque <span class="btn">No era eso</span> debajo de la respuesta. Esas preguntas y las que no entiende se guardan solo en ese equipo, para saber qué agregarle a la app. Al abrir Preguntar toque <strong>preguntas sin respuesta o mal contestadas</strong> para verlas, copiarlas o borrarlas. No van en los respaldos y se borran solas a los 90 días.</p>
     <h3>Usar una IA de fuera para pedir consejo</h3>
     <p>En <span class="menu">Resumen</span>, en Predicciones y avisos, toque <span class="btn">Copiar resumen sin pacientes para una IA</span>. Copia solo totales: sin nombres, teléfonos, folios ni médicos. Péguelo en la IA que use. No pegue ahí datos ni resultados de pacientes.</p>
   </section>

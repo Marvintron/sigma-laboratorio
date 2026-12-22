@@ -408,6 +408,37 @@
     if (!out.settings || typeof out.settings !== 'object') out.settings = {};
     return { ok: true, state: out, dropped };
   }
+  const HOUR = 3600000, DAY_MS = 24 * HOUR;
+  /**
+   * Is there a recent copy outside this device? 'ok', 'old' (changes with no copy for over 20 h), 'folder' (same, and the
+   * connected folder stopped receiving copies) or 'check' (there is a copy, but nobody has opened one in 30 days).
+   * All times in ms, 0 = never. oldestPending: oldest change still waiting for the cloud (0 = none).
+   */
+  function backupStatus(o) {
+    if (o.cloud && (!o.oldestPending || o.now - o.oldestPending < 20 * HOUR)) return 'ok';
+    if (o.lastEdit > (o.lastExport || 0) && o.now - (o.lastExport || 0) > 20 * HOUR) return o.folder ? 'folder' : 'old';
+    if (o.lastExport && o.now - (o.lastVerified || 0) > 30 * DAY_MS && o.now > (o.checkLater || 0)) return 'check';
+    return 'ok';
+  }
+  /**
+   * Compare a backup file (already through checkBackup) with this device, changing nothing.
+   * later: made here after the backup, normal. holes: already existed when it was saved and are not in it (another device's file, or a bad copy).
+   * extra: only in the file; what was deleted here on purpose does not count.
+   */
+  function compareBackup(state, file) {
+    const at = Date.parse(file.exportedAt) || 0, by = {}; let holes = 0, extra = 0;
+    COLLECTIONS.forEach(c => {
+      const theirs = new Map((file[c] || []).map(r => [r.id, r])), gone = (state.tombstones || {})[c] || {}, mine = new Set();
+      (state[c] || []).forEach(r => {
+        mine.add(r.id); const f = theirs.get(r.id);
+        if (f && (f._u || 0) >= (r._u || 0)) return;
+        const wasThere = !f && r.createdAt && Date.parse(r.createdAt) <= at; // edited later, but it should have been in the file
+        if (at && (r._u || 0) > at && !wasThere) by[c] = (by[c] || 0) + 1; else holes++;
+      });
+      theirs.forEach((r, id) => { if (!mine.has(id) && !gone[id]) extra++; });
+    });
+    return { at, later: by, laterTotal: Object.values(by).reduce((a, b) => a + b, 0), holes, extra };
+  }
   /** How far (ms) this device's clock is behind the newest change it has saved. Over 10 minutes means the clock is wrong. */
   function clockBehind(state, now) {
     let newest = (state && state.settings && state.settings._u) || 0;
@@ -1249,7 +1280,7 @@
   const api = {
     SCHEMA_VERSION, COLLECTIONS, normName, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
-    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, searchMatch, consentFor, newestConsent, thinStroke, signatureOk, fastingHours, firstFullMonth, targetDays, closedDays, dueDate, isLate, deliveryStats, toRemind, agenda, fastFrom, sheetId, sheetOrder, sheetRanges, sheetMatch, nextSheetNo, repeatedSheets, codeTaken, mustChangeCode, missingSheets, isHiv, hasHiv, hivMaySend, hivReactive, plusDays, addWorkdays, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
+    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, compareBackup, backupStatus, clockBehind, searchMatch, consentFor, newestConsent, thinStroke, signatureOk, fastingHours, firstFullMonth, targetDays, closedDays, dueDate, isLate, deliveryStats, toRemind, agenda, fastFrom, sheetId, sheetOrder, sheetRanges, sheetMatch, nextSheetNo, repeatedSheets, codeTaken, mustChangeCode, missingSheets, isHiv, hasHiv, hivMaySend, hivReactive, plusDays, addWorkdays, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
     studyCost, studyMaterials, linkedReagents, noReagentCost, buyPlan, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
     findDuplicateOrders, linReg, autoForecast, weeklySeries, predictItem, realChange, recentChanges, studyPairs, qcDrift, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,

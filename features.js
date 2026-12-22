@@ -727,7 +727,7 @@
       if (!h) return;
       let perm = await h.queryPermission({ mode: 'readwrite' });
       if (perm !== 'granted' && interactive) perm = await h.requestPermission({ mode: 'readwrite' });
-      if (perm !== 'granted') { folderStatus('Haz clic en "Sincronizar carpeta" para dar permiso. Si Chrome ofrece "Permitir en cada visita", elíjalo y no volverá a preguntar.', 'warn'); return; }
+      if (perm !== 'granted') { folderStatus('Haz clic en "Sincronizar carpeta" para dar permiso. Si Chrome ofrece "Permitir en cada visita", elíjalo y no volverá a preguntar.', 'warn'); if (interactive) showToast('Chrome no dio permiso para la carpeta. Vuelva a tocar el botón y elija Permitir.', 'warning'); return; }
       const seen = meta.folderSeen || {};
       let changes = 0, files = 0;
       for await (const [name, entry] of h.entries()) {
@@ -749,9 +749,11 @@
       meta.lastFolderSync = Date.now();
       await kvSet('meta', meta);
       folderStatus(`Sincronizado ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })} · ${files} archivo(s) leído(s), ${changes} cambio(s) recibido(s).`);
+      F.renderBackupBanner();
       if (interactive) showToast(changes ? `Carpeta: ${changes} cambio(s) de otros equipos combinados.` : 'Carpeta sincronizada.');
     } catch (e) {
       console.warn('Folder sync', e); folderStatus('Error con la carpeta: ' + e.message, 'error');
+      if (interactive) showToast(e.name === 'NotFoundError' ? 'No se encontró la carpeta: se movió o se borró. Elíjala otra vez en Configuración y Datos.' : 'No se pudo usar la carpeta: ' + e.message, 'error');
     } finally { folderBusy = false; }
   };
   /**
@@ -762,14 +764,16 @@
     const h = handle || await idb.get('syncDir').catch(() => null);
     if (!h || (await h.queryPermission({ mode: 'readwrite' })) !== 'granted') return false;
     const json = JSON.stringify(Object.assign({ exportedAt: new Date().toISOString(), exportedBy: meta.deviceCode }, window.getSerializableState()));
-    const put = async (dir, name) => { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(json); await w.close(); };
-    await put(h, ownFileName());
+    const put = async (dir, name) => { const f = await dir.getFileHandle(name, { create: true }), w = await f.createWritable(); await w.write(json); await w.close(); return f; };
+    const own = await put(h, ownFileName());
     const sub = await h.getDirectoryHandle(`Respaldos_${meta.deviceCode}`, { create: true });
     await put(sub, `Sigma_Laboratorio_${meta.deviceCode}_${today()}.json`);
     const old = [];
     for await (const [name, e] of sub.entries()) if (e.kind === 'file' && /_\d{4}-\d{2}-\d{2}\.json$/.test(name)) old.push(name);
     old.sort().reverse().slice(30).forEach(n => sub.removeEntry(n).catch(() => {}));
-    meta.lastExport = Date.now(); kvSet('meta', meta);
+    // Twice a day the copy is opened again: a full disk or a sync program can leave a broken file without any error.
+    if (Date.now() - (meta.lastVerified || 0) > 12 * 3600000) { if (await (await own.getFile()).text() !== json) throw new Error('la copia no quedó completa. Revise el espacio en disco.'); meta.lastVerified = Date.now(); }
+    meta.lastExport = Date.now(); await kvSet('meta', meta); F.renderBackupBanner();
     folderStatus(`Copia guardada ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })} en la carpeta (y copia del día en Respaldos_${meta.deviceCode}).`);
     return true;
   }
@@ -832,11 +836,45 @@
     const el = $('backup-banner'); if (!el) return;
     const tab = document.querySelector('.tab-btn.active')?.dataset.tab;
     const lastEdit = Math.max(0, ...C.COLLECTIONS.flatMap(c => (state[c] || []).map(r => r._u || 0)));
-    const since = meta.lastExport || 0;
-    const show = tab === 'dashboard' && !meta.folderName && !localStorage.getItem('ikal_fb_config') && state.orders.length && lastEdit > since && Date.now() - since > 20 * 3600000;
-    el.classList.toggle('hidden', !show);
-    if (show) el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><p><i class="fa-solid fa-shield-halved"></i> <strong>Hay cambios sin copia fuera de este equipo.</strong> Si el equipo se pierde o se borra el navegador, se pierden. ${since ? `Última copia: ${new Date(since).toLocaleDateString('es-MX')}.` : 'Nunca se ha sacado una copia.'}</p>
+    const since = meta.lastExport || 0, cloud = !!localStorage.getItem('ikal_fb_config');
+    const waiting = cloud && window.IkalApp ? window.IkalApp.extract(window.IkalApp.pendingKeys()).map(r => r.u || 0).filter(Boolean) : [];
+    const what = tab === 'dashboard' && state.orders.length ? C.backupStatus({ now: Date.now(), lastEdit, lastExport: since, lastVerified: meta.lastVerified, checkLater: meta.checkLater, folder: !!meta.folderName, cloud, oldestPending: waiting.length ? waiting.reduce((a, b) => Math.min(a, b)) : 0 }) : 'ok';
+    const btn = 'text-white text-sm font-semibold px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900';
+    el.classList.toggle('hidden', what === 'ok');
+    if (what === 'folder') el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><p><i class="fa-solid fa-folder-open"></i> <strong>La carpeta "${esc(meta.folderName)}" dejó de recibir copias.</strong> ${since ? `Última copia: ${new Date(since).toLocaleDateString('es-MX')}.` : 'Todavía no tiene ninguna.'} Casi siempre basta con dar permiso otra vez.</p>
+      <button type="button" onclick="Features.folderSync(true)" class="${btn}">Reconectar la carpeta</button></div>`;
+    if (what === 'check') el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><p><i class="fa-solid fa-magnifying-glass"></i> <strong>Compruebe que su respaldo abre.</strong> Toma un minuto: elija el archivo que guardó y la app lo revisa sin cambiar nada.</p>
+      <span class="flex flex-wrap items-center gap-3"><label class="cursor-pointer ${btn}">Revisar un respaldo<input type="file" accept=".json" onchange="Features.reviewBackup(event)" class="sr-only"></label><button type="button" onclick="Features.checkLater()" class="text-sm font-semibold underline py-2">En una semana</button></span></div>`;
+    if (what === 'old') el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><p><i class="fa-solid fa-shield-halved"></i> <strong>Hay cambios sin copia fuera de este equipo.</strong> Si el equipo se pierde o se borra el navegador, se pierden. ${since ? `Última copia: ${new Date(since).toLocaleDateString('es-MX')}.` : 'Nunca se ha sacado una copia.'}</p>
       <button onclick="Features.shareBackup()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-share-nodes"></i> Enviar mis datos ahora</button></div>`;
+  };
+
+  F.checkLater = async function () { meta.checkLater = Date.now() + 7 * 86400000; await kvSet('meta', meta); F.renderBackupBanner(); };
+  /** Open a backup and say whether it would really bring everything back. Reads only: nothing on this device changes. */
+  F.reviewBackup = async function (e) {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const say = (title, body, redo) => {
+      const m = formModal(title, `<div class="space-y-2 text-sm text-slate-700">${body}</div>`, () => { if (redo) (folderSupported() ? exportJSON : F.shareBackup)(); }, redo ? 'Guardar uno nuevo' : 'Entendido');
+      m.querySelector('#fm-cancel').textContent = 'Cerrar'; m.querySelector('#fm-cancel').classList.toggle('hidden', !redo);
+    };
+    const p = t => `<p>${t}</p>`, name = `<strong class="break-all">${esc(f.name)}</strong>`;
+    let raw; try { raw = JSON.parse(await f.text()); } catch (x) { return say('Este archivo no sirve', p(`${name} está incompleto o no es un respaldo.`) + p('Sus datos en este equipo están bien. Guarde un respaldo nuevo.'), true); }
+    let chk, r;
+    try { chk = C.checkBackup(raw); if (chk.ok) { C.migrate(C.clone(chk.state)); r = C.compareBackup(state, chk.state); } } // migrate: the same step a real restore takes
+    catch (x) { chk = { ok: false, reason: 'El archivo está dañado y no se podría restaurar.' }; }
+    if (!chk.ok) return say('Este archivo no sirve', p(name) + p(esc(chk.reason)) + p('Sus datos en este equipo están bien. Guarde un respaldo nuevo.'), true);
+    const bad = Object.values(chk.dropped).reduce((a, b) => a + b, 0), s = chk.state, days = r.at ? Math.floor((Date.now() - r.at) / 86400000) : null, n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+    const good = !bad && !r.holes && days !== null && days <= 7;
+    if (good) { meta.lastVerified = Date.now(); await kvSet('meta', meta); F.renderBackupBanner(); if (typeof renderDeviceStatus === 'function') renderDeviceStatus(); }
+    const orders = r.later.orders || 0, other = r.laterTotal - orders;
+    say(good ? 'El respaldo está bien' : bad ? 'El respaldo abre, pero tiene daños' : r.holes ? 'El respaldo abre, pero no trae todo' : 'El respaldo abre, pero es viejo',
+      p(`${name}${r.at ? `, guardado el ${new Date(r.at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}` : ', sin fecha'}${raw.exportedBy ? ` en el equipo ${esc(String(raw.exportedBy))}` : ''}.`)
+      + p(`Trae ${n(s.orders.length, 'orden', 'órdenes')}, ${n(C.groupPatients(s.orders).length, 'paciente', 'pacientes')} y ${n((s.payments || []).length, 'pago', 'pagos')}.`)
+      + (bad ? p(`<strong>${n(bad, 'registro está dañado', 'registros están dañados')}</strong> y no se podría recuperar.`) : '')
+      + (r.laterTotal ? p(`Después de guardarlo, aquí ${orders ? `cambiaron o se agregaron ${n(orders, 'orden', 'órdenes')}` : 'no cambió ninguna orden'}${other ? ` y ${n(other, 'dato más', 'datos más')} (pagos, inventario, citas…)` : ''}. Eso todavía no está en este archivo.`) : r.holes ? '' : p('Tiene todo lo que hay en este equipo.'))
+      + (r.holes ? p(`Le faltan ${n(r.holes, 'registro', 'registros')} que este equipo ya tenía. Es normal si el archivo es de otro equipo y no se han combinado; si es de este, guarde uno nuevo.`) : '')
+      + (r.extra ? p(`Trae ${n(r.extra, 'registro que no está', 'registros que no están')} en este equipo. Para sumarlos use <strong>Combinar Respaldo</strong>.`) : '')
+      + p('<span class="text-slate-500">Solo se revisó: no se cambió nada en este equipo.</span>'), !good || r.laterTotal > 0);
   };
 
   F.shareBackup = async function () {
@@ -1538,7 +1576,7 @@
         </div>`;
       document.body.appendChild(el);
       $('ask-form').addEventListener('submit', e => { e.preventDefault(); const q = $('ask-q').value.trim(); if (q) { $('ask-q').value = ''; F.ask(q); } });
-      $('ask-log').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.q) F.ask(b.dataset.q); else if (b.dataset.tab) { F.closeAsk(); switchTab(b.dataset.tab); } else if (b.dataset.patient) { F.closeAsk(); switchTab('patients'); F.showPatient(b.dataset.patient); } });
+      $('ask-log').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.wrong) { F.logMissed(b.dataset.wrong, b.dataset.got); b.parentElement.outerHTML = '<p class="text-xs text-slate-600 text-right py-1.5" role="status">Anotado. Pruebe a preguntarlo con otras palabras.</p>'; } else if (b.dataset.q) F.ask(b.dataset.q); else if (b.dataset.tab) { F.closeAsk(); switchTab(b.dataset.tab); } else if (b.dataset.patient) { F.closeAsk(); switchTab('patients'); F.showPatient(b.dataset.patient); } });
       el.addEventListener('keydown', e => { if (e.key === 'Escape') F.closeAsk(); });
     }
     if (!$('ask-log').innerHTML) $('ask-log').innerHTML = `<p class="text-sm text-slate-600">Pregunte con sus palabras. Por ejemplo:</p>${askChips(window.SigmaAsk.EXAMPLES)}`;
@@ -1552,6 +1590,7 @@
     try { r = window.SigmaAsk.answer(q, state, { today: today(), ctx: askCtx, manual: await loadManual() }); }
     catch (e) { window.reportUIError ? window.reportUIError('Preguntar', e) : console.error(e); r = { title: 'No pude calcularlo', lines: ['Sus datos están bien. Revise la cifra en su pantalla correspondiente.'], list: [], suggest: [], ctx: {} }; }
     askCtx = r.ctx || {}; if (r.intent == null && /^No entendí/.test(r.title)) F.logMissed(q);
+    const answered = r.intent != null;
     const g = r.go, btn = 'text-sm font-semibold text-brand-700 underline underline-offset-2 py-1';
     log.insertAdjacentHTML('beforeend', `<div class="flex justify-end"><p class="bg-brand-700 text-white text-sm rounded-2xl rounded-br-md px-3 py-2 max-w-[85%] break-words">${esc(q)}</p></div>
       <div class="bg-white border border-slate-200 rounded-2xl rounded-bl-md p-3 space-y-1.5">
@@ -1560,6 +1599,7 @@
         ${r.list.length ? `<ul class="text-sm text-slate-700 divide-y divide-slate-100">${r.list.map(l => `<li class="py-1">${esc(l)}</li>`).join('')}</ul>` : ''}
         ${r.note ? `<p class="text-xs text-slate-500">${esc(r.note)}</p>` : ''}
         ${g ? (g.manual != null ? `<a href="manual.html#${esc(g.manual)}" target="_blank" class="inline-block ${btn}">${esc(g.label)}</a>` : `<button type="button" ${g.patient ? `data-patient="${esc(g.patient)}"` : `data-tab="${esc(g.tab)}"`} class="${btn}">${esc(g.label)}</button>`) : ''}
+        ${answered ? `<p class="text-right"><button type="button" data-wrong="${esc(q)}" data-got="${esc(r.intent)}" class="text-xs text-slate-600 underline underline-offset-2 py-1.5">No era eso</button></p>` : ''}
       </div>${askChips(r.suggest)}`);
     log.scrollTop = log.scrollHeight;
   };

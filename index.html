@@ -1063,6 +1063,10 @@
                     <i class="fa-solid fa-code-merge"></i> Combinar Respaldo (JSON) — Fusión Segura
                     <input type="file" accept=".json" onchange="mergeJSON(event)" class="hidden">
                   </label>
+                  <label class="cursor-pointer bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-semibold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 sm:col-span-2">
+                    <i class="fa-solid fa-magnifying-glass"></i> Revisar un respaldo (no cambia nada)
+                    <input type="file" accept=".json" onchange="Features.reviewBackup(event)" class="sr-only">
+                  </label>
                   <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
                     <i class="fa-solid fa-file-excel"></i> Exportar Excel (CSV)
                   </button>
@@ -1177,8 +1181,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.25.1"></script>
-  <script src="cloud.js?v=3.25.1"></script>
+  <script src="core.js?v=3.26.0"></script>
+  <script src="cloud.js?v=3.26.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -2723,7 +2727,7 @@
       return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
     }
 
-    // ==================== INSTALL + BACKUP REMINDER ====================
+    // ==================== INSTALL ====================
     let installPrompt = null;
     const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -2767,17 +2771,9 @@
       const offline = navigator.serviceWorker && navigator.serviceWorker.controller ? 'sí' : '<span class="text-amber-700 font-semibold">aún no (recargue la página)</span>';
       const inst = isStandalone() ? 'ya instalada' : window.__installOffered ? '<span class="text-emerald-700 font-semibold">Chrome ofrece instalar</span>'
         : '<span class="text-amber-700 font-semibold">Chrome aún no ofrece instalar</span>';
-      el.innerHTML = `<strong>Estado de este equipo:</strong> ${mode} · Información: ${keep} · Último respaldo: ${days === null ? '<span class="text-rose-700 font-semibold">nunca</span>' : days === 0 ? 'hoy' : `hace ${days} día(s)`}.
+      el.innerHTML = `<strong>Estado de este equipo:</strong> ${mode} · Información: ${keep} · Último respaldo: ${days === null ? '<span class="text-rose-700 font-semibold">nunca</span>' : days === 0 ? 'hoy' : `hace ${days} día(s)`}${days === null ? '' : meta.lastVerified ? ` (comprobado el ${new Date(meta.lastVerified).toLocaleDateString('es-MX')})` : ' <span class="text-amber-700 font-semibold">(sin comprobar)</span>'}.
         <span class="block mt-1 text-xs text-slate-600">Instalación: ${inst} · Funciona sin internet: ${offline}${chrome ? ' · Chrome ' + chrome : ''}${window.isSecureContext ? '' : ' · <span class="text-rose-700">sin https</span>'}</span>`;
     }
-    function backupReminder() {
-      if (localStorage.getItem('ikal_fb_config') || !state.orders.length) return;
-      const days = meta.lastExport ? Math.floor((Date.now() - meta.lastExport) / 86400000) : null;
-      if (days === null || days >= 3) {
-        setTimeout(() => showToast(days === null ? 'Aún no has guardado un respaldo en este equipo. Configuración → Guardar Respaldo.' : `Último respaldo hace ${days} días. Guarda uno nuevo en Google Drive.`, 'warning'), 1500);
-      }
-    }
-
     // Computer (Chrome/Edge): asks where to save, so she can pick the Google Drive folder. Elsewhere: normal download.
     async function exportJSON() {
       const data = Object.assign({ exportedAt: new Date().toISOString(), exportedBy: meta.deviceCode }, window.getSerializableState());
@@ -2788,13 +2784,14 @@
         try {
           const h = await window.showSaveFilePicker({ suggestedName: name, id: 'sigma-respaldos', startIn: 'documents', types: [{ description: 'Respaldo Sigma', accept: { 'application/json': ['.json'] } }] });
           const w = await h.createWritable(); await w.write(text); await w.close();
-          where = 'donde elegiste';
+          if (await (await h.getFile()).text() !== text) { showToast('La copia no quedó completa. Revise el espacio en disco y guárdela otra vez.', 'error'); return false; }
+          meta.lastVerified = Date.now(); where = 'donde elegiste, y ya se comprobó que abre';
         } catch (e) {
           if (e.name === 'AbortError') { showToast('Respaldo cancelado: no se guardó ningún archivo.', 'warning'); return false; }
           downloadBlob(text, 'application/json', name);
         }
       } else downloadBlob(text, 'application/json', name);
-      meta.lastExport = Date.now(); kvSet('meta', meta);
+      meta.lastExport = Date.now(); kvSet('meta', meta); window.Features?.renderBackupBanner(); renderDeviceStatus();
       showToast(`Respaldo guardado ${where} (${name}). Guárdalo en tu carpeta de Google Drive.`);
       return true;
     }
@@ -2943,7 +2940,6 @@
       showInstallHintIfNeeded();
       showTabWarningIfNeeded();
       renderDeviceStatus();
-      backupReminder();
       Features.init();
       if (window.IkalCloud) window.IkalCloud.start();
       if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
@@ -2951,10 +2947,10 @@
       }
     });
   </script>
-  <script src="ask.js?v=3.25.1"></script>
-  <script src="features.js?v=3.25.1"></script>
-  <script src="visit.js?v=3.25.1"></script>
-  <script src="desk.js?v=3.25.1"></script>
+  <script src="ask.js?v=3.26.0"></script>
+  <script src="features.js?v=3.26.0"></script>
+  <script src="visit.js?v=3.26.0"></script>
+  <script src="desk.js?v=3.26.0"></script>
   <script>
     // Weak internet can drop one of the files. Half an app looks fine but its buttons do nothing: retry once, then say so.
     // Inline styles on purpose: the style sheet may be what is missing.
