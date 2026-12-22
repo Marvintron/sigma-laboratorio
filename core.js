@@ -14,7 +14,7 @@
 (function (root) {
   'use strict';
 
-  const COLLECTIONS = ['catalog', 'inventory', 'movements', 'orders', 'payments', 'qcControls', 'qcRuns', 'expenses', 'appointments', 'devices'];
+  const COLLECTIONS = ['catalog', 'inventory', 'movements', 'orders', 'payments', 'qcControls', 'qcRuns', 'expenses', 'appointments', 'devices', 'quotes', 'companies', 'equipment', 'logs'];
   const SCHEMA_VERSION = 3;
   const META = new Set(['_u', '_d', '_c', '_ru', 'stock']); // stock is derived from movements
 
@@ -43,7 +43,7 @@
 
   // ---------- schema / migration ----------
   function emptyState() {
-    return { schema: SCHEMA_VERSION, settings: {}, catalog: [], inventory: [], movements: [], orders: [], payments: [], qcControls: [], qcRuns: [], expenses: [], appointments: [], tombstones: {} };
+    return { schema: SCHEMA_VERSION, settings: {}, catalog: [], inventory: [], movements: [], orders: [], payments: [], qcControls: [], qcRuns: [], expenses: [], appointments: [], quotes: [], companies: [], equipment: [], logs: [], tombstones: {} };
   }
 
   function signedQty(m) {
@@ -455,7 +455,7 @@
   }
   // paidMap (optional, from paidByOrder) avoids scanning every payment for every order: years of data stay fast.
   function balanceOf(order, payments, paidMap) {
-    if (!order || !order.payTracked || isCancelled(order)) return 0;
+    if (!order || !order.payTracked || order.billTo || isCancelled(order)) return 0; // billTo: a company pays it, see companyAccount
     const paid = paidMap ? (paidMap.get(order.id) || 0) : (payments || []).filter(p => p.orderId === order.id).reduce((s, p) => s + (Number(p.amount) || 0), 0);
     return Math.max(0, Math.round(((Number(order.total) || 0) - paid) * 100) / 100);
   }
@@ -539,7 +539,8 @@
   }
 
   function startFresh(state) {
-    state.orders = []; state.payments = []; state.movements = []; state.qcRuns = []; state.appointments = [];
+    state.orders = []; state.payments = []; state.movements = []; state.qcRuns = []; state.appointments = []; state.quotes = [];
+    ['companies', 'equipment', 'logs'].forEach(c => { state[c] = (state[c] || []).filter(x => !/^(emp|eq|log)_demo_/.test(x.id)); });
     state.expenses = (state.expenses || []).filter(e => !/^exp_demo_/.test(e.id));
     delete state.selectedOrderId;
     return recomputeStock(state);
@@ -624,7 +625,7 @@
         const t = byId.get(id) || { id, name: id, price: 0 };
         const c = studyCost(t, inventory); cost += c;
         const r = studies[id] = studies[id] || { id, name: t.name, count: 0, revenue: 0, cost: 0 };
-        r.count++; r.revenue += Number(t.price) || 0; r.cost += c;
+        r.count++; r.revenue += priceIn(o.prices, id, t); r.cost += c;
       }));
       const revenue = list.reduce((s, o) => s + (Number(o.total) || 0), 0);
       const byWeekday = [0, 0, 0, 0, 0, 0, 0]; list.forEach(o => byWeekday[weekday(o.date)]++);
@@ -636,6 +637,7 @@
         cost: round2(cost), margin: round2(revenue - cost),
         collected: (payments || []).filter(p => (p.date || '').slice(0, 7) === m).reduce((s, p) => s + (Number(p.amount) || 0), 0),
         owed: list.reduce((s, o) => s + balanceOf(o, payments, paidMap), 0),
+        billed: round2(list.filter(o => o.billTo).reduce((s, o) => s + (Number(o.total) || 0), 0)),
         byWeekday,
         avgTatHours: (() => { const t = list.filter(o => o.createdAt && o.completedAt).map(o => (Date.parse(o.completedAt) - Date.parse(o.createdAt)) / 3600000).filter(h => h >= 0);
           return t.length ? Math.round(t.reduce((a, b) => a + b, 0) / t.length * 10) / 10 : null; })(),
@@ -1082,11 +1084,12 @@
   const promoActive = (p, date) => !!p && p.active !== false && (!p.start || date >= p.start) && (!p.end || date <= p.end);
   /**
    * Price of an order. The promotion discounts the studies only, never the home visit fee.
+   * opts.prices {testId: price}: prices agreed with a company or kept by a quote; they replace the catalog price.
    * kind 'pct': always; kind 'family': only when a relative qualifies (see familyQualifies).
    */
   function orderPrice(testIds, catalog, opts) {
     const o = opts || {}, byId = new Map((catalog || []).map(t => [t.id, t]));
-    const subtotal = (testIds || []).reduce((s, id) => s + (Number((byId.get(id) || {}).price) || 0), 0);
+    const subtotal = round2((testIds || []).reduce((s, id) => s + priceIn(o.prices, id, byId.get(id)), 0));
     const p = o.promo, applies = p && (p.kind !== 'family' || o.family);
     const discount = applies ? Math.round(subtotal * (Number(p.pct) || 0) / 100) : 0;
     const fee = Number(o.homeDrawFee) || 0;
@@ -1277,7 +1280,75 @@
       costPerOrder: r.orders ? Math.round(fixed / r.orders) : null, covered: r.margin >= fixed };
   }
 
+  // ---------- Quotes, company accounts, temperature and maintenance log (v3.27) ----------
+  const amt = x => Number(x) || 0, sumOf = (l, f) => round2(l.reduce((s, x) => s + amt(f(x)), 0));
+  /** What one study was charged at: the agreed price when there is one, else the catalog. */
+  function priceIn(prices, id, test) { return prices && prices[id] != null ? amt(prices[id]) : amt(test && test.price); }
+  /** company: {pct, prices: {testId: fixed price}}. A fixed price wins over the general discount. */
+  function companyPrices(company, ids, catalog) {
+    const c = company || {}, out = {};
+    (ids || []).forEach(id => { const t = (catalog || []).find(x => x.id === id); if (!t) return; out[id] = c.prices && c.prices[id] != null ? amt(c.prices[id]) : Math.round(amt(t.price) * (100 - amt(c.pct)) / 100); });
+    return out;
+  }
+  /** Account of a company that pays by the month. Payments carry companyId (no orderId). `now` is what it owes today. */
+  function companyAccount(id, orders, payments, month) {
+    const os = (orders || []).filter(o => o.billTo === id && !isCancelled(o)), ps = (payments || []).filter(p => p.companyId === id), m = x => (x.date || '').slice(0, 7);
+    const charges = os.filter(o => m(o) === month).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.id.localeCompare(b.id)), pays = ps.filter(p => m(p) === month).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    const prev = round2(sumOf(os.filter(o => m(o) < month), o => o.total) - sumOf(ps.filter(p => m(p) < month), p => p.amount)), charged = sumOf(charges, o => o.total), paid = sumOf(pays, p => p.amount);
+    return { prev, charges, charged, payments: pays, paid, balance: round2(prev + charged - paid), now: round2(sumOf(os, o => o.total) - sumOf(ps, p => p.amount)) };
+  }
+  /** Companies that owe money today, the largest first. */
+  function companyDebts(orders, payments, companies) {
+    const by = new Map(), e = id => { if (!by.has(id)) by.set(id, { id, name: '', balance: 0 }); return by.get(id); };
+    (orders || []).forEach(o => { if (o.billTo && !isCancelled(o)) { const x = e(o.billTo); x.balance += amt(o.total); x.name = x.name || o.billName || ''; } });
+    (payments || []).forEach(p => { if (p.companyId && by.has(p.companyId)) by.get(p.companyId).balance -= amt(p.amount); });
+    return [...by.values()].map(x => ({ id: x.id, name: ((companies || []).find(c => c.id === x.id) || {}).name || x.name || 'Empresa', balance: round2(x.balance) })).filter(x => x.balance > 0).sort((a, b) => b.balance - a.balance);
+  }
+  /** Which order used each quote. A cancelled order does not count, so the quote opens again by itself. */
+  const quoteOrders = orders => new Map((orders || []).filter(o => o.quoteId && !isCancelled(o)).map(o => [o.quoteId, o]));
+  const quoteState = (q, came, today) => came.has(q.id) ? 'vino' : q.status === 'no' ? 'no' : (q.until || '') < today ? 'vencida' : 'abierta';
+  /** The newest open quote given to this phone, or null. */
+  function quoteFor(quotes, orders, phone, today) {
+    const ph = phoneDigits(phone); if (!ph) return null; const came = quoteOrders(orders);
+    return (quotes || []).filter(q => phoneDigits(q.phone) === ph && quoteState(q, came, today) === 'abierta').sort((a, b) => String(b.at || b.date).localeCompare(String(a.at || a.date)))[0] || null;
+  }
+  function quoteStats(quotes, orders, from, to, today) {
+    const came = quoteOrders(orders), l = (quotes || []).filter(q => q.date >= from && q.date <= to), n = s => l.filter(q => quoteState(q, came, today) === s).length;
+    return { total: l.length, came: n('vino'), open: n('abierta'), lost: n('no') + n('vencida'), sold: sumOf(l.filter(q => came.has(q.id)), q => came.get(q.id).total) };
+  }
+  /** "4,5" → 4.5. null when it is not a temperature a lab could read. */
+  function parseTemp(v) {
+    const t = String(v == null ? '' : v).trim().replace(',', '.').replace(/^[−–]/, '-'); if (!/^[+-]?\d{1,3}(\.\d+)?$/.test(t)) return null;
+    const n = Number(t); return n < -100 || n > 60 ? null : n;
+  }
+  // A reading keeps the limits of its day, so changing them later never rewrites the past.
+  const tempState = (eq, v) => eq.min != null && v < eq.min ? 'low' : eq.max != null && v > eq.max ? 'high' : 'ok';
+  /** One line per day for the printed sheet. Days without a reading are said, never filled in. `closed`: weekdays the lab does not open. */
+  function tempMonth(eq, logs, month, today, closed) {
+    const [y, mo] = month.split('-').map(Number), n = new Date(Date.UTC(y, mo, 0)).getUTCDate(), mine = (logs || []).filter(l => l.type === 'temp' && l.eq === eq.id), shut = new Set((logs || []).filter(l => l.type === 'cerrado').map(l => l.date));
+    const days = Array.from({ length: n }, (_, i) => {
+      const date = `${month}-${String(i + 1).padStart(2, '0')}`, readings = mine.filter(l => l.date === date).sort((a, b) => (a.time || '').localeCompare(b.time || '') || String(a.at || '').localeCompare(String(b.at || ''))), good = readings.filter(l => !l.void);
+      const state = good.length ? (good.some(l => tempState(l.min != null || l.max != null ? l : eq, l.value) !== 'ok') ? 'fuera' : 'ok') : date > today ? 'futuro' : date < (eq.from || '') ? 'antes' : shut.has(date) || (closed || []).includes(weekday(date)) ? 'cerrado' : date === today ? 'hoy' : 'falta';
+      return { date, state, readings };
+    });
+    const c = s => days.filter(d => d.state === s).length;
+    return { days, done: c('ok') + c('fuera'), out: c('fuera'), missing: c('falta'), expected: c('ok') + c('fuera') + c('falta') };
+  }
+  const plusMonths = (d, n) => { const [y, m, day] = d.split('-').map(Number), last = new Date(Date.UTC(y, m - 1 + n + 1, 0)); return new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth(), Math.min(day, last.getUTCDate()))).toISOString().slice(0, 10); };
+  /** Next service date: what the last service said, else the date typed with the equipment. '' when none. */
+  function nextService(eq, logs) {
+    const l = (logs || []).filter(x => x.type === 'servicio' && x.eq === eq.id && !x.void).sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.at || '').localeCompare(String(a.at || '')))[0];
+    return (l && l.next != null ? l.next : eq.due) || '';
+  }
+  /** What to do today: temperatures not written yet, and services overdue or within `ahead` days. */
+  function logDue(equipment, logs, today, closed, ahead) {
+    const live = (equipment || []).filter(e => !e.off), out = [], shut = (closed || []).includes(weekday(today)) || (logs || []).some(l => l.type === 'cerrado' && l.date === today);
+    if (!shut) live.forEach(e => { if (e.temp && (e.from || '') <= today && !(logs || []).some(l => l.type === 'temp' && l.eq === e.id && l.date === today && !l.void)) out.push({ kind: 'temp', id: e.id, name: e.name }); });
+    return out.concat(live.map(e => { const d = nextService(e, logs); return { kind: 'servicio', id: e.id, name: e.name, date: d, days: d ? dayNum(d) - dayNum(today) : null }; }).filter(x => x.date && x.days <= (ahead == null ? 15 : ahead)).sort((a, b) => a.days - b.days));
+  }
+
   const api = {
+    companyPrices, companyAccount, companyDebts, quoteOrders, quoteState, quoteFor, quoteStats, parseTemp, tempState, tempMonth, plusMonths, nextService, logDue, priceIn,
     SCHEMA_VERSION, COLLECTIONS, normName, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
     sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, compareBackup, backupStatus, clockBehind, searchMatch, consentFor, newestConsent, thinStroke, signatureOk, fastingHours, firstFullMonth, targetDays, closedDays, dueDate, isLate, deliveryStats, toRemind, agenda, fastFrom, sheetId, sheetOrder, sheetRanges, sheetMatch, nextSheetNo, repeatedSheets, codeTaken, mustChangeCode, missingSheets, isHiv, hasHiv, hivMaySend, hivReactive, plusDays, addWorkdays, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,

@@ -41,6 +41,7 @@
   </script>
   <style>
     body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; }
+    .tab-btn { text-align: left; }
     .tab-btn.active { background-color: #0f766e; color: #ffffff; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.25); }
     .tab-btn.active i { color: #ffffff; }
     .print-only { display: none; }
@@ -249,6 +250,11 @@
           <span>Citas y espera</span>
           <span id="badge-agenda" class="ml-auto hidden text-xs bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-full font-semibold">0</span>
         </button>
+        <button onclick="switchTab('quotes')" data-tab="quotes" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-comments-dollar w-5 text-center text-slate-400"></i>
+          <span>Cotizaciones</span>
+          <span id="badge-quotes" class="ml-auto hidden text-xs bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+        </button>
         <button onclick="switchTab('results')" data-tab="results" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-file-medical w-5 text-center text-slate-400"></i>
           <span>Órdenes y Resultados</span>
@@ -261,6 +267,11 @@
         <button onclick="switchTab('cash')" data-tab="cash" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-money-bill-wave w-5 text-center text-slate-400"></i>
           <span>Caja y Cobranza</span>
+        </button>
+        <button onclick="switchTab('companies')" data-tab="companies" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-building w-5 text-center text-slate-400"></i>
+          <span>Empresas</span>
+          <span id="badge-companies" class="ml-auto hidden text-xs bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-full font-semibold">0</span>
         </button>
         <button onclick="switchTab('expenses')" data-tab="expenses" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-file-invoice-dollar w-5 text-center text-slate-400"></i>
@@ -284,6 +295,11 @@
           <i class="fa-solid fa-chart-line w-5 text-center text-slate-400"></i>
           <span>Control de calidad</span>
           <span id="badge-qc" class="ml-auto hidden text-xs bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+        </button>
+        <button onclick="switchTab('log')" data-tab="log" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-temperature-half w-5 text-center text-slate-400"></i>
+          <span>Temperatura y equipos</span>
+          <span id="badge-log" class="ml-auto hidden text-xs bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-full font-semibold">0</span>
         </button>
         <button onclick="switchTab('inventory')" data-tab="inventory" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-vials w-5 text-center text-slate-400"></i>
@@ -545,7 +561,7 @@
               <div class="col-span-2 sm:col-span-1">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono / WhatsApp (10 dígitos) *</label>
                 <input id="pos-pid" type="hidden">
-                <input id="pos-phone" type="tel" required inputmode="numeric" oninput="Features.familyHint(); Features.returningHint(); updatePOSTotal()" placeholder="2281234567" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
+                <input id="pos-phone" type="tel" required inputmode="numeric" oninput="Features.familyHint(); Features.returningHint(); Features.dealRender(); updatePOSTotal()" placeholder="2281234567" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
               </div>
               <div class="col-span-2 sm:col-span-1">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Colonia <span class="font-normal text-slate-500">(opcional, para saber de dónde vienen)</span></label>
@@ -553,6 +569,7 @@
                 <datalist id="colonia-suggestions"></datalist>
               </div>
               <div id="pos-returning" class="col-span-2 empty:hidden"></div>
+              <div id="pos-deal" class="col-span-2 space-y-2"></div>
               <div class="col-span-2">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo del paciente *</label>
                 <input id="pos-name" type="text" required oninput="Features.familyHint()" onblur="this.value=IkalCore.tidyText(this.value)" placeholder="Ej. María Guadalupe López" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600">
@@ -673,7 +690,8 @@
                 <span id="pos-total" class="text-2xl font-extrabold text-brand-700">$0</span>
               </div>
             </div>
-            <div data-step="4" class="grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">
+            <p id="pos-billed" data-step="4" class="hidden rounded-xl bg-slate-100 text-slate-900 text-sm font-semibold p-3"></p>
+            <div id="pos-pay-box" data-step="4" class="grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Pagado ahora (MXN) *</label>
                 <div class="flex gap-1.5 mb-1.5">
@@ -1163,6 +1181,9 @@
         </section>
 
         <!-- ==================== CAJA ==================== -->
+        <section id="tab-quotes" class="tab-panel hidden"><div id="quotes-root" class="space-y-4"></div></section>
+        <section id="tab-companies" class="tab-panel hidden"><div id="companies-root" class="space-y-4"></div></section>
+        <section id="tab-log" class="tab-panel hidden"><div id="log-root" class="space-y-4"></div></section>
         <section id="tab-agenda" class="tab-panel hidden"><div id="desk-root" class="space-y-4"></div></section>
         <section id="tab-expenses" class="tab-panel hidden"><div id="exp-root" class="space-y-4"></div></section>
         <section id="tab-cash" class="tab-panel hidden space-y-4">
@@ -1181,8 +1202,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.26.0"></script>
-  <script src="cloud.js?v=3.26.0"></script>
+  <script src="core.js?v=3.27.0"></script>
+  <script src="cloud.js?v=3.27.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1468,6 +1489,10 @@
       qcRuns: [],
       expenses: [],
       appointments: [],
+      quotes: [],
+      companies: [],
+      equipment: [],
+      logs: [],
       selectedOrderId: null,
       posSelectedIds: []
     };
@@ -1762,7 +1787,10 @@
         patients: 'Pacientes',
         cash: 'Caja y Cobranza',
         expenses: 'Gastos del local',
-        agenda: 'Citas y espera'
+        agenda: 'Citas y espera',
+        quotes: 'Cotizaciones',
+        companies: 'Empresas',
+        log: 'Temperatura y equipos'
       };
       document.getElementById('page-title').textContent = titles[name] || 'Sigma Laboratorio';
 
@@ -2167,22 +2195,21 @@
       if (!summaryEl || !totEl) return;
 
       const selectedTests = state.posSelectedIds.map(id => state.catalog.find(t => t.id === id)).filter(Boolean);
-      const subtotal = selectedTests.reduce((s, t) => s + Number(t.price || 0), 0);
       const homeDraw = Boolean(document.getElementById('pos-homedraw')?.checked);
       const fee = homeDraw ? Number(state.settings.homeDrawFee || 0) : 0;
 
+      const price = Features.posPrice(state.posSelectedIds, fee);
       summaryEl.innerHTML = selectedTests.length
-        ? selectedTests.map(t => `<div class="flex justify-between items-center text-xs"><span class="truncate pr-2 text-slate-700 font-medium">• ${esc(t.name)}</span><span class="font-bold text-slate-900">${formatMXN(t.price)}</span></div>`).join('')
+        ? selectedTests.map(t => `<div class="flex justify-between items-center text-xs"><span class="truncate pr-2 text-slate-700 font-medium">• ${esc(t.name)}</span><span class="font-bold text-slate-900">${formatMXN(C.priceIn(price.prices, t.id, t))}</span></div>`).join('')
         : '<p class="text-xs text-slate-500">Aún no has seleccionado estudios.</p>';
 
-      const price = Features.posPrice(state.posSelectedIds, fee);
-      if (subEl) subEl.textContent = formatMXN(subtotal);
+      if (subEl) subEl.textContent = formatMXN(price.subtotal);
       Features.renderPrep(); Features.updateConsentBox();
       if (homeRow) homeRow.classList.toggle('hidden', !homeDraw);
-      if (homeCostEl) homeCostEl.textContent = formatMXN(fee);
+      if (homeCostEl) homeCostEl.textContent = formatMXN(price.fee);
       document.getElementById('pos-discount-row')?.classList.toggle('hidden', !price.discount);
       if (price.discount) { document.getElementById('pos-discount').textContent = '−' + formatMXN(price.discount); document.getElementById('pos-discount-label').textContent = `Descuento: ${price.promo.name} (${price.promo.pct}%)`; }
-      const note = document.getElementById('pos-promo-note'); if (note) note.textContent = price.note;
+      const note = document.getElementById('pos-promo-note'); if (note) { note.textContent = price.note; if (price.note) document.getElementById('pos-promo-wrap').classList.remove('hidden'); document.getElementById('pos-promo').classList.toggle('hidden', !document.querySelector('#pos-promo option:nth-child(2)')); }
       totEl.textContent = formatMXN(price.total);
       { const st = document.getElementById('pos-sticky-total'); if (st) { st.textContent = formatMXN(price.total); const n = (state.posSelectedIds || []).length; document.getElementById('pos-sticky-count').textContent = n ? `${n} estudio${n > 1 ? 's' : ''}` : 'Sin estudios'; } }
     }
@@ -2210,7 +2237,7 @@
       if (wrongSex.length) { showToast(`${wrongSex.map(t => t.name).join(', ')}: solo para ${sexWord(wrongSex[0].sex)}. Revise "Sexo" o quite el estudio.`, 'warning'); return; }
       // No guessing on money: the old empty box meant "paid in full" and could hide a debt.
       const paidEl = document.getElementById('pos-paid');
-      if (paidEl && paidEl.value.trim() === '') {
+      if (paidEl && !Features.companyPays() && paidEl.value.trim() === '') {
         showToast('¿Cuánto pagó ahora? Toque "Todo", "Nada" o escriba el anticipo.', 'warning');
         paidEl.classList.add('ring-2', 'ring-amber-500'); paidEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
       }
@@ -2806,7 +2833,7 @@
         try { parsed = JSON.parse(ev.target.result); } catch (err) { showToast('El archivo no es un JSON válido.', 'error'); return; }
         const chk = C.checkBackup(parsed);
         if (!chk.ok) { showToast(chk.reason, 'error'); return; }
-        const ES = { catalog: 'estudios', inventory: 'insumos', movements: 'movimientos', orders: 'órdenes', payments: 'pagos', qcControls: 'controles', qcRuns: 'corridas de control', expenses: 'gastos', appointments: 'citas' };
+        const ES = { catalog: 'estudios', inventory: 'insumos', movements: 'movimientos', orders: 'órdenes', payments: 'pagos', qcControls: 'controles', qcRuns: 'corridas de control', expenses: 'gastos', appointments: 'citas', quotes: 'cotizaciones', companies: 'empresas', equipment: 'equipos', logs: 'registros de la bitácora' };
         const bad = Object.entries(chk.dropped).map(([c, n]) => `${n} ${ES[c] || c}`).join(', ');
         if (bad) showToast(`El archivo tenía registros dañados que no se usarán: ${bad}. El resto está bien.`, 'warning');
         cb(chk.state);
@@ -2947,10 +2974,11 @@
       }
     });
   </script>
-  <script src="ask.js?v=3.26.0"></script>
-  <script src="features.js?v=3.26.0"></script>
-  <script src="visit.js?v=3.26.0"></script>
-  <script src="desk.js?v=3.26.0"></script>
+  <script src="ask.js?v=3.27.0"></script>
+  <script src="features.js?v=3.27.0"></script>
+  <script src="visit.js?v=3.27.0"></script>
+  <script src="desk.js?v=3.27.0"></script>
+  <script src="biz.js?v=3.27.0"></script>
   <script>
     // Weak internet can drop one of the files. Half an app looks fine but its buttons do nothing: retry once, then say so.
     // Inline styles on purpose: the style sheet may be what is missing.
@@ -2963,7 +2991,7 @@
       document.body.appendChild(d); d.querySelector('button').focus();
     }
     (() => {
-      const F = window.Features || {}, ok = window.IkalCore && window.IkalCloud && window.SigmaAsk && F.init && F.visitGo && F.renderDesk;
+      const F = window.Features || {}, ok = window.IkalCore && window.IkalCloud && window.SigmaAsk && F.init && F.visitGo && F.renderDesk && F.renderBiz;
       let tried = false; try { tried = !!sessionStorage.getItem('sigma_retry'); if (ok) sessionStorage.removeItem('sigma_retry'); else sessionStorage.setItem('sigma_retry', '1'); } catch (e) { tried = true; }
       if (ok) return;
       window.__incomplete = true;

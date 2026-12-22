@@ -72,7 +72,7 @@
     F.resetPerson();
     F.takeConsent(order); F.takeSheet(order);
     const raw = String($('pos-paid')?.value ?? '').trim();
-    const amt = raw === '' ? order.total : Math.max(0, Math.min(order.total, Number(raw) || 0));
+    const amt = order.billTo ? 0 : raw === '' ? order.total : Math.max(0, Math.min(order.total, Number(raw) || 0));
     if (amt > 0) addPayment(order.id, amt, $('pos-paymethod')?.value || 'Efectivo', order.sheet ? { date: order.date, iso: order.createdAt } : null);
     if ($('pos-paid')) $('pos-paid').value = '';
   };
@@ -96,6 +96,7 @@
 
   F.balanceBadge = function (o) {
     const b = F.balance(o);
+    if (o.billTo && !C.isCancelled(o)) return `<span class="text-[11px] font-bold bg-slate-200 text-slate-800 px-1.5 py-0.5 rounded-full ml-1">Paga ${esc(F.payerName(o))}</span>`;
     return b > 0 ? `<span class="text-[11px] font-bold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full ml-1">Debe ${money(b)}</span>` : '';
   };
 
@@ -105,8 +106,8 @@
     const close = C.cashClose(state.payments, day);
     const pays = state.payments.filter(p => p.date === day).sort((a, b) => (b.time || '').localeCompare(a.time || ''));
     const owed = state.orders.map(o => ({ o, b: F.balance(o) })).filter(x => x.b > 0).sort((a, b) => (a.o.date || '').localeCompare(b.o.date || ''));
-    const totalOwed = owed.reduce((s, x) => s + x.b, 0);
-    const name = id => (state.orders.find(o => o.id === id) || {}).patientName || '—';
+    const totalOwed = owed.reduce((s, x) => s + x.b, 0) + F.companiesOwed().reduce((s, x) => s + x.balance, 0);
+    const firms = F.companiesOwed();
     el.innerHTML = `
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-white rounded-2xl p-4 border border-slate-200"><p class="text-xs text-slate-500">Cobrado el ${esc(day)}</p><p class="text-2xl font-extrabold text-emerald-700">${money(close.total)}</p><p class="text-xs text-slate-500">${close.count} pago(s)</p></div>
@@ -117,17 +118,17 @@
           <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center"><h3 class="font-bold text-sm">Pagos del día</h3>
             <div class="flex gap-2"><button onclick="Features.cashCSV()" class="${BTN} bg-emerald-600 text-white"><i class="fa-solid fa-file-excel"></i> CSV</button>
             <button onclick="Features.cashWhatsApp()" class="${BTN} bg-slate-800 text-white"><i class="fa-brands fa-whatsapp"></i> Enviarme el corte</button></div></div>
-          <table class="w-full text-sm"><tbody>${pays.map(p => `<tr class="border-b border-slate-100"><td class="px-4 py-2 text-xs text-slate-500">${new Date(p.time || p.date).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</td><td class="px-2 py-2 font-mono text-xs hidden sm:table-cell">${esc(p.orderId)}</td><td class="px-2 py-2">${esc(name(p.orderId))}</td><td class="px-2 py-2 text-xs">${esc(p.method)}</td><td class="px-4 py-2 text-right font-bold">${money(p.amount)}</td></tr>`).join('') || '<tr><td class="px-4 py-6 text-center text-xs text-slate-500">Sin pagos este día.</td></tr>'}</tbody></table>
+          <table class="w-full text-sm"><tbody>${pays.map(p => `<tr class="border-b border-slate-100"><td class="px-4 py-2 text-xs text-slate-500">${new Date(p.time || p.date).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</td><td class="px-2 py-2 font-mono text-xs hidden sm:table-cell">${esc(p.orderId || 'Empresa')}</td><td class="px-2 py-2">${esc(F.payName(p))}</td><td class="px-2 py-2 text-xs">${esc(p.method)}</td><td class="px-4 py-2 text-right font-bold">${money(p.amount)}</td></tr>`).join('') || '<tr><td class="px-4 py-6 text-center text-xs text-slate-500">Sin pagos este día.</td></tr>'}</tbody></table>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
           <div class="px-4 py-3 border-b border-slate-100 flex justify-between"><h3 class="font-bold text-sm">Por cobrar</h3><span class="text-sm font-bold text-rose-700">${money(totalOwed)}</span></div>
-          <div class="divide-y divide-slate-100">${owed.map(x => `<div class="px-4 py-2 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-sm font-semibold truncate">${esc(x.o.patientName)}</p><p class="text-xs text-slate-500 font-mono">${esc(x.o.id)} · ${esc(x.o.date)}</p></div><div class="flex items-center gap-2"><span class="text-sm font-bold text-rose-700">${money(x.b)}</span><button onclick="Features.payDialog('${esc(x.o.id)}')" class="${BTN} bg-brand-700 text-white">Cobrar</button></div></div>`).join('') || '<p class="px-4 py-6 text-center text-xs text-slate-500">Nadie debe. 🎉</p>'}</div>
+          <div class="divide-y divide-slate-100">${firms.map(x => `<div class="px-4 py-2 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-sm font-semibold truncate">${esc(x.name)}</p><p class="text-xs text-slate-500">Empresa, cuenta del mes</p></div><div class="flex items-center gap-2"><span class="text-sm font-bold text-rose-700">${money(x.balance)}</span><button onclick="Features.companyPay('${esc(x.id)}')" class="${BTN} bg-brand-700 text-white">Cobrar</button></div></div>`).join('')}${owed.map(x => `<div class="px-4 py-2 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-sm font-semibold truncate">${esc(x.o.patientName)}</p><p class="text-xs text-slate-500 font-mono">${esc(x.o.id)} · ${esc(x.o.date)}</p></div><div class="flex items-center gap-2"><span class="text-sm font-bold text-rose-700">${money(x.b)}</span><button onclick="Features.payDialog('${esc(x.o.id)}')" class="${BTN} bg-brand-700 text-white">Cobrar</button></div></div>`).join('') || (firms.length ? '' : '<p class="px-4 py-6 text-center text-xs text-slate-500">Nadie debe. 🎉</p>')}</div>
         </div>
       </div>`;
   }
   F.cashCSV = function () {
     const day = $('cash-day')?.value || today();
-    const rows = state.payments.filter(p => p.date === day).map(p => [p.date, p.time ? new Date(p.time).toLocaleTimeString('es-MX') : '', p.orderId, (state.orders.find(o => o.id === p.orderId) || {}).patientName || '', p.method, p.amount, p.device || '']);
+    const rows = state.payments.filter(p => p.date === day).map(p => [p.date, p.time ? new Date(p.time).toLocaleTimeString('es-MX') : '', p.orderId || 'Empresa', F.payName(p), p.method, p.amount, p.device || '']);
     downloadBlob(C.toCSV([['Fecha', 'Hora', 'Folio', 'Paciente', 'Forma de pago', 'Monto', 'Equipo'], ...rows]), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Corte_${day}.csv`);
   };
   /** Opens WhatsApp with a message, or says why not (no phone, short number). Returns true when opened. */
@@ -937,7 +938,7 @@
         ${r.exp.total ? card('Gastos del local', money(r.exp.total), `renta, luz, gas… <a href="#" class="underline" onclick="switchTab('expenses');return false">ver</a>`) : card('Gastos del local', '—', `<a href="#" class="underline text-brand-700" onclick="switchTab('expenses');return false">Agregar renta, luz, gas…</a>`)}
         ${r.exp.total ? card('Ganancia real', `<span class="${r.be.realProfit < 0 ? 'text-rose-700' : 'text-emerald-700'}">${money(r.be.realProfit)}</span>`, r.be.breakEvenRevenue ? `se cubren gastos con ${money(r.be.breakEvenRevenue)} de ingreso` : '') : ''}
         ${card('Cobrado en el mes', money(r.collected), 'pagos registrados')}
-        ${card('Por cobrar', money(r.owed), 'de órdenes del mes')}
+        ${card('Por cobrar', money(r.owed), `de órdenes del mes${r.billed ? `. Aparte, ${money(r.billed)} cargados a empresas` : ''}`)}
         ${F.deliveryCard(r.month, card)}
       </div>
       ${F.deliveryDetail(r.month)}
@@ -957,7 +958,7 @@
     const rows = [['Mes', r.month], ['Ingresos', r.revenue], ['Órdenes', r.orders], ['Pacientes', r.patients], ['Pacientes nuevos', r.newPatients],
       ['Ticket promedio', r.avgTicket], ['A domicilio', r.homeDraws], ['Costo insumos', r.cost], ['Ganancia de estudios', r.margin],
       ['Gastos del local', C.expensesForMonth(state.expenses, r.month).total], ['Ganancia real', C.breakEven(r, C.expensesForMonth(state.expenses, r.month).total).realProfit],
-      ['Cobrado', r.collected], ['Por cobrar', r.owed],
+      ['Cobrado', r.collected], ['Por cobrar', r.owed], ['Cargado a empresas', r.billed],
       [], ['Estudio', 'Cantidad', 'Ingreso', 'Costo', 'Ganancia'], ...r.topStudies.map(s => [s.name, s.count, s.revenue, s.cost, s.profit])];
     downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Reporte_${r.month}.csv`);
   };
@@ -1110,7 +1111,7 @@
     openConfirmModal('Cargar pacientes de demostración',
       `${DEMOS[kind].label}. Reemplaza la demostración anterior, si hay una. Cuando termines de probar, usa "Limpiar Datos de Prueba" para borrar todo.`,
       () => {
-        const isDemo = { orders: r => /-DEMO-/.test(r.id), payments: r => /^pay_demo_/.test(r.id) || /-DEMO-/.test(r.orderId || ''), movements: r => /^mov_demo_/.test(r.id), qcControls: r => /^qc_demo_/.test(r.id), qcRuns: r => /^qcr_demo_/.test(r.id), expenses: r => /^exp_demo_/.test(r.id), appointments: r => /^cit_demo_/.test(r.id) };
+        const isDemo = { orders: r => /-DEMO-/.test(r.id), payments: r => /^pay_demo_/.test(r.id) || /-DEMO-/.test(r.orderId || ''), movements: r => /^mov_demo_/.test(r.id), qcControls: r => /^qc_demo_/.test(r.id), qcRuns: r => /^qcr_demo_/.test(r.id), expenses: r => /^exp_demo_/.test(r.id), appointments: r => /^cit_demo_/.test(r.id), quotes: r => /^cot_demo_/.test(r.id), companies: r => /^emp_demo_/.test(r.id), equipment: r => /^eq_demo_/.test(r.id), logs: r => /^log_demo_/.test(r.id) };
         const d = buildShowcase(kind);
         Object.keys(isDemo).forEach(col => { state[col] = (state[col] || []).filter(r => !isDemo[col](r)).concat(d[col]); });
         C.recomputeStock(state);
@@ -1256,7 +1257,8 @@
     for (let d = Math.min(380, SC.days); d >= 0; d -= 60) expenses.push({ id: 'exp_demo_luz_' + d, kind: 'once', months: 2, category: 'Luz', amount: 1200 + Math.round(rnd() * 500), date: ago(d), note: 'Recibo CFE bimestral' });
     for (let d = Math.min(350, SC.days); d >= 0; d -= 14) expenses.push({ id: 'exp_demo_gas_' + d, kind: 'once', category: 'Gasolina y transporte', amount: 250 + Math.round(rnd() * 150), date: ago(d) });
     if (kind === 'completo') F.demoDesk(orders, ago);
-    return { orders, payments, movements, qcControls, qcRuns, expenses, appointments: kind === 'completo' ? F.demoAppointments(ago) : [], patients: P.length };
+    const biz = kind === 'completo' ? F.demoBiz(orders, payments, ago) : { quotes: [], companies: [], equipment: [], logs: [] };
+    return { ...biz, orders, payments, movements, qcControls, qcRuns, expenses, appointments: kind === 'completo' ? F.demoAppointments(ago) : [], patients: P.length };
   }
 
   // ==================== 13. NOM EN CONFIGURACIÓN ====================
@@ -1770,7 +1772,8 @@
         return `<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="eo-test w-4 h-4 accent-teal-700" value="${esc(t)}" checked ${locked ? 'disabled' : ''}> ${esc(testName(t))}${locked ? ' <span class="text-[11px] text-slate-500">(con resultados)</span>' : ''}</label>`; }).join('')}</div>
       <select id="eo-add" class="mt-2 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="">+ Agregar estudio…</option>${state.catalog.filter(t => !(o.tests || []).includes(t.id)).map(t => `<option value="${esc(t.id)}">${esc(t.name)} · ${money(t.price)}</option>`).join('')}</select>
       <label class="block text-xs font-semibold text-slate-700 mt-3">Promoción<select id="eo-promo" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="">Sin promoción</option>${promos.map(p => `<option value="${esc(p.id)}" ${p.id === o.promoId ? 'selected' : ''}>${esc(p.name)} (${p.pct}%)</option>`).join('')}</select></label>
-      <p class="text-xs text-slate-500 mt-1">El total se recalcula solo si cambia estudios o promoción. Pagado hasta hoy: ${money(paidOf(id))}.</p>
+      ${F.editPayer(o)}
+      <p class="text-xs text-slate-500 mt-1">El total se recalcula solo si cambia estudios, promoción o quién paga. Pagado hasta hoy: ${money(paidOf(id))}.</p>
       <div class="mt-4 pt-3 border-t border-slate-200 flex flex-wrap gap-2">
         ${C.isCancelled(o) ? `<button type="button" class="${BTN} bg-emerald-600 text-white" onclick="Features.reactivateOrder('${esc(id)}')">Reactivar orden</button>`
           : `<button type="button" class="${BTN} bg-white border border-rose-400 text-rose-700" onclick="Features.cancelOrder('${esc(id)}')"><i class="fa-solid fa-ban"></i> Cancelar orden…</button>`}
@@ -1783,21 +1786,24 @@
       const add = $('eo-add').value; if (add && !tests.includes(add)) tests.push(add);
       if (!tests.length) { showToast('La orden necesita al menos un estudio. Para quitarla toda use Cancelar.', 'warning'); return false; }
       const removed = (o.tests || []).filter(t => !tests.includes(t)), added = tests.filter(t => !(o.tests || []).includes(t));
-      const promoId = $('eo-promo').value;
+      const firmId = $('eo-company') ? $('eo-company').value : o.companyId || '', newPayer = firmId !== (o.companyId || '');
+      if (newPayer && F.payerWouldBill(firmId) && paidOf(id) > 0) { showToast('El paciente ya pagó algo de esta orden. Cancélela con devolución y regístrela de nuevo a nombre de la empresa.', 'warning'); return false; }
+      const promoId = firmId ? '' : $('eo-promo').value;
       const patient = { patientName: name, phone: $('eo-phone').value.trim(), sex: $('eo-sex').value, colonia: C.canonicalColonia(state.orders.filter(x => x.id !== id), $('eo-colonia').value), cp: $('eo-cp').value.replace(/\D/g, '').slice(0, 5) };
       (($('eo-all') && $('eo-all').checked) ? [o, ...others] : [o]).forEach(x => Object.assign(x, patient));
       o.age = parseInt($('eo-age').value, 10) || 0; o.referral = $('eo-referral').value.trim() || o.referral;
       removed.forEach(t => giveTube(id, t, 'estudio quitado', tests));
       added.forEach(t => takeTube(id, t));
-      if (removed.length || added.length || promoId !== (o.promoId || '')) {
+      if (removed.length || added.length || newPayer || promoId !== (o.promoId || '')) {
+        const prices = F.editPrices(o, tests, firmId); if (newPayer) F.setPayer(o, firmId); if (prices) o.prices = prices; else delete o.prices;
         const p = promoById(promoId);
         const fam = p && p.kind === 'family' && C.familyQualifies(state.orders, o.familyId, C.patientKey(o), o.date, p.withinDays);
-        const price = C.orderPrice(tests, state.catalog, { promo: p, family: fam, homeDrawFee: feeOf(o) });
+        const price = C.orderPrice(tests, state.catalog, { promo: p, family: fam, homeDrawFee: feeOf(o), prices });
         Object.assign(o, { tests, subtotal: price.subtotal, discount: price.discount, fee: price.fee, total: price.total, promoId: price.discount ? promoId : '', promoName: price.discount ? p.name : '' });
         if (p && !price.discount) showToast(`La promoción "${p.name}" no aplica: ningún familiar vino en esos días.`, 'warning');
       }
       saveState(); renderAll(); if (state.selectedOrderId === id) renderResultsWorkspace();
-      showToast(`Orden ${id} corregida.${removed.length || added.length ? ` Nuevo total ${money(o.total)}.` : ''}`);
+      showToast(`Orden ${id} corregida.${removed.length || added.length || newPayer ? ` Nuevo total ${money(o.total)}.` : ''}`);
       const extra = Math.round((paidOf(id) - o.total) * 100) / 100;
       if (o.payTracked && extra > 0) setTimeout(() => openConfirmModal('Pagó de más',
         `El paciente pagó ${money(paidOf(id))} y el nuevo total es ${money(o.total)}. ¿Le devolvió ${money(extra)}? Al confirmar se registra la devolución en la caja de hoy.`,
@@ -1901,16 +1907,19 @@
     const ords = posFam.relKey ? state.orders.map(o => C.patientKey(o) === posFam.relKey ? Object.assign({}, o, { familyId: posFam.familyId }) : o) : state.orders;
     const famOk = promo => promo && promo.kind === 'family' && C.familyQualifies(ords, posFam.familyId, key, today(), promo.withinDays);
     if (!p && posFam.familyId) { const auto = (F.S().promos || []).find(x => x.kind === 'family' && C.promoActive(x, today()) && famOk(x)); if (auto) { p = auto; $('pos-promo').value = auto.id; } }
-    const price = C.orderPrice(testIds, state.catalog, { promo: p, family: famOk(p), homeDrawFee });
-    let note = '';
+    const deal = F.deal(testIds, homeDrawFee); // a company's price or a quote that is still valid
+    if (deal.company) p = null; p = p || deal.promo || null;
+    const price = C.orderPrice(testIds, state.catalog, { promo: p, family: famOk(p), homeDrawFee: deal.fee, prices: deal.prices });
+    let note = deal.note;
     if (p && p.kind === 'family' && !price.discount) note = posFam.familyId ? `No aplica: ningún familiar vino ${p.withinDays ? `en los últimos ${p.withinDays} días` : 'hoy'}.` : 'Para aplicarla, una al paciente con su familiar (abajo del teléfono).';
-    return Object.assign(price, { promo: p, note });
+    return Object.assign(price, { promo: p, note, prices: deal.prices });
   };
   /** Called by createOrder() with the price already applied. */
   F.orderExtras = function (order, price) {
     order.colonia = C.canonicalColonia(state.orders, $('pos-colonia')?.value); order.cp = ($('pos-cp')?.value || '').replace(/\D/g, '').slice(0, 5);
     Object.assign(order, { subtotal: price.subtotal, discount: price.discount, fee: price.fee });
     if (price.discount && price.promo) Object.assign(order, { promoId: price.promo.id, promoName: price.promo.name });
+    F.dealTake(order, price);
     if (posFam.familyId) {
       order.familyId = posFam.familyId;
       if (posFam.relKey) { const rel = C.groupPatients(state.orders).find(x => x.key === posFam.relKey); if (rel) rel.visits.forEach(v => { v.familyId = posFam.familyId; }); }
@@ -2530,7 +2539,7 @@
         ${tile('Gastos del mes', pct == null ? (e.total ? money(e.total) : '—') : pct + '%', pct == null ? (e.total ? 'aún sin ventas' : 'agregar renta, luz…') : be.covered ? 'gastos cubiertos' : `cubierto · faltan ${money(be.breakEvenRevenue - r.revenue)}`, "switchTab('expenses')", pct == null ? 'text-slate-900' : be.covered ? 'text-emerald-700' : 'text-amber-600')}
       </div>
       ${pct != null ? `<div class="h-1.5 rounded-full bg-slate-200 overflow-hidden -mt-1"><div class="h-1.5 ${be.covered ? 'bg-emerald-500' : 'bg-amber-500'}" style="width:${pct}%"></div></div>` : ''}
-      ${F.deskStrip()}
+      ${F.deskStrip()}${F.bizStrip()}
       ${F.dueHTML()}
       ${bad ? `<button type="button" onclick="switchTab('catalog')" class="w-full text-left text-sm rounded-xl bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2"><i class="fa-solid fa-tags"></i> ${bad} estudio${bad > 1 ? 's' : ''} no cubre${bad > 1 ? 'n' : ''} su parte del local · <span class="underline font-semibold">revisar precios</span></button>` : ''}`;
     const rem = $('reminders-exp'); if (rem) rem.innerHTML = F.dueHTML();
@@ -2702,7 +2711,7 @@
     run('Seguimiento', renderFollowUps); run('Calidad', F.renderQC); run('Normas', F.fillNomSettings); run('Duplicados', F.renderDuplicates);
     run('Predicciones', F.renderInsights, 'insights-report'); run('Demostración', F.demoHint); run('Tendencias', F.renderTrends, 'trends-report'); run('Respaldo', F.renderBackupBanner); run('Copias', renderSnapshots); run('Promociones', F.renderPromoSettings);
     run('Colonias', F.renderZones, 'zones-report'); run('Colonias', F.fillColonias, 'pos-catalog-grid'); run('Familia', F.familyHint, 'pos-catalog-grid');
-    run('Gastos', F.renderExpenses, 'exp-root'); run('Hoy', F.renderToday); run('Precios', F.renderPriceCheck, 'price-check'); run('Logo', F.renderLogoPicker); run('Logo', F.applyLogo);
+    run('Gastos', F.renderExpenses, 'exp-root'); run('Hoy', F.renderToday); run('Precios', F.renderPriceCheck, 'price-check'); run('Logo', F.renderLogoPicker); run('Logo', F.applyLogo); run('Negocio', F.renderBiz);
   };
   F.clinicalBadge = function (o) {
     const L = F.clinicalLines(o); if (o.diagnosis) L.push(['Motivo', o.diagnosis]);

@@ -22,6 +22,7 @@
   // ==================== CITAS Y ESPERA ====================
   const need = a => Math.max(0, ...(a.tests || []).map(id => C.fastingHours((cat().find(t => t.id === id) || {}).fasting || '')));
   const others = a => [...new Set((a.tests || []).map(id => cat().find(t => t.id === id)).map(t => String((t && t.fasting) || '').replace(/^(no requiere |sin )?ayuno( \d+( a \d+)? hrs)?( estricto)?[;,.]?\s*/i, '')).filter(x => x && !/consentimiento/i.test(x)))];
+  F.kit = { plural, names, need, others, dayText, field, INP, MAIN, SOFT, done }; // shared with biz.js
   const toRemind = () => C.toRemind(appts(), today(), C.closedDays(S()));
   const waited = a => { const m = Math.max(0, Math.round((Date.now() - Date.parse(a.arrivedAt)) / 60000)); return isNaN(m) ? '' : m < 60 ? `${m} min esperando` : `${Math.floor(m / 60)} h ${m % 60} min esperando`; };
 
@@ -96,7 +97,7 @@
     ['ap-date', 'ap-time'].forEach(id => $(id).addEventListener('input', hint)); hint();
   }
   const saved = d => `Cita de ${d.name}: ${dayText(d.date)}${d.time ? ` a las ${d.time}` : ''}.`;
-  F.apptNew = () => apptForm('Nueva cita', {}, d => { appts().push(Object.assign({ id: C.randomId('cit'), status: 'cita', createdAt: new Date().toISOString() }, d)); done(saved(d)); });
+  F.apptNew = pre => apptForm('Nueva cita', pre || {}, d => { appts().push(Object.assign({ id: C.randomId('cit'), status: 'cita', createdAt: new Date().toISOString() }, d, pre && pre.quoteId ? { quoteId: pre.quoteId } : {})); done(saved(d)); });
   F.apptEdit = id => {
     const a = appt(id); if (!a) return;
     apptForm('Cambiar cita', a.date < today() ? Object.assign({}, a, { date: '' }) : a, d => {
@@ -124,7 +125,7 @@
     const a = appt(id); if (!a) return;
     const go = () => {
       F.sheetStop(true); switchTab('orders');
-      F.visitLoad(a.draft || { v: { 'pos-name': a.name, 'pos-phone': a.phone || '', 'pos-age': a.age || '', 'pos-sex': a.sex || '' }, tests: a.tests }, id);
+      F.visitLoad(a.draft || { v: { 'pos-name': a.name, 'pos-phone': a.phone || '', 'pos-age': a.age || '', 'pos-sex': a.sex || '' }, tests: a.tests, deal: { quoteId: a.quoteId } }, id);
       showToast(`Datos de ${a.name} cargados. Revíselos y toque Siguiente.`);
     };
     if (F.visitBusy()) openConfirmModal('Hay una orden a medias', `Se borra lo que lleva capturado y se cargan los datos de ${a.name}.`, go); else go();

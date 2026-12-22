@@ -66,12 +66,15 @@
       <li><a href="#inicio">Instalación y primeros pasos</a></li>
       <li><a href="#orden">Registrar una orden</a></li>
       <li><a href="#citas">Citas, espera y hojas de papel</a></li>
+      <li><a href="#cotizaciones">Cotizaciones por WhatsApp</a></li>
       <li><a href="#vih">Prueba de VIH</a></li>
       <li><a href="#meta">Meta de entrega, muestras repetidas</a></li>
       <li><a href="#resultados">Capturar y entregar resultados</a></li>
       <li><a href="#calidad">Control de calidad</a></li>
+      <li><a href="#bitacora">Temperatura y equipos</a></li>
       <li><a href="#pacientes">Pacientes e historial</a></li>
       <li><a href="#caja">Caja y cobranza</a></li>
+      <li><a href="#empresas">Empresas y estados de cuenta</a></li>
       <li><a href="#recordatorios">Recordatorios</a></li>
       <li><a href="#catalogo">Catálogo, costos, rangos y normas</a></li>
       <li><a href="#inventario">Inventario y caducidad</a></li>
@@ -192,6 +195,17 @@
     <p>En <strong>H-PCSG-012</strong>, <strong>PCSG</strong> es el código del equipo que imprimió y <strong>012</strong> su número de hoja. Cada equipo tiene su código, así que la PC y el celular nunca imprimen el mismo número. Un número impreso no se vuelve a dar, aunque cancele la impresión. La lista de hojas impresas se guarda en los respaldos y se comparte al sincronizar. Si dos equipos tienen el mismo código, uno cambia el suyo y avisa.</p>
   </section>
 
+  <section id="cotizaciones">
+    <h2>Cotizaciones por WhatsApp</h2>
+    <h3 id="cotizar">¿Cómo hago una cotización cuando preguntan cuánto cuesta?</h3>
+    <p>En <span class="menu">Cotizaciones</span> toque <span class="btn">Nueva cotización</span> y marque los estudios. Verá el total y la preparación mientras elige. Escriba el WhatsApp y toque <span class="btn">Guardar y enviar</span>: se abre el mensaje listo y usted toca Enviar. Si la persona está enfrente, toque <strong>Guardar sin enviar</strong>.</p>
+    <p>El mensaje lleva precio de cada estudio, total, ayuno y hasta qué día respeta el precio (15 días, se puede cambiar). La prueba de VIH no se nombra, porque el teléfono puede ser compartido.</p>
+    <h3 id="cotizacion-orden">Ya vino la persona: ¿cómo uso su cotización?</h3>
+    <p>Toque <span class="btn">Ya vino</span>, o escriba su teléfono en <span class="menu">Nueva Orden</span> y toque <span class="btn">Usar cotización</span>. Se cobra el precio cotizado aunque el catálogo haya subido. Si ya venció, se usan los precios de hoy y la app lo dice.</p>
+    <h3 id="cotizaciones-vinieron">¿Cuántas personas vinieron después de cotizar?</h3>
+    <p>Arriba de <span class="menu">Cotizaciones</span> verá, de los últimos 90 días, cuántas vinieron y cuánto se vendió. Cuenta solo si la orden se hizo con la cotización. A los 3 días sin venir aparece <span class="btn">Preguntar</span>, una sola vez por persona.</p>
+  </section>
+
   <section id="vih">
     <h2>Prueba de VIH: consentimiento y entrega</h2>
     <p>Esta prueba pide un consentimiento por escrito, aparte del aviso de privacidad, <strong>cada vez que se hace</strong>. También cuando viene dentro de un paquete, como el prenatal.</p>
@@ -274,6 +288,19 @@
     <p>La gráfica (Levey-Jennings) muestra las últimas 30 corridas contra la media y ±1, 2 y 3 DE. Puntos que se van de un lado muestran que algo cambia poco a poco. Un rechazo pone un número rojo en el menú. Borre una corrida mal escrita con la ×.</p>
   </section>
 
+  <section id="bitacora">
+    <h2>Temperatura y equipos</h2>
+    <h3 id="temperatura">¿Cómo anoto la temperatura del refrigerador?</h3>
+    <p>La primera vez, en <span class="menu">Temperatura y equipos</span> toque <span class="btn">Nuevo equipo</span> y revise los límites: 2 a 8 °C es lo usual, pero mandan los que digan sus reactivos. Después, cada día toque <span class="btn">Anotar temperaturas</span> y escriba el número de cada uno. Inicio avisa si falta la de hoy.</p>
+    <p>Si está fuera de rango, la app pide escribir qué hizo.</p>
+    <h3 id="temperatura-falta">¿Y si se me olvidó un día o me equivoqué?</h3>
+    <p>En <span class="btn">Hoja del mes</span> verá los días sin anotar. Si la tiene en papel, anótela: la hoja dirá qué día se capturó. Si no se abrió, márquelo. Una lectura equivocada se anula en <span class="btn">Historial</span>; no se borra, sale tachada con el motivo.</p>
+    <h3 id="mantenimiento">¿Cómo registro el mantenimiento de un equipo?</h3>
+    <p>Toque <span class="btn">Anotar servicio</span>. Si puso cada cuántos meses se repite, la app propone la siguiente fecha y avisa 15 días antes.</p>
+    <h3 id="hoja-inspeccion">¿Qué enseño en una inspección?</h3>
+    <p><span class="btn">Hoja del mes</span> imprime la temperatura día por día, con espacio para la firma. <span class="btn">Imprimir servicios</span> da la lista de equipos y lo que se les ha hecho. Los días sin registro salen así, sin rellenar.</p>
+  </section>
+
   <section id="pacientes">
     <h2>5. Pacientes e historial</h2>
     <p><span class="menu">Pacientes</span> lista a todos, agrupados por WhatsApp. Al elegir uno se ve:</p>
@@ -294,6 +321,25 @@
       <li><strong>Por cobrar</strong>: quién debe, con botón <span class="btn">Cobrar</span>.</li>
       <li>Los pagos de la PC y del celular se suman al combinar. Las órdenes anteriores a esta función cuentan como pagadas.</li>
     </ul>
+  </section>
+
+  <section id="empresas">
+    <h2>Empresas, escuelas y médicos que mandan grupos</h2>
+    <h3 id="empresa-nueva">¿Cómo doy de alta una empresa con precio especial?</h3>
+    <p>En <span class="menu">Empresas</span> toque <span class="btn">Nueva empresa</span>. Ponga un descuento general, precios por estudio, o los dos: el precio por estudio manda. Elija quién paga:</p>
+    <ul>
+      <li><strong>La empresa, una vez al mes</strong>: al registrar no se cobra nada y se suma a su cuenta.</li>
+      <li><strong>Cada paciente al venir</strong>: paga en caja con el precio especial.</li>
+    </ul>
+    <h3 id="empresa-orden">¿Cómo registro a un grupo?</h3>
+    <p>Toque <span class="btn">Nueva orden</span> junto a la empresa y capture al primer paciente. Al terminar, toque <strong>Otro paciente de la misma empresa</strong>. En una orden normal también puede elegirla en <strong>¿Quién paga?</strong>. Las promociones no se suman al precio de empresa.</p>
+    <h3 id="estado-cuenta">¿Cómo entrego el estado de cuenta del mes?</h3>
+    <p>Al empezar el mes, Inicio avisa cuáles faltan. Toque <span class="btn">Ver y enviar</span>. <span class="btn">Imprimir o PDF</span> da el detalle con cada paciente y <span class="btn">Enviar total</span> manda por WhatsApp solo las cantidades. No es una factura (CFDI): esa se hace aparte.</p>
+    <p>El estado de cuenta nunca lleva resultados. Dice cuántos estudios, no cuáles, salvo que usted lo active porque los pacientes lo autorizaron por escrito. El de VIH no se nombra nunca.</p>
+    <h3 id="empresa-pago">¿Cómo registro el pago de una empresa?</h3>
+    <p>Toque <span class="btn">Registrar pago</span>. Entra en la caja de hoy y baja su saldo. Si se equivocó, abra el estado de cuenta y toque <strong>anular</strong>.</p>
+    <h3 id="empresa-corregir">Olvidé elegir la empresa en una orden</h3>
+    <p>Abra la orden, toque Corregir y cambie <strong>¿Quién paga?</strong>. Si el paciente ya pagó algo, cancele la orden con devolución y regístrela de nuevo.</p>
   </section>
 
   <section id="recordatorios">

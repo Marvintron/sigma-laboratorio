@@ -87,4 +87,14 @@ window.askTests = function (test, eq, ok) {
     const l = q('¿Qué órdenes van atrasadas?'); eq(l.intent, 'late'); ok(l.list.some(x => /Lalo Tarde/.test(x))); ok(!l.list.some(x => /María/.test(x)), 'today is not late');
     eq(q('¿Qué está pendiente?').intent, 'pending');
   });
+  test('ask: companies in debts, quotes that came, temperature and services', () => {
+    const s = S(); s.companies = [{ id: 'e', name: 'Escuela Luz' }]; s.orders.push({ id: 'E1', date: '2026-12-05', patientName: 'Zoe Alumna', billTo: 'e', total: 400, payTracked: true, tests: [] });
+    s.quotes = [{ id: 'q', date: '2026-12-10', until: '2026-12-25', name: 'Eva', total: 90 }, { id: 'q2', date: '2026-12-11', until: '2026-12-26', total: 50 }]; s.orders.push({ id: 'Q1', quoteId: 'q', date: '2026-12-12', patientName: 'Eva Sol', total: 90, tests: [] });
+    s.equipment = [{ id: 'r', name: 'Refri 1', temp: true, min: 2, max: 8, from: '2026-12-01', due: '2026-12-01' }]; s.logs = [];
+    const q = x => A.answer(x, s, { today: T, manual: [] });
+    const d = q('¿Cuánto me deben las empresas?'); eq(d.intent, 'debt'); ok(d.list.some(x => /Escuela Luz: \$400/.test(x)), d.list); ok(!d.list.some(x => /Zoe/.test(x)));
+    ok(q('¿Quién me debe?').list.some(x => /Escuela Luz/.test(x)));
+    const c = q('¿Cuántas cotizaciones vinieron?'); eq(c.intent, 'quotes'); ok(/1 de 2/.test(c.title), c.title);
+    const t = q('¿Ya anoté la temperatura del refrigerador?'); eq(t.intent, 'log'); ok(t.list.some(x => /Refri 1/.test(x)), t.list); eq(q('¿Qué mantenimiento toca?').intent, 'log');
+  });
 };

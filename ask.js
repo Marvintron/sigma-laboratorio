@@ -53,6 +53,8 @@
     ['howto', /^(y )?(como (?!(voy|vamos|van?|cerr|me fue|nos fue|estuv|ando|andan|esta))|donde|en donde|puedo|se puede|para que (sirve|es)|que es |que hago|que pasa si|que significa)/],
     ['due', /(venc\w*|pagar|paga|toca).*\b(renta|luz|agua|gas|internet|recibos?|gastos?)\b|\b(recibos?|pagos?) (por|pendientes)/],
     ['badprice', /\b(pierdo|perdiendo|pierde|no (me )?convien\w*|(debo|deberia|conviene) subir|precios? (muy )?baj\w*|cobro de menos|cobrando (muy )?poco)\b/],
+    ['quotes', /\bcotizaci?on\w*|\bcotiz(o|aron|amos|ado|adas?|ados)\b/],
+    ['log', /\b(temperaturas?|refri\w*|congelador\w*|bitacoras?|mantenimientos?|calibraci\w+)\b/],
     ['reminders', /\b(recordatorios?|seguimientos?)\b|a quien\w* (le |les )?(debo |tengo que |toca |hay que )?(llam|escrib|record|avis)/],
     ['debt', /\b(debe|deben|debiendo|adeud\w*|deud\w+|por cobrar|fiad\w*|sin pagar)\b|no (me )?(ha|han|pag\w+)( pagado)?\b|falta\w* (de |por )?(pagar|cobrar)/],
     ['expiry', /\b(caduc\w*|vencer|vence\w?|vencid\w*|expira\w*)\b/],
@@ -82,7 +84,7 @@
     ['orders', /\b(ordenes|orden|estudios?|pruebas?|analisis|cuant[oa]s)\b/]
   ];
   // One wrong, missing or swapped letter in a long word is corrected, but only toward a word the assistant knows.
-  const VOCAB = 'vendido vendimos ventas ingresos ganancia ganancias ordenes estudios pacientes nuevos medicos doctores colonias gastos comprar inventario pendientes resultados recordatorios adeudos deben caduca caducan precio precios cuesta ayuno rango rangos calidad domicilio pasado semana ultimos ultima visita cobrado transferencia efectivo cuanto cuanta cuantos cuantas'.split(' ').concat(MONTHS);
+  const VOCAB = 'cotizaciones empresas temperatura mantenimiento vendido vendimos ventas ingresos ganancia ganancias ordenes estudios pacientes nuevos medicos doctores colonias gastos comprar inventario pendientes resultados recordatorios adeudos deben caduca caducan precio precios cuesta ayuno rango rangos calidad domicilio pasado semana ultimos ultima visita cobrado transferencia efectivo cuanto cuanta cuantos cuantas'.split(' ').concat(MONTHS);
   function near(a, b) {
     if (a === b) return true; if (Math.abs(a.length - b.length) > 1) return false;
     let i = 0; while (i < a.length && a[i] === b[i]) i++;
@@ -218,9 +220,19 @@
       debt() {
         const who = findPatients(t, live), owe = live.map(x => ({ x, b: C.balanceOf(x, state.payments, paid) })).filter(r => r.b > 0);
         if (who.length && who.length <= 5) { const ks = new Set(who.map(q => q.key)), l = owe.filter(r => ks.has(C.patientKey(r.x))); return out({ title: l.length ? `${money(sum(l, r => r.b))} por cobrar` : 'No debe nada', lines: [who.map(q => q.name).join(', ')], list: l.map(r => `${r.x.patientName}, ${r.x.id} (${r.x.date}): ${money(r.b)}`), go: who.length === 1 ? { patient: who[0].key, label: 'Ver paciente' } : { tab: 'cash', label: 'Ver Caja' } }); }
+        const firms = C.companyDebts(live, state.payments, state.companies), fl = firms.slice(0, 8).map(f => `${f.name}: ${money(f.balance)}`);
+        if (/\b(empresas?|escuelas?|convenios?|companias?)\b/.test(t) || firms.some(f => keyWords(f.name).some(w => keyWords(t).includes(w)))) return out({ title: firms.length ? `Las empresas le deben ${money(sum(firms, f => f.balance))}` : 'Ninguna empresa le debe', list: fl, go: { tab: 'companies', label: 'Ver Empresas' } });
         const by = new Map(); owe.forEach(r => { const k = C.patientKey(r.x), e = by.get(k) || { name: r.x.patientName, b: 0, d: r.x.date }; e.b += r.b; if (r.x.date < e.d) e.d = r.x.date; by.set(k, e); });
         const l = [...by.values()].sort((a, b) => b.b - a.b);
-        return out({ title: l.length ? `Le deben ${money(sum(l, r => r.b))}` : 'Nadie le debe', lines: l.length ? [`${many(l.length, 'paciente')} con adeudo${l.length > 8 ? '. Los 8 más altos:' : ':'}`] : [], list: l.slice(0, 8).map(r => `${r.name}: ${money(r.b)}, desde el ${dayText(r.d)}`), go: { tab: 'cash', label: 'Ver Caja' } });
+        return out({ title: l.length || firms.length ? `Le deben ${money(sum(l, r => r.b) + sum(firms, f => f.balance))}` : 'Nadie le debe', lines: [l.length ? `${many(l.length, 'paciente')} con adeudo${l.length > 8 ? '. Los 8 más altos:' : ':'}` : '', firms.length ? `Las empresas deben ${money(sum(firms, f => f.balance))} de ese total.` : ''].filter(Boolean), list: l.slice(0, 8).map(r => `${r.name}: ${money(r.b)}, desde el ${dayText(r.d)}`).concat(fl), go: { tab: 'cash', label: 'Ver Caja' } });
+      },
+      quotes() {
+        const p = P(thisMonth), q = C.quoteStats(state.quotes, live, p.from, p.to, today);
+        return out({ title: q.total ? `${q.came} de ${q.total} vinieron` : 'Sin cotizaciones', lines: [`Cotizaciones hechas en este periodo: ${p.label}.`].concat(q.total ? [`Siguen abiertas: ${q.open}. Vencidas o que dijeron que no: ${q.lost}.`, `Vendido a quienes vinieron: ${money(q.sold)}.`] : []), go: { tab: 'quotes', label: 'Ver Cotizaciones' } });
+      },
+      log() {
+        const d = C.logDue(state.equipment, state.logs, today, C.closedDays(state.settings)), n = (state.equipment || []).filter(e => !e.off).length, te = d.filter(x => x.kind === 'temp').length;
+        return out({ title: !n ? 'Todavía no hay equipos en la bitácora' : d.length ? `${many(d.length, 'cosa')} por hacer` : 'La bitácora está al día', lines: n ? [te ? `Falta anotar ${many(te, 'temperatura')} de hoy.` : 'No falta ninguna temperatura de hoy.'] : [], list: d.map(x => x.kind === 'temp' ? `${x.name}: temperatura de hoy` : `${x.name}: servicio ${x.days < 0 ? 'vencido desde' : 'para'} el ${dayText(x.date)}`), go: { tab: 'log', label: 'Ver Temperatura y equipos' } });
       },
       late() {
         const S = state.settings, l = live.filter(x => C.isLate(x, cat, S, today)).sort((a, b) => (a.date || '').localeCompare(b.date || '')), p = P(thisMonth), d = C.deliveryStats(live, cat, S, p.from, p.to), worst = d.studies.filter(s => s.late)[0];

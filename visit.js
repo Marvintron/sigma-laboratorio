@@ -18,7 +18,7 @@
 
   // ==================== STEPS ====================
   function draw() {
-    const f = form(); if (!f) return; F.renderSheetBox();
+    const f = form(); if (!f) return; F.renderSheetBox(); F.dealRender();
     f.classList.toggle('guided', guided()); f.dataset.cur = cur;
     const typed = val('pos-name') || val('pos-phone') || state.posSelectedIds.length;
     $('visit-steps').innerHTML = `<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -69,7 +69,7 @@
   F.visitCheck = () => F.sheetReady() && [1, 2, 3].every(s => complete(s, () => createOrder({ preventDefault() {} })));
   F.visitMode = function () { meta.posAll = !meta.posAll; kvSet('meta', meta); cur = 1; draw(); };
   F.visitReset = function () {
-    signed = hiv = null; appt = hivPaper = ''; paper = noPromo = later = false; restored = ''; cur = 1; clearTimeout(draftTimer); kvSet('posDraft', null); F.renderPrep(); draw();
+    signed = hiv = null; appt = hivPaper = ''; paper = noPromo = later = false; restored = ''; cur = 1; F.dealState({}); clearTimeout(draftTimer); kvSet('posDraft', null); F.renderPrep(); draw();
   };
   F.visitClear = function () {
     openConfirmModal('Vaciar', 'Se borra lo que lleva capturado de este paciente. Las órdenes ya registradas no cambian.', () => {
@@ -271,17 +271,17 @@
   F.receipt = function (id) {
     const o = state.orders.find(x => x.id === id); if (!o) return;
     const owe = F.balance(o), n = (o.tests || []).length, S = state.settings; // study names are left out: the phone may be a relative's
-    F.waOpen(o.phone, `Hola *${o.patientName}*, gracias por venir a *${S.labName}*.\nFolio: *${o.id}*\nEstudios: ${n}\nTotal: ${money(o.total)}\nPagado: ${money(o.total - owe)}${owe > 0 ? `\nPendiente: ${money(owe)}` : ''}\nLe avisamos por este medio cuando estén sus resultados.`, o.patientName);
+    F.waOpen(o.phone, `Hola *${o.patientName}*, gracias por venir a *${S.labName}*.\nFolio: *${o.id}*\nEstudios: ${n}\n${o.billTo ? '' : `Total: ${money(o.total)}\nPagado: ${money(o.total - owe)}${owe > 0 ? `\nPendiente: ${money(owe)}` : ''}\n`}Le avisamos por este medio cuando estén sus resultados.`, o.patientName);
   };
   F.visitDone = function (id) {
     const o = state.orders.find(x => x.id === id); if (!o) return;
     F.apptDone(o);
     if (o.sheet && F.sheetOn()) { F.nextSheet(o); return; }
     const owe = F.balance(o), b = 'w-full text-left border border-slate-200 hover:bg-slate-50 rounded-xl px-4 py-3 text-sm font-semibold text-slate-900';
-    const m = F.modal(`Orden registrada: ${o.patientName}`, `<p class="text-sm"><span class="font-mono font-bold text-brand-700">${esc(o.id)}</span> · ${owe > 0 ? `<strong class="text-rose-700">Debe ${money(owe)}</strong>` : 'Pagada'}</p>
+    const m = F.modal(`Orden registrada: ${o.patientName}`, `<p class="text-sm"><span class="font-mono font-bold text-brand-700">${esc(o.id)}</span> · ${owe > 0 ? `<strong class="text-rose-700">Debe ${money(owe)}</strong>` : o.billTo ? `Se carga a ${esc(F.payerName(o))}` : 'Pagada'}</p>
       <p class="text-sm font-bold mt-3 mb-1">${o.homeDraw ? 'Lleve a la toma' : 'Prepare'}</p><ul class="text-sm text-slate-700 space-y-1 mb-3">${F.labelGroups(o).map(g => `<li><strong>${esc(g.tube)}</strong>: ${esc(g.tests.join(', '))}</li>`).join('')}</ul>
       <div class="space-y-2"><button type="button" class="${b}" onclick="Features.printLabels('${esc(id)}')"><i class="fa-solid fa-barcode w-6"></i> Imprimir etiquetas</button>
-      <button type="button" class="${b}" onclick="Features.receipt('${esc(id)}')"><i class="fa-brands fa-whatsapp w-6"></i> Enviar comprobante por WhatsApp</button></div>`, () => { switchTab('orders'); }, 'Siguiente paciente');
+      <button type="button" class="${b}" onclick="Features.receipt('${esc(id)}')"><i class="fa-brands fa-whatsapp w-6"></i> Enviar comprobante por WhatsApp</button>${o.companyId && !F.sheetOn() ? `<button type="button" class="${b}" onclick="document.getElementById('fm-cancel').click(); Features.companyOrder('${esc(o.companyId)}')"><i class="fa-solid fa-building w-6"></i> Otro paciente de la misma empresa</button>` : ''}</div>`, () => { switchTab('orders'); }, 'Siguiente paciente');
     m.querySelector('#fm-cancel').textContent = 'Ver la orden';
   };
 
@@ -295,7 +295,7 @@
       kvSet('posDraft', snapshot());
     }, 400);
   }
-  const snapshot = () => ({ at: Date.now(), cur, v: Object.fromEntries(FIELDS.map(id => [id, $(id).value])), decided: $('pos-pid').dataset.decided || '', home: $('pos-homedraw').checked, preg: $('pos-pregnant').checked, promo: $('pos-promo').value, fam: F.famState(), tests: state.posSelectedIds.slice(), signed, paper, noPromo, later, hiv, hivPaper, appt });
+  const snapshot = () => ({ at: Date.now(), cur, v: Object.fromEntries(FIELDS.map(id => [id, $(id).value])), decided: $('pos-pid').dataset.decided || '', home: $('pos-homedraw').checked, preg: $('pos-pregnant').checked, promo: $('pos-promo').value, fam: F.famState(), deal: F.dealState(), tests: state.posSelectedIds.slice(), signed, paper, noPromo, later, hiv, hivPaper, appt });
   F.saveDraft = saveDraft;
   async function restoreDraft() {
     const d = await kvGet('posDraft'); if (!d) return;
@@ -311,7 +311,7 @@
     $('pos-homedraw').checked = !!d.home; $('pos-homedraw-fields').classList.toggle('hidden', !d.home); $('pos-pregnant').checked = !!d.preg;
     state.posSelectedIds = (d.tests || []).filter(id => state.catalog.some(t => t.id === id));
     ({ signed = null, paper = false, noPromo = false, later = false, hiv = null, hivPaper = '', appt = '' } = d);
-    if (d.fam) F.famState(d.fam); F.familyHint(); F.updateBMI();
+    F.dealState(d.deal || {}); if (d.fam) F.famState(d.fam); F.familyHint(); F.updateBMI();
     renderPOSCatalog(); if (d.promo && $('pos-promo')) { $('pos-promo').value = d.promo; updatePOSTotal(); }
   }
   /** Agenda: what is typed now, and putting an appointment's data back in the form. */

@@ -1002,6 +1002,61 @@
     eq(C.compareBackup(st, Object.assign({ exportedAt: new Date(9000).toISOString() }, st)), { at: 9000, later: {}, laterTotal: 0, holes: 0, extra: 0 });
   });
 
+  // ---- 3.27: quotes, company accounts, temperature log ----
+  const CAT27 = [{ id: 'bh', name: 'BH', price: 180 }, { id: 'glu', name: 'Glucosa', price: 60 }, { id: 'vih', name: 'Prueba de VIH', price: 200 }];
+  test('new collections survive migrate, merge and leaving the demo', () => {
+    ['quotes', 'companies', 'equipment', 'logs'].forEach(c => { ok(C.COLLECTIONS.includes(c), c); ok(Array.isArray(C.emptyState()[c]), c); ok(Array.isArray(C.migrate({ schema: 3 })[c]), c); });
+    const a = C.migrate({ schema: 3, logs: [{ id: 'l1', _u: 5 }] }), b = C.migrate({ schema: 3, logs: [{ id: 'l2', _u: 6 }], quotes: [{ id: 'q', _u: 1 }] }), m = C.merge(a, b).state;
+    eq(m.logs.map(x => x.id).sort(), ['l1', 'l2']); eq(m.quotes.length, 1);
+    const f = C.startFresh(C.migrate({ schema: 3, quotes: [{ id: 'q' }], companies: [{ id: 'emp_demo_1' }, { id: 'emp_1' }], equipment: [{ id: 'eq_demo_1' }, { id: 'eq_1' }], logs: [{ id: 'log_demo_1' }, { id: 'log_1' }] }));
+    eq([f.quotes.length, f.companies.map(x => x.id), f.equipment.map(x => x.id), f.logs.map(x => x.id)], [0, ['emp_1'], ['eq_1'], ['log_1']]);
+  });
+  test('orderPrice uses agreed prices; companyPrices mixes discount and fixed prices', () => {
+    eq(C.companyPrices({ pct: 10, prices: { glu: 45 } }, ['bh', 'glu'], CAT27), { bh: 162, glu: 45 });
+    eq(C.companyPrices({ prices: { glu: 0 } }, ['bh', 'glu'], CAT27), { bh: 180, glu: 0 });
+    const p = C.orderPrice(['bh', 'glu'], CAT27, { prices: { bh: 150 }, homeDrawFee: 100 }); eq([p.subtotal, p.total], [210, 310]);
+    eq(C.orderPrice(['bh'], CAT27, {}).total, 180);
+  });
+  test('company account: previous balance, charges and payments by month', () => {
+    const os = [{ id: 'A', date: '2026-11-03', billTo: 'e', total: 500, payTracked: true }, { id: 'B', date: '2026-12-02', billTo: 'e', total: 300.5, payTracked: true }, { id: 'X', date: '2026-12-02', billTo: 'e', total: 900, status: 'Cancelada', payTracked: true }, { id: 'O', date: '2026-12-02', billTo: 'z', total: 70, billName: 'Zeta', payTracked: true }, { id: 'P', date: '2026-12-03', companyId: 'e', total: 80, payTracked: true }];
+    const ps = [{ id: '1', companyId: 'e', date: '2026-11-30', amount: 200 }, { id: '2', companyId: 'e', date: '2026-12-10', amount: 100 }, { id: '3', orderId: 'P', date: '2026-12-10', amount: 10 }];
+    const a = C.companyAccount('e', os, ps, '2026-12');
+    eq([a.prev, a.charged, a.paid, a.balance, a.charges.map(o => o.id), a.now], [300, 300.5, 100, 500.5, ['B'], 500.5]);
+    eq(C.companyAccount('e', os, ps, '2026-11').balance, 300);
+    eq(C.balanceOf(os[0], ps), 0, 'the patient owes nothing'); eq(C.balanceOf(os[4], ps), 70, 'agreed price but the patient pays');
+    eq(C.companyDebts(os, ps, [{ id: 'e', name: 'Escuela' }]), [{ id: 'e', name: 'Escuela', balance: 500.5 }, { id: 'z', name: 'Zeta', balance: 70 }]);
+    const r = C.monthlyReport(os, ps, CAT27, [], '2026-12'); eq([r.owed, r.billed, r.revenue, r.collected], [70, 370.5, 450.5, 110]);
+  });
+  test('monthly report counts a study at the price agreed for that order', () => {
+    const r = C.monthlyReport([{ id: 'A', date: '2026-12-02', tests: ['bh'], total: 100, prices: { bh: 100 } }], [], CAT27, [], '2026-12'); eq(r.topStudies[0].revenue, 100);
+  });
+  test('quotes: state comes from the order that used it, never typed twice', () => {
+    const T = '2026-12-22', qs = [{ id: 'q1', date: '2026-12-01', until: '2026-12-16', phone: '2281234567', total: 100 }, { id: 'q2', date: '2026-12-20', until: '2027-01-04', phone: '2281234567', total: 200 }, { id: 'q3', date: '2026-12-10', until: '2026-12-25', phone: '2289999999', total: 300 }, { id: 'q4', date: '2026-12-11', until: '2026-12-26', status: 'no', total: 50 }];
+    const os = [{ id: 'O', quoteId: 'q3', date: T, total: 310 }, { id: 'O2', quoteId: 'q2', status: 'Cancelada', total: 9 }], came = C.quoteOrders(os);
+    eq(qs.map(q => C.quoteState(q, came, T)), ['vencida', 'abierta', 'vino', 'no']);
+    eq(C.quoteFor(qs, os, '228 123 4567', T).id, 'q2'); eq(C.quoteFor(qs, os, '2289999999', T), null); eq(C.quoteFor(qs, os, '', T), null);
+    eq(C.quoteStats(qs, os, '2026-12-01', T, T), { total: 4, came: 1, open: 1, lost: 2, sold: 310 });
+  });
+  test('parseTemp reads what she types and refuses nonsense', () => {
+    eq(['4.5', '4,5', ' -18 ', '−20', '+3', '0'].map(C.parseTemp), [4.5, 4.5, -18, -20, 3, 0]); eq(['', 'abc', '450', '4.5.1', '-'].map(C.parseTemp), [null, null, null, null, null]);
+    const e = { min: 2, max: 8 }; eq([1.9, 2, 8, 8.1].map(v => C.tempState(e, v)), ['low', 'ok', 'ok', 'high']);
+  });
+  test('temperature month: missing days are shown, closed days and days before starting are not missing', () => {
+    const e = { id: 'r', temp: true, min: 2, max: 8, from: '2026-12-03' }, L = [{ id: '1', eq: 'r', type: 'temp', date: '2026-12-03', value: 4, at: 'a' }, { id: '2', eq: 'r', type: 'temp', date: '2026-12-04', value: 11, action: 'x', at: 'b' }, { id: '3', eq: 'r', type: 'temp', date: '2026-12-04', value: 5, at: 'c' }, { id: '4', eq: 'r', type: 'temp', date: '2026-12-05', value: 5, void: { at: 'z' } }, { id: '5', eq: '*', type: 'cerrado', date: '2026-12-07' }, { id: '6', eq: 'r', type: 'temp', date: '2026-12-06', value: 5 }];
+    const m = C.tempMonth(e, L, '2026-12', '2026-12-09', [0]); eq(m.days.length, 31);
+    eq(m.days.slice(0, 11).map(d => d.state), ['antes', 'antes', 'ok', 'fuera', 'falta', 'ok', 'cerrado', 'falta', 'hoy', 'futuro', 'futuro']);
+    eq([m.expected, m.done, m.missing, m.out], [5, 3, 2, 1], 'today is not missing yet; a reading on a Sunday counts');
+    eq(m.days[4].readings.length, 1, 'a voided reading is still shown');
+  });
+  test('log reminders: today without a reading and services coming or overdue', () => {
+    const E = [{ id: 'r', name: 'Refri', temp: true, from: '2026-12-01' }, { id: 'c', name: 'Centrífuga', due: '2026-12-30' }, { id: 'm', name: 'Micro', due: '2026-10-01' }, { id: 'x', name: 'Baja', temp: true, from: '2026-01-01', due: '2026-01-01', off: true }];
+    const L = [{ id: 's', eq: 'm', type: 'servicio', date: '2026-10-02', next: '2027-10-02' }];
+    eq(C.logDue(E, L, '2026-12-22', [0]), [{ kind: 'temp', id: 'r', name: 'Refri' }, { kind: 'servicio', id: 'c', name: 'Centrífuga', date: '2026-12-30', days: 8 }]);
+    eq(C.logDue(E, L.concat({ id: 't', eq: 'r', type: 'temp', date: '2026-12-22', value: 4 }), '2026-12-22', [0]).length, 1);
+    eq(C.logDue(E, L, '2026-12-20', [0]).filter(x => x.kind === 'temp').length, 0, 'closed on Sunday'); eq(C.logDue(E, L, '2026-12-01', [0], 15).length, 1);
+    eq(C.nextService(E[2], L.concat({ id: 's2', eq: 'm', type: 'servicio', date: '2026-11-01', next: '' })), ''); eq(C.plusMonths('2026-08-31', 6), '2027-02-28');
+  });
+
   if (typeof window !== 'undefined' && window.askTests) window.askTests(test, eq, ok);
   const failed = results.filter(r => !r.ok);
   if (typeof module !== 'undefined' && module.exports) {
