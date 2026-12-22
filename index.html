@@ -1166,8 +1166,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.23.0"></script>
-  <script src="cloud.js?v=3.23.0"></script>
+  <script src="core.js?v=3.24.0"></script>
+  <script src="cloud.js?v=3.24.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1679,7 +1679,8 @@
     function saveDeviceCode() {
       const v = (document.getElementById('set-devicecode').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
       if (!v) { showToast('Escribe un código de 2 a 6 letras/números.', 'warning'); return; }
-      meta.deviceCode = v; kvSet('meta', meta);
+      if (C.codeTaken(state.devices, meta.deviceId, v)) { showToast(`El código ${v} ya es de otro equipo. Elija uno distinto, para que no se repitan folios ni hojas.`, 'warning'); return; }
+      meta.deviceCode = v; kvSet('meta', meta); Features.registerDevice();
       setSyncBadge('local', `Guardado en este equipo (${v})`);
       fillSettingsForm();
       showToast(`Este equipo usará folios ${C.nextFolio(state.orders, v, new Date().getFullYear())} en adelante.`);
@@ -2435,7 +2436,7 @@
       const el = document.getElementById('results-order-list');
       if (!el) return;
       const q = (document.getElementById('orders-search')?.value || '').toLowerCase();
-      const all = state.orders.filter(o => C.searchMatch(q, [o.patientName, o.id, o.sheet], o.phone));
+      const all = state.orders.filter(o => C.searchMatch(q, [o.patientName, o.id, o.sheet, o.sheetWas], o.phone));
       // Without a search, show pending orders plus the newest ones; drawing every order of several years freezes phones.
       const MAX = 200, list = q ? all.slice(0, MAX) : all.filter(o => o.status === 'Pendiente').concat(all.filter(o => o.status !== 'Pendiente')).slice(0, MAX);
       const more = all.length > list.length ? `<p class="text-center py-3 text-xs text-slate-500">Mostrando ${list.length} de ${all.length}. Busque por nombre o folio para ver las demás.</p>` : '';
@@ -2937,10 +2938,10 @@
       }
     });
   </script>
-  <script src="ask.js?v=3.23.0"></script>
-  <script src="features.js?v=3.23.0"></script>
-  <script src="visit.js?v=3.23.0"></script>
-  <script src="desk.js?v=3.23.0"></script>
+  <script src="ask.js?v=3.24.0"></script>
+  <script src="features.js?v=3.24.0"></script>
+  <script src="visit.js?v=3.24.0"></script>
+  <script src="desk.js?v=3.24.0"></script>
 </body>
 
 </html>

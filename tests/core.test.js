@@ -604,6 +604,25 @@
     const o = [order('A', { sheet: 'H-PC-011', date: '2026-12-21' }), order('B', { sheet: 'H-PC-014', date: '2026-12-21' }), order('C', { sheet: 'H-CEL-002', date: '2026-12-21' }), order('D', { sheet: 'H-PC-003', date: '2026-10-01' }), order('E', { sheet: 'H-PC-013', status: 'Cancelada', date: '2026-12-21' })];
     eq(C.sheetOrder(o, 'H-PC-014').id, 'B'); eq(C.sheetOrder(o, 'H-PC-015'), null); eq(C.missingSheets(o, '2026-12-01'), ['H-PC-012']);
   });
+  test('paper sheets: every device knows what was printed, so a number is never handed out twice', () => {
+    const d = [{ id: 'd1', code: 'PC', sheets: [{ code: 'PC', from: 1, to: 20 }, { code: 'OLD', from: 1, to: 5 }] }, { id: 'd2', code: 'CEL', sheets: [{ code: 'CEL', from: 1, to: 3 }] }, { id: 'd3', code: 'X' }];
+    const m = (v, c) => { const r = C.sheetMatch(d, v, c); return [r.id, r.known, r.options]; };
+    eq(m('12', 'CEL'), ['H-PC-012', true, []]); // typed on the phone, printed on the PC
+    eq(m('2', 'CEL'), ['', false, ['H-CEL-002', 'H-PC-002', 'H-OLD-002']]); // three papers have a 2: ask
+    eq(m('H-OLD-002', 'CEL'), ['H-OLD-002', true, []]); eq(m('99', 'PC'), ['H-PC-099', false, []]); eq(m('x', 'PC'), ['', false, []]);
+    eq(C.nextSheetNo(d, [], 'PC', 0), 21); eq(C.nextSheetNo(d, [], 'PC', 30), 31); eq(C.nextSheetNo([], [order('A', { sheet: 'H-PC-044' })], 'PC', 0), 45); eq(C.nextSheetNo([], [], 'PC'), 1);
+    eq(C.sheetRanges([{ id: 'z', sheets: 'bad' }, null]), []);
+  });
+  test('paper sheets: a wrong order that was cancelled frees its sheet; copies and double captures are found', () => {
+    const o = [order('A', { sheet: 'H-PC-001', status: 'Cancelada' }), order('B', { sheet: 'H-PC-002' }), order('C', { sheet: 'H-PC-002' }), order('D', { sheet: 'H-PC-090', sheetWas: 'H-PC-003', date: '2026-12-21' }), order('E', { sheet: 'H-PC-005', date: '2026-12-21' }), order('F', { sheet: 'H-PC-004', date: '2026-12-21' })];
+    eq(C.sheetOrder(o, 'H-PC-001'), null); eq(C.repeatedSheets(o).map(g => g.map(x => x.id)), [['B', 'C']]);
+    eq(C.missingSheets(o, '2026-12-20'), []); // 090 replaced a copy: 006 to 089 are not missing
+  });
+  test('device codes: one of two devices with the same code has to change, always the same one', () => {
+    const d = [{ id: 'dev_a', code: 'PC' }, { id: 'dev_b', code: 'PC' }, { id: 'dev_c', code: 'CEL' }];
+    eq(['dev_a', 'dev_b', 'dev_c'].map(i => C.mustChangeCode(d, i, i === 'dev_c' ? 'CEL' : 'PC')), [false, true, false]);
+    ok(C.codeTaken(d, 'dev_c', 'PC')); ok(!C.codeTaken(d, 'dev_c', 'CEL'));
+  });
   test('HIV: found inside packages, needs permission to be sent, reactive is recognised', () => {
     eq(T23.map(C.isHiv), [false, false, false, true, true]);
     const v = x => order('V', Object.assign({ tests: ['bh', 'pre'] }, x));

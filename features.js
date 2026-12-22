@@ -1671,6 +1671,7 @@
     const n = C.findDuplicateOrders(state.orders).length;
     if (n && n !== dupSeen) setTimeout(() => showToast(`Al combinar se encontraron ${n} posible(s) orden(es) duplicada(s). Revíselas en Resumen.`, 'warning'), 900);
     dupSeen = n;
+    if (F.registerDevice) setTimeout(F.registerDevice, 0); // two devices with one code: one of them changes
   };
 
   // ==================== 19. CORREGIR, CANCELAR O ELIMINAR UNA ORDEN ====================

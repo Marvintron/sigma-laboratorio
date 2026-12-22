@@ -14,7 +14,7 @@
 (function (root) {
   'use strict';
 
-  const COLLECTIONS = ['catalog', 'inventory', 'movements', 'orders', 'payments', 'qcControls', 'qcRuns', 'expenses', 'appointments'];
+  const COLLECTIONS = ['catalog', 'inventory', 'movements', 'orders', 'payments', 'qcControls', 'qcRuns', 'expenses', 'appointments', 'devices'];
   const SCHEMA_VERSION = 3;
   const META = new Set(['_u', '_d', '_c', '_ru', 'stock']); // stock is derived from movements
 
@@ -989,11 +989,36 @@
     const m = String(v || '').toUpperCase().trim().match(/^(?:H[\s-]*([A-Z0-9]{1,6})[\s-]+)?0*(\d{1,5})$/); if (!m || !Number(m[2])) return '';
     return `H-${m[1] || String(code || 'PC').toUpperCase()}-${m[2].padStart(3, '0')}`;
   }
-  const sheetOrder = (orders, sheet) => (orders || []).find(o => o.sheet && o.sheet === sheet) || null;
+  const sheetOrder = (orders, sheet) => (orders || []).find(o => o.sheet && o.sheet === sheet && o.status !== 'Cancelada') || null;
+  // Each device keeps one record in `devices`: {id, code, sheets: [{code, from, to, at}]}. Only that device writes it, so syncing never loses a printed batch.
+  const sheetRanges = devices => (devices || []).flatMap(d => d && Array.isArray(d.sheets) ? d.sheets.filter(r => r && r.code && r.from > 0 && r.to >= r.from) : []);
+  /** Which printed sheet she means. A bare "12" is looked up among every printed batch: known → one id; several → options to choose from. */
+  function sheetMatch(devices, v, code) {
+    const id = sheetId(v, code); if (!id) return { id: '', known: false, options: [] };
+    const m = /^H-(.+)-(\d+)$/.exec(id), n = Number(m[2]), all = sheetRanges(devices).filter(r => n >= r.from && n <= r.to).map(r => r.code);
+    if (/[a-z]/i.test(String(v))) return { id, known: all.includes(m[1]), options: [] };
+    const codes = [...new Set(all)].sort((a, b) => (b === m[1]) - (a === m[1]));
+    return codes.length > 1 ? { id: '', known: false, options: codes.map(c => sheetId(String(n), c)) } : { id: codes.length ? sheetId(String(n), codes[0]) : id, known: !!codes.length, options: [] };
+  }
+  /** Next number to print for a code: above everything printed or captured with it, on any device. */
+  function nextSheetNo(devices, orders, code, last) {
+    const pre = `H-${code}-`; let max = Number(last) || 0;
+    sheetRanges(devices).forEach(r => { if (r.code === code && r.to > max) max = r.to; });
+    (orders || []).forEach(o => { if (o.sheet && o.sheet.startsWith(pre)) max = Math.max(max, Number(o.sheet.slice(pre.length)) || 0); });
+    return max + 1;
+  }
+  /** The same sheet captured twice (two devices offline, or a photocopy): groups of orders. */
+  function repeatedSheets(orders) {
+    const by = new Map(); (orders || []).forEach(o => { if (o.sheet && o.status !== 'Cancelada') by.set(o.sheet, (by.get(o.sheet) || []).concat(o)); });
+    return [...by.values()].filter(g => g.length > 1);
+  }
+  const codeTaken = (devices, deviceId, code) => (devices || []).some(d => d && d.id !== deviceId && d.code === code);
+  /** Two devices with one code: the one whose id sorts higher changes, so only one of them moves. */
+  const mustChangeCode = (devices, deviceId, code) => (devices || []).some(d => d && d.id < deviceId && d.code === code);
   /** Sheets skipped between the first and last one captured since `since`: probably still on the desk. */
   function missingSheets(orders, since) {
     const all = new Set((orders || []).map(o => o.sheet).filter(Boolean)), by = {};
-    (orders || []).forEach(o => { const m = o.date >= since && /^(H-.+-)(\d+)$/.exec(o.sheet || ''); if (m) (by[m[1]] = by[m[1]] || []).push(Number(m[2])); });
+    (orders || []).forEach(o => { const m = o.date >= since && !o.sheetWas && /^(H-.+-)(\d+)$/.exec(o.sheet || ''); if (m) (by[m[1]] = by[m[1]] || []).push(Number(m[2])); });
     return Object.entries(by).flatMap(([p, n]) => { const out = []; for (let i = Math.min(...n) + 1; i < Math.max(...n) && out.length < 50; i++) { const id = p + String(i).padStart(3, '0'); if (!all.has(id)) out.push(id); } return out; });
   }
   // HIV (NOM-010-SSA-2023): written consent before the test; the result goes to the person, or by the means they chose.
@@ -1206,7 +1231,7 @@
   const api = {
     SCHEMA_VERSION, COLLECTIONS, normName, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
-    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, searchMatch, consentFor, newestConsent, thinStroke, signatureOk, fastingHours, firstFullMonth, targetDays, closedDays, dueDate, isLate, deliveryStats, toRemind, agenda, fastFrom, sheetId, sheetOrder, missingSheets, isHiv, hasHiv, hivMaySend, hivReactive, plusDays, addWorkdays, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
+    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, searchMatch, consentFor, newestConsent, thinStroke, signatureOk, fastingHours, firstFullMonth, targetDays, closedDays, dueDate, isLate, deliveryStats, toRemind, agenda, fastFrom, sheetId, sheetOrder, sheetRanges, sheetMatch, nextSheetNo, repeatedSheets, codeTaken, mustChangeCode, missingSheets, isHiv, hasHiv, hivMaySend, hivReactive, plusDays, addWorkdays, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
     studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
     findDuplicateOrders, linReg, autoForecast, weeklySeries, predictItem, realChange, recentChanges, studyPairs, qcDrift, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,

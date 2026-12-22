@@ -49,6 +49,7 @@
     el.innerHTML = `<div class="grid grid-cols-2 lg:flex gap-2"><button type="button" class="${MAIN}" onclick="Features.waitAdd()"><i class="fa-solid fa-user-plus mr-1"></i> Anotar en espera</button><button type="button" class="${SOFT}" onclick="Features.apptNew()"><i class="fa-solid fa-calendar-plus mr-1"></i> Nueva cita</button>
         <button type="button" class="${SOFT}" onclick="Features.sheetPrint()"><i class="fa-solid fa-print mr-1"></i> Imprimir hojas</button><button type="button" class="${SOFT}" onclick="Features.sheetStart()"><i class="fa-solid fa-keyboard mr-1"></i> Capturar hojas</button></div>
       ${miss.length ? `<section class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><p class="font-bold">${plural(miss.length, 'hoja')} sin capturar</p><p class="text-xs mb-2">Hay números más altos ya capturados. Búsquelas, o marque las que no se usaron.</p><div class="flex flex-wrap gap-2">${miss.slice(0, 12).map(x => `<span class="inline-flex items-center gap-2 bg-white border border-amber-300 rounded-lg pl-3 pr-1 py-1 font-mono text-xs">${esc(x)}<button type="button" class="font-sans underline px-2 py-1" onclick="Features.sheetUnused('${esc(x)}')">no se usó</button></span>`).join('')}</div></section>` : ''}
+      ${C.repeatedSheets(state.orders).slice(0, 5).map(g => `<section class="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-950"><p class="font-bold">La hoja ${esc(g[0].sheet)} está en ${g.length} órdenes</p><p class="text-xs mb-2">Si es la misma persona, cancele la orden que sobra. Si son dos pacientes, dé número nuevo a uno y corrija su hoja y sus tubos.</p><ul class="space-y-2">${g.map((o, i) => `<li class="flex flex-wrap items-center gap-2"><span>${esc(o.patientName)}, ${esc(o.id)}</span>${i ? `<button type="button" class="${SOFT} !px-3 !py-1.5 !text-xs" onclick="Features.sheetSplit('${esc(o.id)}')">Dar número nuevo</button>` : ''}</li>`).join('')}</ul></section>`).join('')}
       ${block('Recordar hoy', 'Citas del siguiente día que abre. El mensaje dice desde qué hora no comer y no menciona los estudios.', rem, 'remind')}
       ${block('En espera', '', g.waiting, 'wait', 'Nadie en espera.')}
       ${block(`Citas de hoy, ${dayText(today())}`, '', g.appts, 'today', 'Ninguna cita por atender.')}
@@ -149,24 +150,58 @@
   const myCode = () => String(meta.deviceCode || 'PC').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'PC';
   const lostSheets = () => C.missingSheets(state.orders, C.plusDays(today(), -30)).filter(x => !(meta.sheetSkip || []).includes(x));
   F.sheetUnused = id => { meta.sheetSkip = (meta.sheetSkip || []).concat(id).slice(-200); kvSet('meta', meta); renderAll(); };
-  function nextPrint() {
-    const pre = `H-${myCode()}-`; return Math.max(meta.sheetNext || 1, 1 + Math.max(0, ...state.orders.filter(o => o.sheet && o.sheet.startsWith(pre)).map(o => Number(o.sheet.slice(pre.length)) || 0)));
+  /** Tell the other devices this one's code and which sheets it printed. Safe to call any number of times. */
+  F.registerDevice = function () {
+    if (window.__readOnly || !meta.deviceId) return;
+    const list = state.devices = state.devices || [];
+    if (C.mustChangeCode(list, meta.deviceId, myCode())) {
+      const old = myCode(); let c; do c = makeDeviceCode(); while (C.codeTaken(list, meta.deviceId, c));
+      if (!meta.sheets && meta.sheetNext > 1) meta.sheets = [{ code: old, from: 1, to: meta.sheetNext - 1 }];
+      meta.deviceCode = c; fillSettingsForm(); showToast(`Otro equipo ya usaba el código ${old}. Este ahora usa ${c}, para que no se repitan folios ni hojas.`, 'warning');
+    }
+    if (!meta.sheets) meta.sheets = meta.sheetNext > 1 ? [{ code: myCode(), from: 1, to: meta.sheetNext - 1 }] : [];
+    const me = list.find(d => d.id === meta.deviceId), by = new Map();
+    [...C.sheetRanges([me]), ...meta.sheets].forEach(x => { const k = x.code + '|' + x.from, p = by.get(k); if (!p || x.to > p.to) by.set(k, { code: x.code, from: x.from, to: x.to }); });
+    meta.sheets = [...by.values()]; kvSet('meta', meta);
+    const rec = { id: meta.deviceId, code: myCode(), sheets: C.clone(meta.sheets) };
+    if (!me) list.push(rec); else if (me.code === rec.code && JSON.stringify(me.sheets) === JSON.stringify(rec.sheets)) return; else Object.assign(me, rec);
+    saveState();
+  };
+  /** Take the next n numbers for good. They are never offered again, even if the printing is cancelled. */
+  const nextPrint = () => C.nextSheetNo(state.devices, state.orders, myCode(), (meta.sheetNext || 1) - 1);
+  function claim(n) {
+    F.registerDevice(); const from = nextPrint(), last = meta.sheets.find(x => x.code === myCode() && x.to === from - 1);
+    if (last) last.to = from + n - 1; else meta.sheets.push({ code: myCode(), from, to: from + n - 1 });
+    meta.sheetNext = from + n; F.registerDevice(); return from;
   }
   F.sheetPrint = function () {
-    F.modal('Imprimir hojas de solicitud', `<p class="text-sm text-slate-700 mb-3">Para días con mucha gente, o sin luz. Cada hoja lleva un número que no se repite. Escriba ese mismo número en los tubos.</p>${field('¿Cuántas hojas?', `<input id="sh-n" type="number" min="1" max="100" value="10" inputmode="numeric" class="${INP}">`)}
-      <label class="flex items-start gap-2 text-sm mt-3"><input id="sh-notice" type="checkbox" checked class="w-5 h-5 mt-0.5"><span>Agregar una hoja con el aviso de privacidad completo<span class="block text-xs text-slate-600">Déjela a la vista: el paciente la lee antes de firmar.</span></span></label>
-      <button type="button" class="text-sm font-semibold text-brand-700 underline mt-3 py-1" onclick="Features.hivPrint()">Imprimir consentimiento de VIH en blanco</button>`, () => {
+    if (window.__readOnly) return;
+    F.registerDevice();
+    F.modal('Imprimir hojas de solicitud', `<p class="text-sm text-slate-700 mb-3">Una página por paciente, con su talón abajo. La primera será la <strong class="font-mono">${esc(C.sheetId(nextPrint(), myCode()))}</strong>.</p>${field('¿Cuántas hojas?', `<input id="sh-n" type="number" min="1" max="100" value="10" inputmode="numeric" class="${INP}">`)}
+      <p class="text-sm text-slate-700 mt-3"><strong>No saque copias ni imprima dos veces el mismo PDF.</strong> Saldrían con el mismo número. Si faltan hojas, vuelva a este botón.</p>
+      <div class="flex flex-wrap gap-x-4 mt-3"><button type="button" class="text-sm font-semibold text-brand-700 underline py-1" onclick="Features.noticePrint()">Imprimir aviso de privacidad</button><button type="button" class="text-sm font-semibold text-brand-700 underline py-1" onclick="Features.hivPrint()">Imprimir consentimiento de VIH en blanco</button></div>
+      <p class="text-xs text-slate-600 mt-1">El aviso se imprime una sola vez y se deja a la vista: el paciente lo lee antes de firmar.</p>`, () => {
       const n = Math.round(Number(val('sh-n'))); if (!(n >= 1 && n <= 100)) { showToast('Escriba un número de 1 a 100.', 'warning'); return false; }
-      const from = nextPrint(), notice = $('sh-notice').checked; meta.sheetNext = from + n; kvSet('meta', meta);
-      F.printHTML(sheetsHTML(from, n, notice)); showToast(`Hojas ${C.sheetId(from, myCode())} a ${C.sheetId(from + n - 1, myCode())}.`);
+      const from = claim(n), a = C.sheetId(from, myCode()), z = C.sheetId(from + n - 1, myCode());
+      F.printHTML(sheetsHTML(from, n)); showToast(n === 1 ? `Hoja ${a}.` : `Hojas ${a} a ${z}.`); renderAll();
     }, 'Imprimir');
   };
-  const CSS = `<style>@page{size:letter;margin:9mm}#print-area{padding:0!important}.sh{font:9pt/1.25 Arial,sans-serif;color:#000;page-break-after:always;break-after:page}.sh:last-child{page-break-after:auto;break-after:auto}
+  F.noticePrint = () => F.printHTML(CSS + noticeHTML());
+  const CSS = `<style>@page{size:letter;margin:9mm}#print-area{padding:0!important}.sh{font:9pt/1.25 Arial,sans-serif;color:#000;page-break-after:always;break-after:page}.sh:last-child{page-break-after:auto;break-after:auto}.sh .cut{break-inside:avoid}
     .sh h1{font-size:13pt;margin:0;font-weight:bold}.sh h2{font-size:9pt;margin:2.6mm 0 1mm;font-weight:bold;border-bottom:1.2px solid #0f766e}.sh .top{display:flex;justify-content:space-between;gap:6mm}.sh .no{width:62mm;text-align:center;font:bold 15pt monospace}
     .sh .ln{display:flex;gap:4mm;margin-top:3.6mm}.sh .ln span{display:flex;flex:1;white-space:nowrap;align-items:flex-end;gap:1mm}.sh .ln i{flex:1;border-bottom:.8px solid #000;height:5mm}.sh em{font-style:normal;white-space:nowrap;margin-right:3mm}.sh u{text-decoration:none}.sh .ck{display:inline-block;width:2.9mm;height:2.9mm;border:.8px solid #000;margin-right:1.2mm;vertical-align:-.4mm;flex:none}
     .sh .st{columns:3;column-gap:4mm;font-size:8pt;line-height:1.22}.sh .st b{display:block;margin-top:.8mm;break-after:avoid}.sh .st p{margin:.75mm 0;padding-left:4.1mm;text-indent:-4.1mm;break-inside:avoid}.sh .cut{border-top:1px dashed #000;margin-top:3.5mm;padding-top:2mm;display:flex;justify-content:space-between;gap:5mm}.sh .txt p{margin:0 0 2.2mm;font-size:10.5pt;line-height:1.4}</style>`;
   const blank = (...l) => `<div class="ln">${l.map(([t, w]) => `<span style="flex:${w || 1}">${t}<i></i></span>`).join('')}</div>`, box = t => `<em><u class="ck"></u>${t}</em>`;
-  function sheetsHTML(from, n, notice) {
+  const noticeHTML = () => `<div class="sh txt"><h1>Aviso de privacidad</h1><p>${esc(S().labName)}</p>${F.privacyText(S()).split('\n').filter(x => x.trim()).map(p => `<p>${esc(p)}</p>`).join('')}</div>`;
+  /** Shrink one sheet until it fits a letter page with room to spare, however long the catalog gets. */
+  const PAGE_W = 190, PAGE_H = 240; // mm: also fits browsers that add wider margins
+  function fitScale(html) {
+    const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden'; box.innerHTML = CSS + html; document.body.appendChild(box);
+    let k = 1; const el = box.querySelector('.sh'), tall = () => { box.style.width = PAGE_W / k + 'mm'; return el.getBoundingClientRect().height * 25.4 / 96 * k; };
+    while (k > 0.5 && tall() > PAGE_H) k = Math.round((k - 0.02) * 100) / 100;
+    box.remove(); return k;
+  }
+  function sheetsHTML(from, n) {
     const s = S(), by = new Map(); cat().filter(t => !t.archived).forEach(t => by.set(t.category || 'Otros', (by.get(t.category || 'Otros') || []).concat(t)));
     const studies = [...by].map(([c, l]) => `<b>${esc(c)}</b>${l.map(t => `<p><span class="ck"></span>${esc(t.name)}${C.isHiv(t) ? ' <strong>(firma aparte)</strong>' : ''} $${Number(t.price) || 0}</p>`).join('')}`).join('');
     const one = k => { const id = C.sheetId(k, myCode()); return `<div class="sh"><div class="top"><div><h1>${esc(s.labName)}</h1>${esc(s.address || '')}<br>Tel/WhatsApp ${esc(s.phone || '')}<br><strong>Solicitud de estudios</strong></div><div class="no">${F.barcodeSVG(id)}${id}</div></div>
@@ -175,15 +210,21 @@
       <h2>Estudios</h2><div class="st">${studies}</div>${blank(['Otro', 2], ['Total $', 1], ['Pagó $', 1])}<div class="ln">${box('Efectivo')}${box('Tarjeta')}${box('Transferencia')}</div>
       <h2>Consentimiento</h2><p style="margin:0;font-size:8pt">Leí el aviso de privacidad de ${esc(s.labName)}, que está a la vista en el laboratorio, y doy mi consentimiento expreso para que use mis datos personales, incluidos los de salud, para realizar mis estudios y entregarme mis resultados.</p>
       <div class="ln" style="margin-top:2mm">¿Acepta recordatorios y promociones por WhatsApp?&nbsp; ${box('Sí')}${box('No')}</div>${blank(['Firma', 1.4], ['Si firma otra persona: nombre y parentesco', 1.6]).replace('class="ln"', 'class="ln" style="margin-top:9mm"')}
-      <div class="cut"><div><strong>Para el paciente.</strong> Guarde este talón para preguntar por sus resultados.<br>${esc(s.labName)} · ${esc(s.phone || '')}</div><div style="font:bold 14pt monospace;white-space:nowrap">${id}</div></div></div>`; };
-    return CSS + Array.from({ length: n }, (_, i) => one(from + i)).join('') + (notice ? `<div class="sh txt"><h1>Aviso de privacidad</h1><p>${esc(s.labName)}</p>${F.privacyText(s).split('\n').filter(x => x.trim()).map(p => `<p>${esc(p)}</p>`).join('')}</div>` : '');
+      <div class="cut"><div style="flex:1"><strong>Talón del paciente.</strong> Pregunte por sus resultados con este número. ${esc(s.labName)} · ${esc(s.phone || '')}${blank(['Nombre', 2], ['Fecha', 1])}</div><div style="font:bold 14pt monospace;white-space:nowrap">${id}</div></div></div>`; };
+    const k = fitScale(one(from));
+    return CSS + (k < 1 ? `<style>.sh{zoom:${k}}</style>` : '') + Array.from({ length: n }, (_, i) => one(from + i)).join('');
   }
   F.sheetsHTML = sheetsHTML;
+  F.sheetSplit = function (oid) {
+    const o = order(oid); if (!o || !o.sheet) return;
+    const id = C.sheetId(claim(1), myCode()); o.sheetWas = o.sheetWas || o.sheet; o.sheet = id; done(`${o.patientName}: ahora es la hoja ${id}. Escríbalo en su hoja y en sus tubos.`);
+  };
 
-  let sheet = null; // {no, date, time} while capturing paper sheets; kept on this device so a reload continues
+  let sheet = null; // {no, date, time, was?, sure?} while capturing paper sheets; kept on this device so a reload continues
   F.sheetOn = () => !!sheet;
   const keepSheet = () => kvSet('sheet', sheet);
   F.sheetStart = function () {
+    F.registerDevice();
     if (!sheet) sheet = { no: '', date: today(), time: '' };
     keepSheet(); switchTab('orders'); F.visitRedraw(); $('ps-no').focus();
   };
@@ -192,18 +233,38 @@
     const el = $('pos-sheet-box'); if (!el) return; el.classList.toggle('hidden', !sheet); if (!sheet) { el.innerHTML = ''; return; }
     if (!$('ps-no')) {
       el.innerHTML = `<div class="flex justify-between items-start gap-3"><div><h3 class="font-bold text-slate-900">Capturar hojas de papel</h3><p class="text-xs text-slate-700">Al registrar una, la app pasa a la siguiente.</p></div><button type="button" class="${SOFT} !py-2" onclick="Features.sheetStop()">Terminar</button></div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">${field('Número de hoja', `<input id="ps-no" type="text" autocomplete="off" autocapitalize="characters" placeholder="14" class="${INP}">`)}${field('Día de la toma', `<input id="ps-date" type="date" max="${today()}" class="${INP}">`)}${field('Hora (si la anotó)', `<input id="ps-time" type="time" class="${INP}">`)}</div><p id="ps-msg" role="status" class="text-sm font-semibold text-rose-700 empty:hidden"></p>`;
-      ['no', 'date', 'time'].forEach(k => $('ps-' + k).addEventListener('input', e => { sheet[k] = e.target.value; keepSheet(); sheetMsg(); }));
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">${field('Número de hoja', `<input id="ps-no" type="text" autocomplete="off" autocapitalize="characters" placeholder="${esc(C.sheetId(12, myCode()))} o solo 12" class="${INP}">`)}${field('Día de la toma', `<input id="ps-date" type="date" max="${today()}" class="${INP}">`)}${field('Hora (si la anotó)', `<input id="ps-time" type="time" class="${INP}">`)}</div><div id="ps-msg" role="status" class="text-sm text-slate-800 empty:hidden"></div>`;
+      // A barcode reader types the number and presses Enter: go on to the patient instead of saving the order.
+      $('ps-no').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('pos-phone').focus(); } });
+      ['no', 'date', 'time'].forEach(k => $('ps-' + k).addEventListener('input', e => { sheet[k] = e.target.value; if (k === 'no') { delete sheet.was; delete sheet.sure; } keepSheet(); sheetMsg(); }));
     }
     ['no', 'date', 'time'].forEach(k => { if ($('ps-' + k).value !== sheet[k]) $('ps-' + k).value = sheet[k]; }); $('ps-date').max = today(); sheetMsg();
   };
-  const dup = () => C.sheetOrder(state.orders, C.sheetId(sheet.no, myCode()));
-  function sheetMsg() { const d = sheet.no && dup(); $('ps-msg').textContent = d ? `Esa hoja ya se capturó: ${d.patientName}, ${d.id}.` : ''; return d; }
+  const which = () => C.sheetMatch(state.devices, sheet.no, myCode());
+  F.sheetPick = id => { sheet.no = id; delete sheet.was; delete sheet.sure; keepSheet(); $('ps-no').value = id; sheetMsg(); $('pos-phone').focus(); };
+  F.sheetSure = on => { if (on) sheet.sure = which().id; else delete sheet.sure; keepSheet(); };
+  /** A photocopy, or one PDF printed twice: the second patient gets a number nobody has. */
+  F.sheetRenumber = function () {
+    const old = which().id; if (!old) return;
+    const id = C.sheetId(claim(1), myCode()); sheet.was = sheet.was || old; sheet.no = id; delete sheet.sure; keepSheet(); $('ps-no').value = id; sheetMsg();
+  };
+  /** Say which sheet it is and what is wrong with it. Returns the text that stops the registration, or ''. */
+  function sheetMsg() {
+    const el = $('ps-msg'), m = which(), d = m.id && C.sheetOrder(state.orders, m.id), btn = (fn, t) => `<button type="button" class="${SOFT} !py-2 mt-2 mr-2" onclick="${fn}">${t}</button>`;
+    let html = '', stop = '';
+    if (m.options.length) { stop = 'Elija cuál hoja es.'; html = `<p class="font-semibold">Hay varias hojas ${esc(sheet.no)}. ¿Cuál tiene en la mano?</p>${m.options.map(x => btn(`Features.sheetPick('${esc(x)}')`, esc(x))).join('')}`; }
+    else if (d) { stop = 'Esa hoja ya está capturada. Revise el número.'; html = `<p class="font-semibold text-rose-700">${esc(m.id)} ya se capturó: ${esc(d.patientName)}, ${esc(d.id)}.</p><p>Si es la misma persona, no la registre otra vez. Si es otro paciente con una copia de la hoja, dele un número nuevo.</p>${btn('Features.sheetRenumber()', 'Es otro paciente: dar número nuevo')}`; }
+    else if (sheet.was) html = `<p class="font-semibold">Tache ${esc(sheet.was)} y escriba <span class="font-mono text-base">${esc(m.id)}</span> en esta hoja y en sus tubos.</p>`;
+    else if (m.id && !m.known) { if (sheet.sure !== m.id) stop = 'Ese número no está entre las hojas impresas. Revíselo.'; html = `<p class="font-semibold text-amber-900">${esc(m.id)} no está entre las hojas impresas que conoce este equipo.</p><label class="flex items-center gap-2 py-2"><input type="checkbox" class="w-5 h-5" ${sheet.sure === m.id ? 'checked' : ''} onchange="Features.sheetSure(this.checked)">Ya la revisé: así viene en la hoja</label>`; }
+    else if (m.id) html = `Hoja <strong class="font-mono">${esc(m.id)}</strong>, sin capturar.`;
+    if (el.innerHTML !== html) el.innerHTML = html;
+    return stop;
+  }
   F.sheetReady = function () {
     if (!sheet) return true;
     const bad = (msg, id) => { showToast(msg, 'warning'); $(id).scrollIntoView({ block: 'center' }); $(id).focus(); return false; };
-    if (!C.sheetId(sheet.no, myCode())) return bad('Escriba el número impreso en la hoja. Por ejemplo: 14.', 'ps-no');
-    if (sheetMsg()) return bad('Esa hoja ya está capturada. Revise el número.', 'ps-no');
+    if (!C.sheetId(sheet.no, myCode())) return bad('Escriba el número impreso en la hoja. Por ejemplo: 12.', 'ps-no');
+    const stop = sheetMsg(); if (stop) return bad(stop, 'ps-no');
     if (!sheet.date || sheet.date > today()) return bad('Revise el día de la toma: hoy o antes.', 'ps-date');
     return true;
   };
@@ -213,14 +274,14 @@
     const t = new Date(`${sheet.date}T${sheet.time || '12:00'}`); return { date: sheet.date, iso: new Date(Math.min(t, now)).toISOString() };
   };
   F.takeSheet = function (o) {
-    if (!sheet) return; o.sheet = C.sheetId(sheet.no, myCode());
+    if (!sheet) return; o.sheet = which().id; if (sheet.was) o.sheetWas = sheet.was; // the patient's slip still shows the old one
     // The tubes were used the day of the sample, not the day it was typed in.
     (state.movements || []).forEach(m => { if (String(m.reason || '').startsWith(`Orden ${o.id} (`)) m.date = o.createdAt; });
   };
   F.nextSheet = function (o) {
-    const m = /^(H-.+-)(\d+)$/.exec(o.sheet); let n = Number(m[2]) + 1; while (C.sheetOrder(state.orders, m[1] + String(n).padStart(3, '0'))) n++;
-    sheet.no = m[1] === `H-${myCode()}-` ? String(n) : m[1] + String(n).padStart(3, '0'); sheet.time = ''; keepSheet();
-    switchTab('orders'); F.visitRedraw(); $('pos-phone').focus(); showToast(`Hoja ${o.sheet} registrada como ${o.id}. Sigue la ${n}.`);
+    const m = /^(H-.+-)(\d+)$/.exec(o.sheetWas || o.sheet), at = k => m[1] + String(k).padStart(3, '0'); let n = Number(m[2]) + 1; while (C.sheetOrder(state.orders, at(n))) n++;
+    sheet.no = at(n); sheet.time = ''; delete sheet.was; delete sheet.sure; keepSheet();
+    switchTab('orders'); F.visitRedraw(); $('pos-phone').focus(); showToast(`Hoja ${o.sheet} registrada como ${o.id}. Sigue la ${at(n)}.`);
   };
 
   // ==================== META DE ENTREGA: only for the lab, never in anything the patient gets ====================
@@ -258,7 +319,7 @@
   F.deskBanner = function (o) {
     if (C.isCancelled(o)) return '';
     const id = esc(o.id), wait = (o.redraws || []).find(r => !r.takenAt), out = o.sentOut && !o.sentOut.backAt, warn = t => `<div class="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">${t}</div>`;
-    const info = [o.sheet && `Hoja ${esc(o.sheet)}`, o.status === 'Pendiente' && C.dueDate(o, cat(), S()) && `Meta interna: ${dayText(C.dueDate(o, cat(), S()))}`, o.lateReason && `Tardó: ${esc(o.lateReason)}`, o.redraws && !wait && plural(o.redraws.length, 'muestra repetida', 'muestras repetidas'), o.sentOut && o.sentOut.backAt && `Procesada en ${esc(o.sentOut.to)}`, o.delivered && `Entregado ${o.delivered.to ? `a ${esc(o.delivered.to)}${o.delivered.relation ? ` (${esc(o.delivered.relation)})` : ''}` : 'al paciente'}, ${esc(o.delivered.how)}, ${esc(F.fmtDT(o.delivered.at))}`].filter(Boolean);
+    const info = [o.sheet && `Hoja ${esc(o.sheet)}${o.sheetWas ? ` (talón ${esc(o.sheetWas)})` : ''}`, o.status === 'Pendiente' && C.dueDate(o, cat(), S()) && `Meta interna: ${dayText(C.dueDate(o, cat(), S()))}`, o.lateReason && `Tardó: ${esc(o.lateReason)}`, o.redraws && !wait && plural(o.redraws.length, 'muestra repetida', 'muestras repetidas'), o.sentOut && o.sentOut.backAt && `Procesada en ${esc(o.sentOut.to)}`, o.delivered && `Entregado ${o.delivered.to ? `a ${esc(o.delivered.to)}${o.delivered.relation ? ` (${esc(o.delivered.relation)})` : ''}` : 'al paciente'}, ${esc(o.delivered.how)}, ${esc(F.fmtDT(o.delivered.at))}`].filter(Boolean);
     return (wait ? warn(`<strong>Falta tomar otra muestra.</strong> Motivo: ${esc(wait.reason)}. ${link('redrawWA', id, 'Avisar por WhatsApp')} · ${link('redrawTaken', id, 'Ya la tomé')}`) : '') + (out ? warn(`<strong>La muestra está en ${esc(o.sentOut.to)}</strong> desde el ${esc(o.sentOut.at.slice(0, 10))}. ${link('sentBack', id, 'Ya llegó el resultado')}`) : '')
       + `<div class="mb-4 text-xs text-slate-600 flex flex-wrap items-center gap-x-3">${info.length ? `<span>${info.join(' · ')}</span>` : ''}${o.status === 'Pendiente' ? (wait ? '' : link('redraw', id, 'Repetir muestra')) + (out ? '' : link('sendOut', id, 'Mandar a otro laboratorio')) : link('deliver', id, o.delivered ? 'Cambiar entrega' : 'Registrar entrega')}</div>`;
   };
@@ -354,5 +415,5 @@
     if (i % 40 === 7) o.redraws = [{ at: o.createdAt, reason: BAD[i % 3], by: 'DEMO', takenAt: o.createdAt }];
   });
 
-  F.sheetLoad = async () => { const s = await kvGet('sheet'); if (s && s.date) { sheet = s; F.visitRedraw(); } };
+  F.sheetLoad = async () => { setTimeout(() => { try { F.registerDevice(); } catch (e) { console.error(e); } }, 1500); const s = await kvGet('sheet'); if (s && s.date) { sheet = s; F.visitRedraw(); } };
 })();
