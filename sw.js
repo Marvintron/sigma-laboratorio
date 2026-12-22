@@ -1,8 +1,8 @@
 // Sigma Laboratorio service worker: the app opens with no internet after the first visit.
 // Own files: network first (always fresh when online), cache fallback.
 // CDN files (Tailwind, fonts, icons, Firebase SDK): cache first, refreshed in background.
-const VERSION = 'sigma-lab-v3.22.0';
-const SHELL = ['./', './index.html', './core.js?v=3.22.0', './cloud.js?v=3.22.0', './features.js?v=3.22.0', './ask.js?v=3.22.0', './visit.js?v=3.22.0', './manual.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
+const VERSION = 'sigma-lab-v3.23.0';
+const SHELL = ['./', './index.html', './core.js?v=3.23.0', './cloud.js?v=3.23.0', './features.js?v=3.23.0', './ask.js?v=3.23.0', './visit.js?v=3.23.0', './desk.js?v=3.23.0', './manual.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 const CDN = ['https://cdn.tailwindcss.com', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
   'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];

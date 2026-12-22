@@ -59,8 +59,8 @@
   };
   F.paidOf = o => (state.payments || []).filter(p => p.orderId === o.id).reduce((s, p) => s + (Number(p.amount) || 0), 0);
 
-  function addPayment(orderId, amount, method) {
-    state.payments.push({ id: C.randomId('pay'), orderId, date: today(), time: new Date().toISOString(),
+  function addPayment(orderId, amount, method, when) {
+    state.payments.push({ id: C.randomId('pay'), orderId, date: (when && when.date) || today(), time: (when && when.iso) || new Date().toISOString(),
       amount: Math.round(Number(amount) * 100) / 100, method, device: meta.deviceCode });
   }
 
@@ -69,10 +69,10 @@
     order.payTracked = true;
     if ($('pos-pid')?.value) order.pid = $('pos-pid').value;
     F.resetPerson();
-    F.takeConsent(order);
+    F.takeConsent(order); F.takeSheet(order);
     const raw = String($('pos-paid')?.value ?? '').trim();
     const amt = raw === '' ? order.total : Math.max(0, Math.min(order.total, Number(raw) || 0));
-    if (amt > 0) addPayment(order.id, amt, $('pos-paymethod')?.value || 'Efectivo');
+    if (amt > 0) addPayment(order.id, amt, $('pos-paymethod')?.value || 'Efectivo', order.sheet ? { date: order.date, iso: order.createdAt } : null);
     if ($('pos-paid')) $('pos-paid').value = '';
   };
 
@@ -572,6 +572,7 @@
   F.sharePDF = async function (orderId) {
     const o = state.orders.find(x => x.id === orderId); if (!o) return;
     if (C.isCancelled(o)) { showToast('Esta orden está cancelada: sus resultados no se envían.', 'warning'); return; }
+    if (!F.shareGate(o, () => F.sharePDF(orderId))) return;
     saveResults(orderId, o.status === 'Completado');
     try {
       const blob = await buildPDF(o);
@@ -898,8 +899,9 @@
         ${r.exp.total ? card('Ganancia real', `<span class="${r.be.realProfit < 0 ? 'text-rose-700' : 'text-emerald-700'}">${money(r.be.realProfit)}</span>`, r.be.breakEvenRevenue ? `se cubren gastos con ${money(r.be.breakEvenRevenue)} de ingreso` : '') : ''}
         ${card('Cobrado en el mes', money(r.collected), 'pagos registrados')}
         ${card('Por cobrar', money(r.owed), 'de órdenes del mes')}
-        ${r.avgTatHours != null ? card('Tiempo de entrega', `${r.avgTatHours} h`, 'promedio de orden a resultado validado') : ''}
+        ${F.deliveryCard(r.month, card)}
       </div>
+      ${F.deliveryDetail(r.month)}
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
         <div class="lg:col-span-2 overflow-x-auto"><h4 class="text-xs font-bold uppercase text-slate-500 mb-1">Estudios del mes</h4>
           <table class="w-full text-sm"><thead class="text-xs uppercase text-slate-500"><tr><th class="text-left py-1">Estudio</th><th>Cant.</th><th class="text-right">Ingreso</th><th class="text-right">Costo</th><th class="text-right">Ganancia</th></tr></thead><tbody>
@@ -967,11 +969,12 @@
       const visits = p.visits.slice().reverse().filter(o => Object.values(o.results || {}).some(v => String(v || '').trim()));
       if (!visits.length) { showToast('Este paciente aún no tiene resultados capturados.', 'warning'); return; }
       // rows: one per parameter (label+unit), values by visit
-      const rows = new Map();
+      const rows = new Map(); let hidHiv = false;
       visits.forEach(o => (o.tests || []).forEach(tid => {
         const t = state.catalog.find(x => x.id === tid); if (!t) return;
         (t.params || []).forEach(prm => {
           const v = String((o.results || {})[prm.key] || '').trim(); if (!v) return;
+          if (C.isHiv({ params: [prm] }) && !C.hivMaySend(o, state.catalog)) { hidHiv = true; return; } // this file goes out by WhatsApp
           const k = prm.label + '|' + (prm.unit || '');
           const r = rows.get(k) || { label: prm.label, unit: prm.unit || '', prm, pts: [] };
           r.pts.push({ date: o.date, v, n: parseFloat(v.replace(',', '.')), flag: C.evaluateResult(prm, v, o.sex).flag });
@@ -1040,6 +1043,7 @@
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.text(pdfText(`Responsable Sanitario · Céd. Prof. ${S.cedula}`), 107.5, y += 4, { align: 'center' });
       doc.setFontSize(7); doc.setTextColor(130); doc.text(pdfText(S.legalFooter), 107.5, 272, { align: 'center' });
       const fname = `Historial_${String(p.name || 'paciente').replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/g, '_')}.pdf`;
+      if (hidHiv) showToast('El resultado de VIH no va en el historial: el paciente lo recibe en persona.', 'warning');
       await shareFile(doc.output('blob'), fname, `Hola ${p.name}, le comparto su historial de resultados de ${S.labName}.`, p.phone);
     } catch (e) { showToast(e.message || 'No se pudo crear el historial.', 'error'); }
   };
@@ -1067,7 +1071,7 @@
     openConfirmModal('Cargar pacientes de demostración',
       `${DEMOS[kind].label}. Reemplaza la demostración anterior, si hay una. Cuando termines de probar, usa "Limpiar Datos de Prueba" para borrar todo.`,
       () => {
-        const isDemo = { orders: r => /-DEMO-/.test(r.id), payments: r => /^pay_demo_/.test(r.id) || /-DEMO-/.test(r.orderId || ''), movements: r => /^mov_demo_/.test(r.id), qcControls: r => /^qc_demo_/.test(r.id), qcRuns: r => /^qcr_demo_/.test(r.id), expenses: r => /^exp_demo_/.test(r.id) };
+        const isDemo = { orders: r => /-DEMO-/.test(r.id), payments: r => /^pay_demo_/.test(r.id) || /-DEMO-/.test(r.orderId || ''), movements: r => /^mov_demo_/.test(r.id), qcControls: r => /^qc_demo_/.test(r.id), qcRuns: r => /^qcr_demo_/.test(r.id), expenses: r => /^exp_demo_/.test(r.id), appointments: r => /^cit_demo_/.test(r.id) };
         const d = buildShowcase(kind);
         Object.keys(isDemo).forEach(col => { state[col] = (state[col] || []).filter(r => !isDemo[col](r)).concat(d[col]); });
         C.recomputeStock(state);
@@ -1213,7 +1217,8 @@
       { id: 'exp_demo_contador', kind: 'monthly', category: 'Impuestos y contador', amount: 600, from: m0 }];
     for (let d = Math.min(380, SC.days); d >= 0; d -= 60) expenses.push({ id: 'exp_demo_luz_' + d, kind: 'once', months: 2, category: 'Luz', amount: 1200 + Math.round(rnd() * 500), date: ago(d), note: 'Recibo CFE bimestral' });
     for (let d = Math.min(350, SC.days); d >= 0; d -= 14) expenses.push({ id: 'exp_demo_gas_' + d, kind: 'once', category: 'Gasolina y transporte', amount: 250 + Math.round(rnd() * 150), date: ago(d) });
-    return { orders, payments, movements, qcControls, qcRuns, expenses, patients: P.length };
+    if (kind === 'completo') F.demoDesk(orders, ago);
+    return { orders, payments, movements, qcControls, qcRuns, expenses, appointments: kind === 'completo' ? F.demoAppointments(ago) : [], patients: P.length };
   }
 
   // ==================== 13. NOM EN CONFIGURACIÓN ====================
@@ -1221,7 +1226,7 @@
   F.fillNomSettings = function () {
     const S = F.S(); if (!$('nom-aviso')) return;
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#nom-card')) return; // don't overwrite while typing
-    $('nom-aviso').value = S.avisoFuncionamiento; $('nom-method').value = S.methodNote; $('nom-footer').value = S.legalFooter; if ($('nom-privacy')) $('nom-privacy').value = S.privacyNotice || '';
+    $('nom-aviso').value = S.avisoFuncionamiento; $('nom-method').value = S.methodNote; $('nom-footer').value = S.legalFooter; if ($('nom-privacy')) $('nom-privacy').value = S.privacyNotice || ''; if ($('nom-hiv')) $('nom-hiv').value = S.hivNotice || '';
     $('nom-delta').value = S.deltaPct; $('nom-notes').checked = !!S.printNomNotes; $('nom-flags').checked = !!S.printFlags; $('nom-pedi').checked = !!S.pediatricWarning;
     showSig(sigPending !== null ? sigPending : S.signature);
   };
@@ -1246,6 +1251,7 @@
     st.methodNote = $('nom-method').value.trim();
     st.legalFooter = $('nom-footer').value.trim();
     if ($('nom-privacy')) st.privacyNotice = $('nom-privacy').value.trim();
+    if ($('nom-hiv')) st.hivNotice = $('nom-hiv').value.trim();
     st.deltaPct = Math.max(1, Number($('nom-delta').value) || F.NOM_DEFAULTS.deltaPct);
     st.printNomNotes = $('nom-notes').checked; st.printFlags = $('nom-flags').checked; st.pediatricWarning = $('nom-pedi').checked;
     if (sigPending !== null) { st.signature = sigPending; sigPending = null; }
@@ -1316,7 +1322,7 @@
     bars.forEach((w, i) => { if (i % 2 === 0) r += `<rect x="${x}" y="0" width="${w}" height="40"/>`; x += w; });
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} 40" preserveAspectRatio="none" style="display:block;width:100%;height:9mm">${r}</svg>`;
   }
-  F.barcodeSVG = barcodeSVG;
+  F.barcodeSVG = barcodeSVG; F.printHTML = printHTML;
   function printHTML(html) {
     const area = $('print-area'); if (!area) return;
     area.innerHTML = html;
@@ -1523,6 +1529,7 @@
             <div><h3 id="ask-title" class="font-bold text-slate-900">Preguntar</h3><p class="text-xs text-slate-500">Contesta con sus datos, sin internet. Nada sale de este equipo.</p></div>
             <button type="button" onclick="Features.closeAsk()" aria-label="Cerrar" class="w-10 h-10 rounded-xl hover:bg-slate-100 text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
           </div>
+          <div id="ask-missed" class="empty:hidden bg-white border-b border-slate-200 px-4 py-2"></div>
           <div id="ask-log" aria-live="polite" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
           <form id="ask-form" class="bg-white border-t border-slate-200 p-3 flex gap-2">
             <input id="ask-q" type="text" maxlength="200" autocomplete="off" enterkeyhint="send" aria-label="Escriba su pregunta" placeholder="Escriba su pregunta" class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm focus:ring-2 focus:ring-brand-600 outline-none">
@@ -1535,7 +1542,7 @@
       el.addEventListener('keydown', e => { if (e.key === 'Escape') F.closeAsk(); });
     }
     if (!$('ask-log').innerHTML) $('ask-log').innerHTML = `<p class="text-sm text-slate-600">Pregunte con sus palabras. Por ejemplo:</p>${askChips(window.SigmaAsk.EXAMPLES)}`;
-    el.classList.remove('hidden'); loadManual(); if (window.innerWidth >= 1024) $('ask-q').focus();
+    el.classList.remove('hidden'); F.renderMissed(); loadManual(); if (window.innerWidth >= 1024) $('ask-q').focus();
   };
   F.closeAsk = function () { $('ask-panel')?.classList.add('hidden'); $('ask-open')?.focus(); };
   F.clearAsk = function () { askCtx = {}; if ($('ask-log')) $('ask-log').innerHTML = ''; $('ask-panel')?.classList.add('hidden'); };
@@ -1544,7 +1551,7 @@
     const log = $('ask-log'); let r;
     try { r = window.SigmaAsk.answer(q, state, { today: today(), ctx: askCtx, manual: await loadManual() }); }
     catch (e) { window.reportUIError ? window.reportUIError('Preguntar', e) : console.error(e); r = { title: 'No pude calcularlo', lines: ['Sus datos están bien. Revise la cifra en su pantalla correspondiente.'], list: [], suggest: [], ctx: {} }; }
-    askCtx = r.ctx || {};
+    askCtx = r.ctx || {}; if (r.intent == null && /^No entendí/.test(r.title)) F.logMissed(q);
     const g = r.go, btn = 'text-sm font-semibold text-brand-700 underline underline-offset-2 py-1';
     log.insertAdjacentHTML('beforeend', `<div class="flex justify-end"><p class="bg-brand-700 text-white text-sm rounded-2xl rounded-br-md px-3 py-2 max-w-[85%] break-words">${esc(q)}</p></div>
       <div class="bg-white border border-slate-200 rounded-2xl rounded-bl-md p-3 space-y-1.5">
@@ -2419,10 +2426,11 @@
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
         ${tile('Hoy', todays.length + (todays.length === 1 ? ' orden' : ' órdenes'), todays.length ? money(todays.reduce((t, o) => t + (Number(o.total) || 0), 0)) + ' vendido' : 'Toque + para registrar', "switchTab('orders')")}
         ${tile('Cobrado hoy', money(cashToday), 'ver caja', "switchTab('cash')", 'text-emerald-700')}
-        ${tile('Por entregar', pending, pending ? 'resultados pendientes' : 'todo al día', "switchTab('results')", pending ? 'text-amber-600' : 'text-slate-900')}
+        ${tile('Por entregar', pending, pending ? (F.lateCount() ? `<span class="text-rose-700 font-semibold">${F.lateCount()} fuera de la meta</span>` : 'resultados pendientes') : 'todo al día', "switchTab('results')", pending ? 'text-amber-600' : 'text-slate-900')}
         ${tile('Gastos del mes', pct == null ? (e.total ? money(e.total) : '—') : pct + '%', pct == null ? (e.total ? 'aún sin ventas' : 'agregar renta, luz…') : be.covered ? 'gastos cubiertos' : `cubierto · faltan ${money(be.breakEvenRevenue - r.revenue)}`, "switchTab('expenses')", pct == null ? 'text-slate-900' : be.covered ? 'text-emerald-700' : 'text-amber-600')}
       </div>
       ${pct != null ? `<div class="h-1.5 rounded-full bg-slate-200 overflow-hidden -mt-1"><div class="h-1.5 ${be.covered ? 'bg-emerald-500' : 'bg-amber-500'}" style="width:${pct}%"></div></div>` : ''}
+      ${F.deskStrip()}
       ${F.dueHTML()}
       ${bad ? `<button type="button" onclick="switchTab('catalog')" class="w-full text-left text-sm rounded-xl bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2"><i class="fa-solid fa-tags"></i> ${bad} estudio${bad > 1 ? 's' : ''} no cubre${bad > 1 ? 'n' : ''} su parte del local · <span class="underline font-semibold">revisar precios</span></button>` : ''}`;
     const rem = $('reminders-exp'); if (rem) rem.innerHTML = F.dueHTML();

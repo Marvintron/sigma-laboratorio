@@ -58,6 +58,8 @@
     ['expiry', /\b(caduc\w*|vencer|vence\w?|vencid\w*|expira\w*)\b/],
     ['forecast', /\b(pronostic\w*|predic\w*|proyecc\w*|se esperan?|espero|voy a (tener|vender)|va a haber|habra|proxim[oa]s? (mes|semanas?|30 dias)|mes que (viene|entra))\b/],
     ['buy', /\b(comprar|compro|compras|surtir|resurt\w*|reabastec\w*|encargar|pedir(le)?|pedido al proveedor|proveedor)\b/],
+    ['late', /\b(atrasad\w*|a tiempo|demor\w*|retras\w*|fuera de (la )?meta)\b|tard\w* (mas )?en (entregar|salir)/],
+    ['appts', /\b(citas?|agendad[oa]s?|en espera|sala de espera)\b/],
     ['pending', /\b(pendientes?|atrasad\w*|sin resultados?)\b|por (entregar|capturar)|falta\w* (de |por )?(entregar|capturar|resultad)|resultados? .*falta/],
     ['fasting', /\b(ayun\w*|preparacion|prepararse|indicaciones)\b/],
     ['range', /\b(rangos?|valor(es)? (normal|de referencia)\w*|(lo )?normal de)\b/],
@@ -219,6 +221,14 @@
         const by = new Map(); owe.forEach(r => { const k = C.patientKey(r.x), e = by.get(k) || { name: r.x.patientName, b: 0, d: r.x.date }; e.b += r.b; if (r.x.date < e.d) e.d = r.x.date; by.set(k, e); });
         const l = [...by.values()].sort((a, b) => b.b - a.b);
         return out({ title: l.length ? `Le deben ${money(sum(l, r => r.b))}` : 'Nadie le debe', lines: l.length ? [`${many(l.length, 'paciente')} con adeudo${l.length > 8 ? '. Los 8 más altos:' : ':'}`] : [], list: l.slice(0, 8).map(r => `${r.name}: ${money(r.b)}, desde el ${dayText(r.d)}`), go: { tab: 'cash', label: 'Ver Caja' } });
+      },
+      late() {
+        const S = state.settings, l = live.filter(x => C.isLate(x, cat, S, today)).sort((a, b) => (a.date || '').localeCompare(b.date || '')), p = P(thisMonth), d = C.deliveryStats(live, cat, S, p.from, p.to), worst = d.studies.filter(s => s.late)[0];
+        return out({ title: l.length ? `${many(l.length, 'orden pasó', 'órdenes pasaron')} de la meta de entrega` : 'Ninguna orden pasa de la meta', lines: [d.pct == null ? '' : `Periodo: ${p.label}. ${d.onTime} de ${d.done} entregadas a tiempo (${d.pct}%).`, worst ? `El estudio que más se retrasa: ${worst.name} (${worst.late} de ${worst.count}).` : '', d.reasons.length ? `Motivo más común: ${d.reasons[0][0]}.` : ''], list: l.slice(0, 8).map(x => `${x.patientName}, ${x.id}: era para el ${dayText(C.dueDate(x, cat, S))}`), note: 'Es una meta interna. El paciente no la ve.', go: { tab: 'results', label: 'Ver órdenes' } });
+      },
+      appts() {
+        const tomorrow = /manana/.test(t), g = C.agenda(state.appointments, tomorrow ? addDays(today, 1) : today), rem = C.toRemind(state.appointments, today, C.closedDays(state.settings)).length;
+        return out({ title: `${many(g.appts.length, 'cita')} ${tomorrow ? 'mañana' : 'hoy'}`, lines: [!tomorrow && g.waiting.length ? `${many(g.waiting.length, 'persona')} en espera.` : '', rem ? `Faltan ${many(rem, 'recordatorio')} por enviar hoy.` : ''], list: g.appts.slice(0, 8).map(a => `${a.time || 'Sin hora'}: ${a.name}`), go: { tab: 'agenda', label: 'Ver Citas y espera' } });
       },
       pending() {
         const l = live.filter(x => x.status === 'Pendiente').sort((a, b) => (a.date || '').localeCompare(b.date || ''));

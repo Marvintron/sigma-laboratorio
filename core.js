@@ -14,7 +14,7 @@
 (function (root) {
   'use strict';
 
-  const COLLECTIONS = ['catalog', 'inventory', 'movements', 'orders', 'payments', 'qcControls', 'qcRuns', 'expenses'];
+  const COLLECTIONS = ['catalog', 'inventory', 'movements', 'orders', 'payments', 'qcControls', 'qcRuns', 'expenses', 'appointments'];
   const SCHEMA_VERSION = 3;
   const META = new Set(['_u', '_d', '_c', '_ru', 'stock']); // stock is derived from movements
 
@@ -43,7 +43,7 @@
 
   // ---------- schema / migration ----------
   function emptyState() {
-    return { schema: SCHEMA_VERSION, settings: {}, catalog: [], inventory: [], movements: [], orders: [], payments: [], qcControls: [], qcRuns: [], expenses: [], tombstones: {} };
+    return { schema: SCHEMA_VERSION, settings: {}, catalog: [], inventory: [], movements: [], orders: [], payments: [], qcControls: [], qcRuns: [], expenses: [], appointments: [], tombstones: {} };
   }
 
   function signedQty(m) {
@@ -508,7 +508,7 @@
   }
 
   function startFresh(state) {
-    state.orders = []; state.payments = []; state.movements = []; state.qcRuns = [];
+    state.orders = []; state.payments = []; state.movements = []; state.qcRuns = []; state.appointments = [];
     state.expenses = (state.expenses || []).filter(e => !/^exp_demo_/.test(e.id));
     delete state.selectedOrderId;
     return recomputeStock(state);
@@ -941,6 +941,68 @@
     return { months: list, rows: out, monthTotals, compared: cmp.map(i => list[i]), readyFrom };
   }
 
+  // ---------- v3.23: delivery targets, agenda, paper sheets, HIV ----------
+  const plusDays = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const realDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && isFinite(Date.parse(d + 'T12:00:00Z'));
+  const shut = (d, closed) => (closed || []).length < 7 && (closed || []).includes(weekday(d));
+  const closedDays = S => (S && Array.isArray(S.closedDays) ? S.closedDays : [0]); // Sundays unless she says otherwise
+  function addWorkdays(date, n, closed) { let d = date; for (let left = n, guard = 0; left > 0 && guard < 400; guard++) { d = plusDays(d, 1); if (!shut(d, closed)) left--; } return d; }
+  // Studies that take longer than the rest unless she types her own target.
+  const SLOW = { urocultivo: 3, pap: 5 };
+  const targetDays = (t, S) => { const own = t && t.targetDays; if (own !== undefined && own !== null && own !== '' && isFinite(Number(own))) return Number(own); if (t && SLOW[t.id]) return SLOW[t.id]; const d = (S || {}).targetDaysDefault; return d === undefined || d === '' || !isFinite(Number(d)) ? 1 : Number(d); };
+  /** Internal target (never shown to the patient): the day by which every study of the order should be ready. */
+  function dueDate(o, catalog, S) {
+    if (!o || !realDay(o.date)) return null;
+    const days = Math.max(0, ...(o.tests || []).map(id => targetDays((catalog || []).find(t => t.id === id), S)));
+    return addWorkdays(o.date, days, closedDays(S));
+  }
+  const isLate = (o, catalog, S, today) => { if (!o || o.status !== 'Pendiente') return false; const d = dueDate(o, catalog, S); return !!d && d < today; };
+  const tally = list => Object.entries(list.reduce((m, x) => { m[x] = (m[x] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  /** How orders dated from..to were delivered against the target. */
+  function deliveryStats(orders, catalog, S, from, to) {
+    const inR = (orders || []).filter(o => !isCancelled(o) && o.date >= from && o.date <= to), done = inR.filter(o => o.status === 'Completado' && localDay(o.completedAt) && dueDate(o, catalog, S)).map(o => { const end = localDay(o.completedAt); return { o, days: Math.max(0, daysBetween(o.date, end)), late: end > dueDate(o, catalog, S) }; });
+    const by = {}; done.forEach(x => (x.o.tests || []).forEach(id => { (by[id] = by[id] || []).push(x); }));
+    const redraws = inR.flatMap(o => o.redraws || []), onTime = done.filter(x => !x.late).length;
+    return { done: done.length, onTime, pct: done.length ? Math.round(onTime / done.length * 100) : null, openLate: (orders || []).filter(o => isLate(o, catalog, S, to)).length,
+      studies: Object.entries(by).map(([id, l]) => { const t = (catalog || []).find(c => c.id === id), d = l.map(x => x.days).sort((a, b) => a - b), own = l.filter(x => localDay(x.o.completedAt) > addWorkdays(x.o.date, targetDays(t, S), closedDays(S))).length;
+        return { id, name: t ? t.name : id, count: l.length, late: own, typical: d[Math.floor((d.length - 1) / 2)], target: targetDays(t, S) }; }).sort((a, b) => b.late - a.late || b.count - a.count),
+      reasons: tally(done.filter(x => x.late && x.o.lateReason).map(x => x.o.lateReason)), noReason: done.filter(x => x.late && !x.o.lateReason).length, repeats: redraws.length, repeatReasons: tally(redraws.map(r => r.reason || 'Otro')) };
+  }
+  /** Appointments to remind today: tomorrow's, plus those right after the closed days that follow. */
+  function toRemind(appts, today, closed) {
+    let last = plusDays(today, 1); for (let i = 0; i < 7 && shut(last, closed); i++) last = plusDays(last, 1);
+    return (appts || []).filter(a => a.status === 'cita' && !a.remindedAt && a.date > today && a.date <= last).sort(byHour);
+  }
+  const byHour = (a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '99').localeCompare(b.time || '99') || String(a.id).localeCompare(String(b.id));
+  function agenda(appts, day) {
+    const l = appts || [], on = s => l.filter(a => a.status === s && a.date === day);
+    return { waiting: on('espera').sort((a, b) => (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || (a.arrivedAt || '').localeCompare(b.arrivedAt || '')), appts: on('cita').sort(byHour), done: on('atendida'),
+      missed: l.filter(a => (a.status === 'cita' || a.status === 'espera') && a.date < day).sort(byHour), next: l.filter(a => a.status === 'cita' && a.date > day).sort(byHour) };
+  }
+  /** Last moment to eat for an appointment that needs `hours` of fasting. */
+  function fastFrom(date, time, hours) {
+    if (!realDay(date) || !/^\d{2}:\d{2}$/.test(time || '') || !(hours > 0)) return null;
+    const x = new Date(Date.parse(`${date}T${time}:00Z`) - hours * 3600000).toISOString(); return { date: x.slice(0, 10), time: x.slice(11, 16) };
+  }
+  /** Number printed on a paper order sheet, from whatever she types: "14" → H-PCWN-014. '' when it is not one. */
+  function sheetId(v, code) {
+    const m = String(v || '').toUpperCase().trim().match(/^(?:H[\s-]*([A-Z0-9]{1,6})[\s-]+)?0*(\d{1,5})$/); if (!m || !Number(m[2])) return '';
+    return `H-${m[1] || String(code || 'PC').toUpperCase()}-${m[2].padStart(3, '0')}`;
+  }
+  const sheetOrder = (orders, sheet) => (orders || []).find(o => o.sheet && o.sheet === sheet) || null;
+  /** Sheets skipped between the first and last one captured since `since`: probably still on the desk. */
+  function missingSheets(orders, since) {
+    const all = new Set((orders || []).map(o => o.sheet).filter(Boolean)), by = {};
+    (orders || []).forEach(o => { const m = o.date >= since && /^(H-.+-)(\d+)$/.exec(o.sheet || ''); if (m) (by[m[1]] = by[m[1]] || []).push(Number(m[2])); });
+    return Object.entries(by).flatMap(([p, n]) => { const out = []; for (let i = Math.min(...n) + 1; i < Math.max(...n) && out.length < 50; i++) { const id = p + String(i).padStart(3, '0'); if (!all.has(id)) out.push(id); } return out; });
+  }
+  // HIV (NOM-010-SSA-2023): written consent before the test; the result goes to the person, or by the means they chose.
+  const HIV = /\b(vih|hiv)\b/i;
+  const isHiv = t => !!t && (HIV.test(t.name || '') || (t.params || []).some(p => HIV.test(p.label || '')));
+  const hasHiv = (o, catalog) => ((o && o.tests) || []).some(id => isHiv((catalog || []).find(t => t.id === id)));
+  const hivMaySend = (o, catalog) => !hasHiv(o, catalog) || !!(o.hiv && o.hiv.delivery === 'whatsapp');
+  const hivReactive = (o, catalog) => ((o && o.tests) || []).some(id => (((catalog || []).find(t => t.id === id) || {}).params || []).some(p => HIV.test(p.label || '') && /^\s*(reactiv|positiv)/i.test(String((o.results || {})[p.key] || ''))));
+
   // ---------- v3.11: promotions, families, zones ----------
   /** A promotion counts on `date` if it is switched on and the date is inside its optional start/end. */
   const promoActive = (p, date) => !!p && p.active !== false && (!p.start || date >= p.start) && (!p.end || date <= p.end);
@@ -1142,9 +1204,9 @@
   }
 
   const api = {
-    SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
+    SCHEMA_VERSION, COLLECTIONS, normName, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
-    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, searchMatch, consentFor, newestConsent, thinStroke, signatureOk, fastingHours, firstFullMonth, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
+    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, searchMatch, consentFor, newestConsent, thinStroke, signatureOk, fastingHours, firstFullMonth, targetDays, closedDays, dueDate, isLate, deliveryStats, toRemind, agenda, fastFrom, sheetId, sheetOrder, missingSheets, isHiv, hasHiv, hivMaySend, hivReactive, plusDays, addWorkdays, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
     studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
     findDuplicateOrders, linReg, autoForecast, weeklySeries, predictItem, realChange, recentChanges, studyPairs, qcDrift, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,

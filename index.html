@@ -233,6 +233,11 @@
           <i class="fa-solid fa-cash-register w-5 text-center text-slate-400"></i>
           <span>Nueva Orden</span>
         </button>
+        <button onclick="switchTab('agenda')" data-tab="agenda" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-calendar-day w-5 text-center text-slate-400"></i>
+          <span>Citas y espera</span>
+          <span id="badge-agenda" class="ml-auto hidden text-xs bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+        </button>
         <button onclick="switchTab('results')" data-tab="results" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
           <i class="fa-solid fa-file-medical w-5 text-center text-slate-400"></i>
           <span>Órdenes y Resultados</span>
@@ -516,6 +521,7 @@
 
       <!-- ==================== TAB 2: NUEVA ORDEN (POS) ==================== -->
       <section id="tab-orders" class="tab-panel hidden space-y-6">
+        <div id="pos-sheet-box" class="hidden rounded-2xl border-2 border-brand-700 bg-teal-50 p-4 space-y-3"></div>
         <div id="visit-steps"></div>
         <form id="pos-form" novalidate data-cur="1" onsubmit="createOrder(event)" class="guided grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
           <!-- Patient Info -->
@@ -610,6 +616,7 @@
               <p id="pos-prep-warn" role="status" class="text-sm font-semibold text-amber-900 empty:hidden"></p>
             </div>
 
+            <button type="button" data-step="2" onclick="Features.reschedule()" class="text-left text-sm font-semibold text-brand-700 underline underline-offset-2 py-1">¿Viene otro día por la toma? Agendar cita</button>
             <div data-step="2" class="p-4 rounded-xl bg-teal-50/70 border border-teal-200 space-y-3">
               <label class="flex items-center gap-2.5 cursor-pointer select-none">
                 <input id="pos-homedraw" type="checkbox" onchange="toggleHomeDrawFields()" class="w-4 h-4 accent-teal-700 rounded">
@@ -622,6 +629,7 @@
             </div>
 
             <div id="pos-consent-box" data-step="3" class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"></div>
+            <div id="pos-hiv-wrap" data-step="3"><div id="pos-hiv-box" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"></div></div>
             <div id="pos-review" data-step="4"></div>
             <div id="visit-nav" class="hidden lg:flex justify-between gap-3 pt-2 border-t border-slate-100"></div>
           </div>
@@ -700,6 +708,7 @@
         <!-- ==================== TAB 4: CATÁLOGO DE ESTUDIOS Y PRECIOS ==================== -->
         <section id="tab-catalog" class="tab-panel hidden space-y-5">
           <div id="price-check"></div>
+          <div id="target-card"></div>
           <!-- Home Draw Fee Quick Editor -->
           <div class="bg-gradient-to-r from-teal-900 to-slate-900 text-white rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -736,6 +745,7 @@
                     <th class="px-4 py-3 font-semibold">Ayuno / Nota</th>
                     <th class="px-4 py-3 font-semibold w-32">Precio (MXN)</th>
                     <th class="px-4 py-3 font-semibold w-40" title="Costo de reactivo por estudio. El tubo o frasco se suma solo desde Inventario.">Costo reactivo · Ganancia</th>
+                    <th class="px-4 py-3 font-semibold w-28" title="Días hábiles para tener el resultado. Solo lo ve el laboratorio.">Meta (días)</th>
                     <th class="px-4 py-3 font-semibold text-right">Acciones</th>
                   </tr>
                 </thead>
@@ -953,6 +963,12 @@
                 <input id="nom-method" type="text" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></div>
               <div><label class="block text-xs font-semibold text-slate-700 mb-1">Leyenda al pie del reporte</label>
                 <input id="nom-footer" type="text" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></div>
+              <div><label for="nom-hiv" class="block text-xs font-semibold text-slate-700 mb-1">Consentimiento para la prueba de VIH</label>
+                <textarea id="nom-hiv" rows="5" placeholder="Vacío = se usa el texto sugerido, según la NOM-010-SSA-2023." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></textarea>
+                <div class="flex flex-wrap gap-2 mt-1.5">
+                  <button type="button" onclick="document.getElementById('nom-hiv').value = Features.hivDefault()" class="text-xs font-semibold text-brand-700 border border-brand-700/30 px-3 py-1.5 rounded-lg">Poner texto sugerido para editar</button>
+                  <button type="button" onclick="Features.hivPrint()" class="text-xs font-semibold text-white bg-brand-700 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-print"></i> Imprimir formato en blanco</button>
+                </div></div>
               <div><label class="block text-xs font-semibold text-slate-700 mb-1">Aviso de privacidad (sale en el formato de consentimiento)</label>
                 <textarea id="nom-privacy" rows="6" placeholder="Vacío = se usa el texto sugerido, armado con los datos del laboratorio." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-600"></textarea>
                 <div class="flex flex-wrap gap-2 mt-1.5">
@@ -1132,6 +1148,7 @@
         </section>
 
         <!-- ==================== CAJA ==================== -->
+        <section id="tab-agenda" class="tab-panel hidden"><div id="desk-root" class="space-y-4"></div></section>
         <section id="tab-expenses" class="tab-panel hidden"><div id="exp-root" class="space-y-4"></div></section>
         <section id="tab-cash" class="tab-panel hidden space-y-4">
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center gap-3">
@@ -1149,8 +1166,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.22.0"></script>
-  <script src="cloud.js?v=3.22.0"></script>
+  <script src="core.js?v=3.23.0"></script>
+  <script src="cloud.js?v=3.23.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -1435,6 +1452,7 @@
       qcControls: [],
       qcRuns: [],
       expenses: [],
+      appointments: [],
       selectedOrderId: null,
       posSelectedIds: []
     };
@@ -1727,7 +1745,8 @@
         settings: 'Configuración y Datos',
         patients: 'Pacientes',
         cash: 'Caja y Cobranza',
-        expenses: 'Gastos del local'
+        expenses: 'Gastos del local',
+        agenda: 'Citas y espera'
       };
       document.getElementById('page-title').textContent = titles[name] || 'Sigma Laboratorio';
 
@@ -1759,6 +1778,7 @@
       // (switchTab redraws the one being opened), which keeps a change fast with years of orders.
       const run = (name, fn) => { try { fn(); } catch (e) { reportUIError(name, e); } };
       if (window.Features && Features.invalidatePaid) Features.invalidatePaid();
+      run('Citas', () => Features.renderDesk());
       run('Resumen', () => inView('kpi-total-orders') && renderDashboard());
       run('Nueva orden', () => inView('pos-catalog-grid') && renderPOSCatalog());
       run('Órdenes', () => inView('results-order-list') && renderOrdersList());
@@ -2181,7 +2201,8 @@
         document.getElementById('pos-phone').focus(); return;
       }
       phone = C.phoneDigits(phone); // saved as 10 clean digits, however it was typed
-      if (!Features.personReady({ patientName, phone, age, date: localDateStr() })) return;
+      const taken = Features.takenAt(); // now, or the day written on a paper sheet
+      if (!taken || !Features.personReady({ patientName, phone, age, date: taken.date })) return;
       if (!Features.consentReady()) return;
       const price = Features.posPrice(state.posSelectedIds, homeDraw ? Number(state.settings.homeDrawFee || 0) : 0);
       const total = price.total;
@@ -2191,7 +2212,7 @@
 
       const order = {
         id,
-        date: localDateStr(),
+        date: taken.date,
         patientName,
         age,
         sex,
@@ -2205,7 +2226,7 @@
         total,
         status: 'Pendiente',
         results: {},
-        createdAt: new Date().toISOString()
+        createdAt: taken.iso
       };
 
       // Auto-deduct consumables from inventory and log movements
@@ -2251,6 +2272,7 @@
           <td class="px-4 py-2.5"><input type="number" id="cat-price-${t.id}" value="${t.price}" class="w-24 px-2 py-1 rounded-lg border border-slate-300 text-sm font-bold text-right outline-none focus:ring-2 focus:ring-brand-600"></td>
           <td class="px-4 py-2.5 whitespace-nowrap"><input type="number" min="0" step="0.5" id="cat-cost-${t.id}" value="${t.reagentCost || ''}" placeholder="0" class="w-20 px-2 py-1 rounded-lg border border-slate-300 text-sm text-right outline-none focus:ring-2 focus:ring-brand-600">
             ${(() => { const c = C.studyCost(t, state.inventory), g = Number(t.price || 0) - c; return `<span class="block text-xs ${g < 0 ? 'text-rose-700' : 'text-emerald-700'}">${t.reagentCost ? '' : 'solo tubo · '}${formatMXN(g)} (${t.price ? Math.round(g / t.price * 100) : 0}%)</span>`; })()}</td>
+          <td class="px-4 py-2.5"><input type="number" min="0" max="60" step="1" id="cat-days-${t.id}" aria-label="Meta de entrega en días" value="${t.targetDays ?? ''}" placeholder="${C.targetDays(Object.assign({}, t, { targetDays: '' }), state.settings)}" class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-sm text-right outline-none focus:ring-2 focus:ring-brand-600"></td>
           <td class="px-4 py-2.5 text-right whitespace-nowrap">
             <button onclick="Features.rangeEditor('${t.id}')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1 rounded-lg transition mr-1"><i class="fa-solid fa-sliders"></i> Rangos</button>
             <button onclick="saveCatalogItem('${t.id}')" class="text-xs bg-brand-700 hover:bg-brand-800 text-white font-semibold px-3 py-1 rounded-lg transition">Guardar</button>
@@ -2266,6 +2288,8 @@
       t.price = Math.max(0, Number(document.getElementById(`cat-price-${id}`).value) || 0);
       const costInp = document.getElementById(`cat-cost-${id}`);
       if (costInp) t.reagentCost = Math.max(0, Number(costInp.value) || 0);
+      const days = document.getElementById(`cat-days-${id}`)?.value.trim();
+      if (days) t.targetDays = Math.min(60, Math.max(0, Math.round(Number(days)) || 0)); else delete t.targetDays;
       saveState();
       renderAll();
       showToast(`"${t.name}" actualizado (${formatMXN(t.price)}).`);
@@ -2411,7 +2435,7 @@
       const el = document.getElementById('results-order-list');
       if (!el) return;
       const q = (document.getElementById('orders-search')?.value || '').toLowerCase();
-      const all = state.orders.filter(o => C.searchMatch(q, [o.patientName, o.id], o.phone));
+      const all = state.orders.filter(o => C.searchMatch(q, [o.patientName, o.id, o.sheet], o.phone));
       // Without a search, show pending orders plus the newest ones; drawing every order of several years freezes phones.
       const MAX = 200, list = q ? all.slice(0, MAX) : all.filter(o => o.status === 'Pendiente').concat(all.filter(o => o.status !== 'Pendiente')).slice(0, MAX);
       const more = all.length > list.length ? `<p class="text-center py-3 text-xs text-slate-500">Mostrando ${list.length} de ${all.length}. Busque por nombre o folio para ver las demás.</p>` : '';
@@ -2422,7 +2446,7 @@
             <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${o.status === 'Completado' ? 'bg-emerald-100 text-emerald-700' : o.status === 'Cancelada' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${o.status}</span>
           </div>
           <p class="font-semibold text-sm text-slate-900 truncate ${C.isCancelled(o) ? 'line-through text-slate-500' : ''}">${esc(o.patientName)}</p>
-          <p class="text-xs text-slate-500 mt-0.5">${formatMXN(o.total)}${o.discount ? ` <span class="text-rose-600">(−${formatMXN(o.discount)})</span>` : ''} · ${o.date}${Features.balanceBadge(o)}</p>
+          <p class="text-xs text-slate-500 mt-0.5">${formatMXN(o.total)}${o.discount ? ` <span class="text-rose-600">(−${formatMXN(o.discount)})</span>` : ''} · ${o.date}${Features.balanceBadge(o)}${Features.lateBadge(o)}</p>
         </button>
       `).join('') + more || '<p class="text-center py-8 text-xs text-slate-500">No hay órdenes.</p>';
     }
@@ -2486,6 +2510,8 @@
         </div>
         ${Features.cancelBanner(order)}
         ${Features.consentBanner(order)}
+        ${Features.hivBanner(order)}
+        ${Features.deskBanner(order)}
         ${Features.criticalBanner(order)}
         ${sections}
         <div class="pt-4 border-t border-slate-100 flex flex-wrap gap-3 justify-end">
@@ -2515,11 +2541,13 @@
       showToast(markDone && !wasDone ? `Orden ${o.id} marcada como COMPLETADA.` : 'Resultados guardados.');
       renderAll();
       renderResultsWorkspace();
+      if (markDone && !wasDone) Features.askLate(o);
     }
 
     function sendWhatsAppResult(orderId) {
       const o = state.orders.find(x => x.id === orderId);
       if (!o) return;
+      if (!Features.shareGate(o, () => sendWhatsAppResult(orderId))) return;
       saveResults(orderId, o.status === 'Completado');
       let lines = [];
       o.tests.forEach(tid => {
@@ -2770,7 +2798,7 @@
         try { parsed = JSON.parse(ev.target.result); } catch (err) { showToast('El archivo no es un JSON válido.', 'error'); return; }
         const chk = C.checkBackup(parsed);
         if (!chk.ok) { showToast(chk.reason, 'error'); return; }
-        const ES = { catalog: 'estudios', inventory: 'insumos', movements: 'movimientos', orders: 'órdenes', payments: 'pagos', qcControls: 'controles', qcRuns: 'corridas de control', expenses: 'gastos' };
+        const ES = { catalog: 'estudios', inventory: 'insumos', movements: 'movimientos', orders: 'órdenes', payments: 'pagos', qcControls: 'controles', qcRuns: 'corridas de control', expenses: 'gastos', appointments: 'citas' };
         const bad = Object.entries(chk.dropped).map(([c, n]) => `${n} ${ES[c] || c}`).join(', ');
         if (bad) showToast(`El archivo tenía registros dañados que no se usarán: ${bad}. El resto está bien.`, 'warning');
         cb(chk.state);
@@ -2909,9 +2937,10 @@
       }
     });
   </script>
-  <script src="ask.js?v=3.22.0"></script>
-  <script src="features.js?v=3.22.0"></script>
-  <script src="visit.js?v=3.22.0"></script>
+  <script src="ask.js?v=3.23.0"></script>
+  <script src="features.js?v=3.23.0"></script>
+  <script src="visit.js?v=3.23.0"></script>
+  <script src="desk.js?v=3.23.0"></script>
 </body>
 
 </html>

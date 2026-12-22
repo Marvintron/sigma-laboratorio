@@ -565,6 +565,58 @@
     eq(C.fastingHours('Sin menstruación; sin relaciones, duchas vaginales ni óvulos 48 hrs antes'), 0); eq(C.fastingHours('Ayuno 8 hrs, abstinencia 48h'), 8);
   });
 
+  // ---------- v3.23: agenda, paper sheets, delivery targets, HIV consent ----------
+  const T23 = [{ id: 'bh', name: 'BH' }, { id: 'uro', name: 'Urocultivo', targetDays: 3 }, { id: 'ego', name: 'EGO', targetDays: 0 }, { id: 'vih', name: 'VIH 1/2', params: [{ key: 'vih', label: 'VIH 1/2' }] }, { id: 'pre', name: 'Prenatal', params: [{ key: 'pp_vih', label: 'VIH 1/2' }] }];
+  test('delivery target: working days, the slowest study decides, Sunday does not count', () => {
+    const S = { targetDaysDefault: 1, closedDays: [0] };
+    eq(C.dueDate(order('A', { date: '2026-12-22', tests: ['bh'] }), T23, S), '2026-12-23');
+    eq(C.dueDate(order('A', { date: '2026-12-19', tests: ['bh'] }), T23, S), '2026-12-21', 'Saturday + 1 = Monday');
+    eq(C.dueDate(order('A', { date: '2026-12-22', tests: ['ego'] }), T23, S), '2026-12-22'); eq(C.dueDate(order('A', { date: '2026-12-24', tests: ['ego', 'uro'] }), T23, S), '2026-12-28');
+    eq(C.dueDate(order('A', { date: '2026-12-22', tests: ['bh'] }), T23, { targetDaysDefault: 1, closedDays: [0, 1, 2, 3, 4, 5, 6] }), '2026-12-23', 'every day closed must not hang');
+    eq(C.dueDate(order('A', { date: '', tests: ['bh'] }), T23, S), null);
+    ok(C.isLate(order('A', { date: '2026-12-18', tests: ['bh'] }), T23, S, '2026-12-22')); ok(!C.isLate(order('A', { date: '2026-12-22', tests: ['bh'] }), T23, S, '2026-12-23'));
+    ok(!C.isLate(order('A', { date: '2026-12-01', status: 'Cancelada' }), T23, S, '2026-12-22')); ok(!C.isLate(order('A', { date: '2026-12-01', status: 'Completado' }), T23, S, '2026-12-22'));
+  });
+  test('delivery stats: on time, per study, reasons, repeats', () => {
+    const S = { targetDaysDefault: 1, closedDays: [0] }, done = (id, date, end, x) => order(id, Object.assign({ date, tests: ['bh'], status: 'Completado', completedAt: end + 'T12:00:00' }, x));
+    const o = [done('A', '2026-12-01', '2026-12-01'), done('B', '2026-12-01', '2026-12-02'), done('C', '2026-12-01', '2026-12-04', { lateReason: 'Faltó reactivo' }), done('D', '2026-12-02', '2026-12-03', { tests: ['uro'], redraws: [{ at: '2026-12-02T10:00:00', reason: 'Hemolizada' }] }),
+      order('E', { date: '2026-12-02' }), order('X', { date: '2026-12-02', status: 'Cancelada', completedAt: '2026-12-20T10:00:00' }), done('F', '2026-11-02', '2026-11-20')];
+    const r = C.deliveryStats(o, T23, S, '2026-12-01', '2026-12-22');
+    eq([r.done, r.onTime, r.pct, r.openLate], [4, 3, 75, 1]); eq(r.reasons, [['Faltó reactivo', 1]]); eq([r.repeats, r.repeatReasons], [1, [['Hemolizada', 1]]]);
+    const bh = r.studies.find(x => x.id === 'bh'); eq([bh.count, bh.late, bh.typical, bh.target], [3, 1, 1, 1]);
+    eq(C.deliveryStats([], T23, S, '2026-12-01', '2026-12-22').pct, null);
+  });
+  test('reminders go out the open day before the appointment', () => {
+    const a = (id, date, x) => Object.assign({ id, date, name: id, status: 'cita', tests: [] }, x), l = [a('mar', '2026-12-22'), a('mie', '2026-12-23'), a('lun', '2026-12-21'), a('dom', '2026-12-20'), a('ya', '2026-12-23', { remindedAt: 'x' }), a('no', '2026-12-23', { status: 'cancelada' })];
+    eq(C.toRemind(l, '2026-12-22', [0]).map(x => x.id), ['mie']); eq(C.toRemind(l, '2026-12-19', [0]).map(x => x.id), ['dom', 'lun'], 'on Saturday, Monday too'); eq(C.toRemind(l, '2026-12-19', []).map(x => x.id), ['dom']);
+  });
+  test('fasting: the hour to stop eating, across midnight', () => {
+    eq(C.fastFrom('2026-12-23', '08:00', 8), { date: '2026-12-23', time: '00:00' }); eq(C.fastFrom('2026-12-23', '08:30', 12), { date: '2026-12-22', time: '20:30' }); eq(C.fastFrom('2027-01-01', '07:00', 10), { date: '2026-12-31', time: '21:00' });
+    eq(C.fastFrom('2026-12-23', '', 8), null); eq(C.fastFrom('2026-12-23', '08:00', 0), null);
+  });
+  test('agenda of a day: waiting in order of arrival, appointments by hour, missed ones apart', () => {
+    const l = [{ id: 'c2', date: '2026-12-22', time: '10:00', status: 'cita' }, { id: 'c1', date: '2026-12-22', time: '08:00', status: 'cita' }, { id: 'w2', date: '2026-12-22', status: 'espera', arrivedAt: '2026-12-22T15:00:00Z' }, { id: 'w1', date: '2026-12-22', time: '09:00', status: 'espera', arrivedAt: '2026-12-22T14:00:00Z' },
+      { id: 'old', date: '2026-12-20', time: '', status: 'cita' }, { id: 'oldw', date: '2026-12-21', status: 'espera', arrivedAt: '2026-12-21T14:00:00Z' }, { id: 'ok', date: '2026-12-22', status: 'atendida' }, { id: 'f', date: '2026-12-24', status: 'cita' }, { id: 'n', date: '2026-12-22', status: 'cita', time: '' }];
+    const g = C.agenda(l, '2026-12-22'); eq([g.waiting, g.appts, g.missed, g.done, g.next].map(x => x.map(y => y.id)), [['w1', 'w2'], ['c1', 'c2', 'n'], ['old', 'oldw'], ['ok'], ['f']]);
+  });
+  test('paper sheets: numbers, no double entry, and gaps', () => {
+    eq(['14', 'h-pcwn-14', 'H PC2 7', ' H-PCWN-0014 ', '', 'abc', '0'].map(x => C.sheetId(x, 'PCWN')), ['H-PCWN-014', 'H-PCWN-014', 'H-PC2-007', 'H-PCWN-014', '', '', '']);
+    const o = [order('A', { sheet: 'H-PC-011', date: '2026-12-21' }), order('B', { sheet: 'H-PC-014', date: '2026-12-21' }), order('C', { sheet: 'H-CEL-002', date: '2026-12-21' }), order('D', { sheet: 'H-PC-003', date: '2026-10-01' }), order('E', { sheet: 'H-PC-013', status: 'Cancelada', date: '2026-12-21' })];
+    eq(C.sheetOrder(o, 'H-PC-014').id, 'B'); eq(C.sheetOrder(o, 'H-PC-015'), null); eq(C.missingSheets(o, '2026-12-01'), ['H-PC-012']);
+  });
+  test('HIV: found inside packages, needs permission to be sent, reactive is recognised', () => {
+    eq(T23.map(C.isHiv), [false, false, false, true, true]);
+    const v = x => order('V', Object.assign({ tests: ['bh', 'pre'] }, x));
+    ok(C.hasHiv(v(), T23)); ok(!C.hasHiv(order('B'), T23));
+    eq([v(), v({ hiv: { at: 'x', delivery: 'persona' } }), v({ hiv: { at: 'x', delivery: 'whatsapp' } }), order('B')].map(o => C.hivMaySend(o, T23)), [false, false, true, true]);
+    eq(['Reactivo', 'No reactivo', 'REACTIVO débil', '', 'Positivo', 'Negativo'].map(r => C.hivReactive(v({ results: { pp_vih: r } }), T23)), [true, false, true, false, true, false]);
+  });
+  test('appointments sync between devices and survive a backup check', () => {
+    const a = C.migrate({ schema: 3, appointments: [{ id: 'cit_1', name: 'Ana', date: '2026-12-23', status: 'cita', _u: 5 }] }), b = C.migrate({ schema: 3, appointments: [{ id: 'cit_1', name: 'Ana', date: '2026-12-23', status: 'espera', _u: 9 }] });
+    eq(C.merge(a, b).state.appointments[0].status, 'espera'); eq(C.merge(b, a).state.appointments[0].status, 'espera'); eq(C.migrate({}).appointments, []);
+    eq(C.checkBackup({ orders: [], catalog: [], appointments: [{ id: 'x' }, null] }).state.appointments.length, 1); eq(C.startFresh(a).appointments, []);
+  });
+
   // ---------- v3.11: one phone for the whole family, cancellations, promotions, zones ----------
   test('a mother and her children sharing one phone are different patients', () => {
     const orders = [order('M1', { phone: '2281112233', patientName: 'María López', date: '2026-01-10', results: { gluc: '100' } }),

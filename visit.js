@@ -8,8 +8,9 @@
   const F = window.Features, $ = id => document.getElementById(id);
   const money = v => formatMXN(Number(v) || 0), val = id => ($(id)?.value || '').trim();
   const STEPS = ['Paciente', 'Estudios', 'Firma', 'Cobro'];
+  let appt = '', hiv = null, hivPaper = '';
   let cur = 1, signed = null, paper = false, noPromo = false, later = false, restored = '';
-  const guided = () => !meta.posAll;
+  const guided = () => !meta.posAll && !F.sheetOn();
   const form = () => $('pos-form');
   const dmy = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`; };
   const minor = age => String(age ?? '').trim() !== '' && Number(age) < 18;
@@ -17,12 +18,12 @@
 
   // ==================== STEPS ====================
   function draw() {
-    const f = form(); if (!f) return;
+    const f = form(); if (!f) return; F.renderSheetBox();
     f.classList.toggle('guided', guided()); f.dataset.cur = cur;
     const typed = val('pos-name') || val('pos-phone') || state.posSelectedIds.length;
     $('visit-steps').innerHTML = `<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
       ${guided() ? `<ol class="flex-1 min-w-[280px] grid grid-cols-4 gap-1.5">${STEPS.map((s, i) => { const n = i + 1, on = n === cur, done = n < cur; return `<li><button type="button" onclick="Features.visitGo(${n})" ${on ? 'aria-current="step"' : ''} class="w-full rounded-xl border px-1 py-2 text-xs sm:text-sm font-semibold ${on ? 'bg-brand-700 border-brand-700 text-white' : done ? 'bg-teal-50 border-teal-200 text-teal-900' : 'bg-white border-slate-200 text-slate-600'}">${done ? '<i class="fa-solid fa-check"></i>' : n} ${s}</button></li>`; }).join('')}</ol>` : '<p class="flex-1 text-sm text-slate-600">Todos los datos en una sola página.</p>'}
-      <div class="flex gap-3 text-xs font-semibold text-brand-700"><button type="button" class="underline py-2" onclick="Features.visitMode()">${guided() ? 'Ver todo junto' : 'Ir paso a paso'}</button>${typed ? '<button type="button" class="underline py-2" onclick="Features.visitClear()">Vaciar</button>' : ''}</div></div>
+      <div class="flex gap-3 text-xs font-semibold text-brand-700"><button type="button" class="underline py-2" onclick="Features.visitMode()">${F.sheetOn() ? '' : guided() ? 'Ver todo junto' : 'Ir paso a paso'}</button>${F.sheetOn() ? '' : '<button type="button" class="underline py-2" onclick="Features.sheetStart()">Capturar hojas</button>'}${typed ? '<button type="button" class="underline py-2" onclick="Features.visitClear()">Vaciar</button>' : ''}</div></div>
       ${restored ? `<p class="mt-2 text-sm rounded-xl bg-teal-50 border border-teal-200 text-teal-900 px-3 py-2">Se recuperó lo que estaba capturando${restored === '?' ? '' : ` de <strong>${esc(restored)}</strong>`}. Siga donde se quedó, o toque Vaciar.</p>` : ''}`;
     const back = cur > 1 && guided(), next = guided() && cur < 4;
     $('visit-nav').innerHTML = guided() ? `${back ? `<button type="button" class="${SOFT}" onclick="Features.visitGo(${cur - 1})">Atrás</button>` : '<span></span>'}${next ? `<button type="button" class="${MAIN}" onclick="Features.visitGo(${cur + 1})">Siguiente: ${STEPS[cur]}</button>` : ''}` : '';
@@ -58,23 +59,22 @@
       if (!$('pos-fasthours').checkValidity()) return fault(2, 'Revise las horas de ayuno: de 0 a 48.', 'pos-fasthours');
       return true;
     }
-    return step === 3 ? F.consentReady() : true;
+    return step === 3 ? F.consentReady() && hivReady() : true;
   }
   F.visitGo = function (n, force) {
     if (!force) for (let s = Math.min(cur, n); s < n; s++) if (!complete(s, () => F.visitGo(n))) return;
     show(n); if (!force) window.scrollTo(0, 0);
   };
   /** createOrder() calls this first. */
-  F.visitCheck = () => [1, 2, 3].every(s => complete(s, () => createOrder({ preventDefault() {} })));
+  F.visitCheck = () => F.sheetReady() && [1, 2, 3].every(s => complete(s, () => createOrder({ preventDefault() {} })));
   F.visitMode = function () { meta.posAll = !meta.posAll; kvSet('meta', meta); cur = 1; draw(); };
   F.visitReset = function () {
-    signed = null; paper = noPromo = later = false; restored = ''; cur = 1; clearTimeout(draftTimer); kvSet('posDraft', null); F.renderPrep(); draw();
+    signed = hiv = null; appt = hivPaper = ''; paper = noPromo = later = false; restored = ''; cur = 1; clearTimeout(draftTimer); kvSet('posDraft', null); F.renderPrep(); draw();
   };
   F.visitClear = function () {
     openConfirmModal('Vaciar', 'Se borra lo que lleva capturado de este paciente. Las órdenes ya registradas no cambian.', () => {
-      state.posSelectedIds = []; form().reset(); F.resetPerson(); F.resetFamily(); F.resetClinical(); $('pos-returning').innerHTML = '';
-      $('pos-homedraw-fields').classList.add('hidden'); F.visitReset(); renderPOSCatalog();
-    }, 'Vaciar');
+      F.visitWipe();
+    });
   };
 
   // ==================== BEFORE THE SAMPLE ====================
@@ -90,6 +90,51 @@
     $('pos-prep-warn').textContent = need && has !== '' && Number(has) < need ? `Lleva ${has} h y se piden ${need} h. Decida si toma la muestra hoy o la reagenda.` : '';
   };
 
+  // ==================== HIV CONSENT (NOM-010-SSA-2023): asked for every HIV test, apart from the privacy notice ====================
+  const wantsHiv = () => C.hasHiv({ tests: state.posSelectedIds }, state.catalog);
+  const hivOk = () => !!hiv && C.baseKey({ patientName: hiv.name }) === C.baseKey({ patientName: who().patientName }) && !(minor(val('pos-age')) && !hiv.relation);
+  const WAY = { persona: 'en persona', whatsapp: 'por WhatsApp' };
+  function hivReady() {
+    if (!wantsHiv() || hivOk() || hivPaper || (later && $('pos-homedraw')?.checked)) return true;
+    return fault(3, 'Falta el consentimiento para la prueba de VIH.', 'pos-hiv-box');
+  }
+  function updateHivBox() {
+    const box = $('pos-hiv-box'); if (!box) return; const on = wantsHiv(), home = !!$('pos-homedraw')?.checked && later;
+    const sig = JSON.stringify([on, hivOk() && hiv.at, hivPaper, home, F.sheetOn()]); if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+    box.classList.toggle('hidden', !on); if (!on) { box.innerHTML = ''; return; }
+    const head = '<h4 class="font-bold text-slate-900">Consentimiento para la prueba de VIH</h4>';
+    if (hivOk()) { box.innerHTML = `${head}<p class="text-sm text-emerald-800 font-semibold"><i class="fa-solid fa-circle-check"></i> Firmó ${esc(hiv.signer)}. Resultado ${WAY[hiv.delivery]}.</p><button type="button" class="${SOFT}" onclick="Features.signHivForPOS()">Volver a firmar</button>`; return; }
+    box.innerHTML = `${head}<p class="text-sm text-slate-600">Se firma cada vez que se hace esta prueba. Explíquele la prueba y resuelva sus dudas antes de que firme.</p>
+      <button type="button" class="${MAIN} w-full sm:w-auto" onclick="Features.signHivForPOS()"><i class="fa-solid fa-signature mr-1"></i> Firmar en esta pantalla</button>
+      ${home ? '<p class="text-sm text-slate-600">También puede firmarlo cuando vayan a la toma. La orden lo recordará.</p>' : ''}
+      <details class="text-sm" ${hivPaper || F.sheetOn() ? 'open' : ''}><summary class="cursor-pointer font-semibold text-slate-700">Prefiere firmar en papel</summary><div class="pt-2 space-y-2">
+        <button type="button" onclick="Features.hivPrintPOS()" class="text-xs font-semibold text-brand-700 border border-brand-700/30 bg-white px-3 py-2 rounded-lg"><i class="fa-solid fa-print"></i> Imprimir formato con sus datos</button>
+        <label class="block text-sm font-semibold">¿Ya firmó el formato? ¿Cómo quiere su resultado?<select onchange="Features.hivWay(this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"><option value="">Aún no firma</option>${Object.entries(WAY).map(([k, t]) => `<option value="${k}" ${hivPaper === k ? 'selected' : ''}>Firmó. Lo quiere ${t}</option>`).join('')}</select></label></div></details>`;
+  }
+  F.hivWay = v => { hivPaper = v; updateHivBox(); saveDraft(); };
+  F.hivPrintPOS = () => F.hivPrint({ patientName: C.tidyText(val('pos-name')), age: val('pos-age'), date: localDateStr() });
+  F.signHivForPOS = function () {
+    if (!complete(1, () => F.signHivForPOS())) return;
+    openSign({ name: C.tidyText(val('pos-name')), age: val('pos-age'), sex: val('pos-sex'), phone: C.phoneDigits(val('pos-phone')), tests: ['Prueba de VIH'] }, c => { hiv = c; hivPaper = ''; draw(); saveDraft(); showToast('Consentimiento de VIH guardado.'); }, true);
+  };
+  const setHiv = (id, c) => { const now = state.orders.find(x => x.id === id); if (!now) return; now.hiv = c; saveState(); renderAll(); if (state.selectedOrderId === id) renderResultsWorkspace(); showToast('Consentimiento de VIH guardado en la orden.'); };
+  F.signHivForOrder = function (id) {
+    const o = state.orders.find(x => x.id === id); if (!o) return;
+    openSign({ name: o.patientName, age: o.age, sex: o.sex, phone: o.phone, tests: ['Prueba de VIH'] }, c => setHiv(id, c), true);
+  };
+  F.hivPaperForOrder = function (id) {
+    F.modal('Firmó el consentimiento de VIH en papel', `<label class="block text-sm font-semibold">¿Cómo quiere recibir su resultado?<select id="hiv-way" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"><option value="persona">En persona</option><option value="whatsapp">Por WhatsApp</option></select></label><p class="text-sm text-slate-600 mt-2">Guarde el papel con su expediente.</p>`,
+      () => setHiv(id, { at: new Date().toISOString(), how: 'papel', by: meta.deviceCode, delivery: $('hiv-way').value }), 'Guardar');
+  };
+  F.hivBanner = function (o) {
+    if (C.isCancelled(o) || !C.hasHiv(o, state.catalog)) return '';
+    const id = esc(o.id), b = (fn, t, main) => `<button type="button" onclick="Features.${fn}('${id}')" class="${main ? 'bg-brand-700 text-white' : 'bg-white border border-slate-300 text-slate-800'} text-xs font-semibold px-3 py-2 rounded-lg">${t}</button>`;
+    const no = o.hiv ? `<p class="mb-4 text-sm text-slate-700"><i class="fa-solid fa-lock text-slate-500"></i> Consentimiento de VIH firmado ${howText(o.hiv)} el ${dmy(o.hiv.at)}. Pidió su resultado <strong>${WAY[o.hiv.delivery] || 'en persona'}</strong>. ${b('hivView', 'Ver o imprimir')}</p>`
+      : `<div class="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><p class="mb-2"><strong>Falta el consentimiento de VIH.</strong> Se firma antes de tomar la muestra. Sin él, el resultado no se envía por WhatsApp.</p><div class="flex flex-wrap gap-2">${b('signHivForOrder', 'Firmar ahora', true)}${b('hivPaperForOrder', 'Firmó en papel')}</div></div>`;
+    return no + (C.hivReactive(o, state.catalog) ? `<div class="mb-4 rounded-xl border-2 border-rose-500 bg-rose-50 p-3 text-sm text-rose-950"><p class="font-bold">VIH reactivo: todavía no es un diagnóstico</p><ul class="list-disc pl-5 mt-1 space-y-0.5"><li>Hace falta la prueba confirmatoria.</li><li>Entréguelo en privado, con orientación, y dígale dónde atenderse.</li><li>Un caso confirmado se notifica de inmediato a la autoridad sanitaria.</li></ul></div>` : '');
+  };
+  F.hivView = id => { const o = state.orders.find(x => x.id === id); if (o) F.hivPrint(o, o.hiv); };
+
   // ==================== CONSENT ====================
   const who = () => ({ patientName: C.tidyText(val('pos-name')), phone: C.phoneDigits(val('pos-phone')) || val('pos-phone'), pid: val('pos-pid') });
   const prior = () => (val('pos-name') ? C.consentFor(state.orders, C.patientKey(who())) : null);
@@ -97,8 +142,9 @@
   const signedOk = () => !!signed && C.baseKey({ patientName: signed.name }) === C.baseKey({ patientName: who().patientName }) && !(minor(val('pos-age')) && !signed.relation);
   const howText = c => c.how === 'pantalla' ? 'en pantalla' : c.how === 'papel' ? 'en papel' : '';
   F.updateConsentBox = function () {
+    updateHivBox();
     const box = $('pos-consent-box'); if (!box) return;
-    const p = prior(), home = !!$('pos-homedraw')?.checked, ok = signedOk(), sig = JSON.stringify([p && p.at, ok && signed.at, paper, noPromo, later, home]);
+    const p = prior(), home = !!$('pos-homedraw')?.checked, ok = signedOk(), sig = JSON.stringify([p && p.at, ok && signed.at, paper, noPromo, later, home, F.sheetOn()]);
     if (box.dataset.sig === sig) return; box.dataset.sig = sig;
     const head = '<h4 class="font-bold text-slate-900">Aviso de privacidad y consentimiento</h4>';
     const good = t => `<p class="text-sm text-emerald-800 font-semibold"><i class="fa-solid fa-circle-check"></i> ${t}</p>`;
@@ -108,9 +154,9 @@
     box.innerHTML = `${head}<p class="text-sm text-slate-600">Se pide una sola vez, la primera vez que viene. El paciente revisa sus datos, lee el aviso y firma con el dedo o el mouse.</p>
       <button type="button" class="${MAIN} w-full sm:w-auto" onclick="Features.signForPOS()"><i class="fa-solid fa-signature mr-1"></i> Firmar en esta pantalla</button>
       ${home ? check(later, 'later', '<strong>Firmará cuando vayamos a la toma</strong>', 'La orden queda marcada con "Falta la firma" hasta que firme.') : ''}
-      <details class="text-sm" ${paper ? 'open' : ''}><summary class="cursor-pointer font-semibold text-slate-700">Prefiere firmar en papel</summary><div class="pt-2 space-y-2">
+      <details class="text-sm" ${paper || F.sheetOn() ? 'open' : ''}><summary class="cursor-pointer font-semibold text-slate-700">Prefiere firmar en papel</summary><div class="pt-2 space-y-2">
         <button type="button" onclick="Features.consentForPOS()" class="text-xs font-semibold text-brand-700 border border-brand-700/30 bg-white px-3 py-2 rounded-lg"><i class="fa-solid fa-print"></i> Imprimir formato con sus datos</button>
-        ${check(paper, 'paper', '<strong>Ya firmó el formato impreso</strong>', 'Guarde el papel con su expediente.')}${paper ? check(noPromo, 'noPromo', 'En el papel marcó que <strong>no</strong> quiere recordatorios', '') : ''}</div></details>`;
+        ${check(paper, 'paper', `<strong>${F.sheetOn() ? 'La hoja está firmada' : 'Ya firmó el formato impreso'}</strong>`, 'Guarde el papel con su expediente.')}${paper ? check(noPromo, 'noPromo', 'En el papel marcó que <strong>no</strong> quiere recordatorios', '') : ''}</div></details>`;
   };
   F.consentWay = function (k, on) { if (k === 'paper') { paper = on; if (on) later = false; else noPromo = false; } else if (k === 'later') { later = on; if (on) paper = false; } else noPromo = on; F.updateConsentBox(); saveDraft(); };
   F.consentForPOS = function () {
@@ -122,9 +168,11 @@
   };
   /** Called while the order is being built: what she signed goes into the order. */
   F.takeConsent = function (order) {
+    if (appt) order.apptId = appt;
+    if (C.hasHiv(order, state.catalog)) { if (hivOk()) order.hiv = hiv; else if (hivPaper) order.hiv = { at: order.createdAt, how: 'papel', by: meta.deviceCode, delivery: hivPaper }; }
     if (prior()) return;
     if (signedOk()) order.consent = signed;
-    else if (paper) order.consent = Object.assign({ at: new Date().toISOString(), how: 'papel', by: meta.deviceCode }, noPromo ? { promo: false } : {});
+    else if (paper) order.consent = Object.assign({ at: order.createdAt, how: 'papel', by: meta.deviceCode }, noPromo ? { promo: false } : {});
     else if (later) order.consentPending = true;
   };
   F.signForPOS = function () {
@@ -164,8 +212,8 @@
   };
 
   // ==================== SIGNING SHEET (the patient looks at this screen) ====================
-  function openSign(who, done) {
-    const S = F.S(), notice = F.privacyText(S);
+  function openSign(who, done, forHiv) {
+    const S = F.S(), notice = forHiv ? F.hivText(S) : F.privacyText(S);
     if (['labName', 'address', 'phone', 'qcName'].some(k => !String(S[k] || '').trim())) { showToast('Complete primero en Configuración el nombre, domicilio, teléfono y responsable sanitario del laboratorio.', 'warning'); return; }
     const kid = minor(who.age), box = document.createElement('div'); let strokes = [], line = null;
     box.id = 'sign-sheet'; box.className = 'fixed inset-0 z-[90] bg-slate-50 overflow-y-auto overscroll-contain no-print'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'sg-title');
@@ -174,12 +222,12 @@
     box.innerHTML = `<div class="max-w-2xl mx-auto p-4 space-y-4 text-slate-900">
       <div class="flex justify-between items-start gap-3"><div><p class="text-sm font-semibold text-brand-700">${esc(S.labName)}</p><h2 id="sg-title" tabindex="-1" class="text-2xl font-extrabold outline-none">Revise sus datos y firme</h2></div><button type="button" id="sg-close" class="${SOFT}">Cancelar</button></div>
       <section class="${card}"><h3 class="font-bold mb-1">1. ¿Están bien sus datos?</h3><dl class="text-base">${row('Nombre', who.name)}${row('Edad', C.ageText(who.age))}${row('Sexo', who.sex)}${row('WhatsApp', who.phone)}${row('Colonia', who.colonia)}${row('Estudios', (who.tests || []).join(', '))}</dl><p class="text-sm text-slate-600 mt-2">Si algo está mal, toque Cancelar y avise.</p></section>
-      <section class="${card}"><h3 class="font-bold mb-2">2. Aviso de privacidad</h3><div tabindex="0" class="max-h-64 overflow-y-auto rounded-xl bg-slate-50 border border-slate-200 p-3 text-sm leading-relaxed space-y-2">${notice.split('\n').filter(t => t.trim()).map(t => `<p>${esc(t)}</p>`).join('')}</div></section>
-      <fieldset class="${card}"><legend class="sr-only">Recordatorios</legend><p class="font-bold mb-2">3. ¿Acepta recibir recordatorios y promociones por WhatsApp?</p><p class="text-sm text-slate-600 mb-2">Puede decir que no. Sus resultados le llegan igual.</p><div class="flex gap-3">${[['1', 'Sí'], ['0', 'No']].map(([v, t]) => `<label class="flex-1 flex items-center justify-center gap-2 border border-slate-300 rounded-xl py-3 text-base font-semibold cursor-pointer"><input type="radio" name="sg-promo" value="${v}" class="w-5 h-5"> ${t}</label>`).join('')}</div></fieldset>
+      <section class="${card}"><h3 class="font-bold mb-2">2. ${forHiv ? 'Sobre la prueba de VIH' : 'Aviso de privacidad'}</h3><div tabindex="0" class="max-h-64 overflow-y-auto rounded-xl bg-slate-50 border border-slate-200 p-3 text-sm leading-relaxed space-y-2">${notice.split('\n').filter(t => t.trim()).map(t => `<p>${esc(t)}</p>`).join('')}</div></section>
+      <fieldset class="${card}"><legend class="sr-only">Recordatorios</legend><p class="font-bold mb-2">3. ${forHiv ? '¿Cómo quiere recibir su resultado?' : '¿Acepta recibir recordatorios y promociones por WhatsApp?'}</p><p class="text-sm text-slate-600 mb-2">${forHiv ? 'Si otras personas usan su teléfono, le conviene recibirlo en persona.' : 'Puede decir que no. Sus resultados le llegan igual.'}</p><div class="flex gap-3">${(forHiv ? [['persona', 'En persona'], ['whatsapp', 'Por WhatsApp']] : [['1', 'Sí'], ['0', 'No']]).map(([v, t]) => `<label class="flex-1 flex items-center justify-center gap-2 border border-slate-300 rounded-xl py-3 text-base font-semibold cursor-pointer"><input type="radio" name="sg-promo" value="${v}" class="w-5 h-5"> ${t}</label>`).join('')}</div></fieldset>
       <section class="${card} space-y-3"><h3 class="font-bold">4. Firma</h3>
         ${kid ? '<p class="text-sm">Es menor de edad: firma su mamá, papá o tutor.</p>' : '<label class="flex items-center gap-2 text-sm"><input type="checkbox" id="sg-other" class="w-5 h-5"> Firma otra persona porque el paciente no puede firmar</label>'}
         <div id="sg-tutor" class="${kid ? '' : 'hidden'} grid sm:grid-cols-2 gap-3"><label class="text-sm font-semibold">Nombre de quien firma<input id="sg-name" type="text" autocomplete="off" class="${inp}"></label><label class="text-sm font-semibold">Parentesco<input id="sg-rel" type="text" list="sg-rels" autocomplete="off" placeholder="Mamá, papá, tutor…" class="${inp}"><datalist id="sg-rels"><option>Mamá</option><option>Papá</option><option>Tutor legal</option><option>Hija o hijo</option><option>Esposa o esposo</option></datalist></label></div>
-        <p class="text-sm">Leí el aviso de privacidad y doy mi consentimiento expreso para que ${esc(S.labName)} use mis datos personales, incluidos los de salud, para las finalidades necesarias.</p>
+        <p class="text-sm">${forHiv ? 'Me explicaron la prueba, pude hacer preguntas y acepto de forma libre que me la hagan.' : `Leí el aviso de privacidad y doy mi consentimiento expreso para que ${esc(S.labName)} use mis datos personales, incluidos los de salud, para las finalidades necesarias.`}</p>
         <div class="relative max-w-lg mx-auto"><canvas id="sg-pad" aria-label="Espacio para firmar con el dedo o el mouse" class="block w-full bg-white rounded-xl border-2 border-dashed border-slate-400" style="aspect-ratio:2/1;touch-action:none;cursor:crosshair"></canvas><p id="sg-hint" class="absolute inset-0 flex items-center justify-center text-slate-500 pointer-events-none">Firme aquí</p></div>
         <div class="flex justify-between items-center gap-3"><button type="button" id="sg-erase" class="${SOFT}">Borrar firma</button><button type="button" id="sg-ok" class="${MAIN}">Acepto y firmo</button></div>
         <p id="sg-msg" role="alert" class="text-sm font-semibold text-rose-700 empty:hidden"></p></section></div>`;
@@ -200,11 +248,11 @@
     q('#sg-ok').onclick = () => {
       const promo = q('[name=sg-promo]:checked'), other = kid || q('#sg-other').checked, name = C.tidyText(q('#sg-name').value), rel = q('#sg-rel').value.trim();
       const say = (t, el) => { q('#sg-msg').textContent = t; if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } };
-      if (!promo) return say('Falta responder la pregunta 3: Sí o No.', q('[name=sg-promo]'));
+      if (!promo) return say('Falta responder la pregunta 3.', q('[name=sg-promo]'));
       if (other && (!name || !rel)) return say('Escriba el nombre y el parentesco de quien firma.', name ? q('#sg-rel') : q('#sg-name'));
       if (!C.signatureOk(strokes)) return say('Falta la firma. Dibújela en el recuadro.');
       close(); // the exact notice shown is kept with the signature, in case the text changes later
-      done(Object.assign({ at: new Date().toISOString(), how: 'pantalla', by: meta.deviceCode, name: who.name, signer: other ? name : who.name, promo: promo.value === '1', notice, sig: strokes.map(C.thinStroke) }, other ? { relation: rel } : {}));
+      done(Object.assign({ at: new Date().toISOString(), how: 'pantalla', by: meta.deviceCode, name: who.name, signer: other ? name : who.name, notice, sig: strokes.map(C.thinStroke) }, forHiv ? { delivery: promo.value } : { promo: promo.value === '1' }, other ? { relation: rel } : {}));
     };
     redraw(); q('#sg-title').focus();
   }
@@ -218,7 +266,7 @@
     el.innerHTML = `<h3 class="font-bold text-slate-900 text-lg">Revise antes de registrar</h3>
       ${line(1, 'Paciente', `<strong>${esc(C.tidyText(val('pos-name')))}</strong>, ${esc(C.ageText(val('pos-age')))}, ${esc(val('pos-sex'))}<br>WhatsApp ${esc(val('pos-phone'))}${val('pos-colonia') ? `, Col. ${esc(val('pos-colonia'))}` : ''}`)}
       ${line(2, 'Estudios', esc(testNames(state.posSelectedIds).join(', ')) + ($('pos-homedraw').checked ? `<br><strong>A domicilio:</strong> ${esc(val('pos-address') || 'falta la dirección')}` : '') + (fast !== '' ? `<br>Ayuno: ${esc(fast)} h` : ''))}
-      ${line(3, 'Firma', p ? 'Ya había firmado' : signedOk() ? `Firmó ${esc(signed.signer)}` : paper ? 'Firmó en papel' : 'Firmará en la toma a domicilio')}`;
+      ${line(3, 'Firma', (p ? 'Ya había firmado' : signedOk() ? `Firmó ${esc(signed.signer)}` : paper ? 'Firmó en papel' : 'Firmará en la toma a domicilio') + (wantsHiv() ? `<br>VIH: ${hivOk() || hivPaper ? 'consentimiento firmado' : 'firmará en la toma'}` : ''))}`;
   }
   F.receipt = function (id) {
     const o = state.orders.find(x => x.id === id); if (!o) return;
@@ -227,6 +275,8 @@
   };
   F.visitDone = function (id) {
     const o = state.orders.find(x => x.id === id); if (!o) return;
+    F.apptDone(o);
+    if (o.sheet && F.sheetOn()) { F.nextSheet(o); return; }
     const owe = F.balance(o), b = 'w-full text-left border border-slate-200 hover:bg-slate-50 rounded-xl px-4 py-3 text-sm font-semibold text-slate-900';
     const m = F.modal(`Orden registrada: ${o.patientName}`, `<p class="text-sm"><span class="font-mono font-bold text-brand-700">${esc(o.id)}</span> · ${owe > 0 ? `<strong class="text-rose-700">Debe ${money(owe)}</strong>` : 'Pagada'}</p>
       <p class="text-sm font-bold mt-3 mb-1">${o.homeDraw ? 'Lleve a la toma' : 'Prepare'}</p><ul class="text-sm text-slate-700 space-y-1 mb-3">${F.labelGroups(o).map(g => `<li><strong>${esc(g.tube)}</strong>: ${esc(g.tests.join(', '))}</li>`).join('')}</ul>
@@ -242,24 +292,38 @@
     clearTimeout(draftTimer);
     draftTimer = setTimeout(() => {
       if (!val('pos-name') && !val('pos-phone') && !state.posSelectedIds.length) { kvSet('posDraft', null); return; }
-      kvSet('posDraft', { at: Date.now(), cur, v: Object.fromEntries(FIELDS.map(id => [id, $(id).value])), decided: $('pos-pid').dataset.decided || '', home: $('pos-homedraw').checked, preg: $('pos-pregnant').checked, promo: $('pos-promo').value, fam: F.famState(), tests: state.posSelectedIds.slice(), signed, paper, noPromo, later });
+      kvSet('posDraft', snapshot());
     }, 400);
   }
+  const snapshot = () => ({ at: Date.now(), cur, v: Object.fromEntries(FIELDS.map(id => [id, $(id).value])), decided: $('pos-pid').dataset.decided || '', home: $('pos-homedraw').checked, preg: $('pos-pregnant').checked, promo: $('pos-promo').value, fam: F.famState(), tests: state.posSelectedIds.slice(), signed, paper, noPromo, later, hiv, hivPaper, appt });
   F.saveDraft = saveDraft;
   async function restoreDraft() {
     const d = await kvGet('posDraft'); if (!d) return;
     if (Date.now() - d.at > 12 * 3600000) { kvSet('posDraft', null); return; } // a visit from yesterday is over: don't keep that person's data around
     if (val('pos-name') || val('pos-phone') || state.posSelectedIds.length) return; // already typing
+    fill(d);
+    restored = C.tidyText(d.v['pos-name'] || '') || '?'; cur = d.cur || 1; draw();
+    showToast(`Tiene una orden a medias${restored === '?' ? '' : ' de ' + restored}. Está en "Nueva orden".`);
+  }
+  function fill(d) {
     FIELDS.forEach(id => { if ($(id) && d.v[id] != null) $(id).value = d.v[id]; });
     if (d.decided) $('pos-pid').dataset.decided = d.decided;
     $('pos-homedraw').checked = !!d.home; $('pos-homedraw-fields').classList.toggle('hidden', !d.home); $('pos-pregnant').checked = !!d.preg;
     state.posSelectedIds = (d.tests || []).filter(id => state.catalog.some(t => t.id === id));
-    ({ signed = null, paper = false, noPromo = false, later = false } = d);
+    ({ signed = null, paper = false, noPromo = false, later = false, hiv = null, hivPaper = '', appt = '' } = d);
     if (d.fam) F.famState(d.fam); F.familyHint(); F.updateBMI();
     renderPOSCatalog(); if (d.promo && $('pos-promo')) { $('pos-promo').value = d.promo; updatePOSTotal(); }
-    restored = C.tidyText(d.v['pos-name'] || '') || '?'; cur = d.cur || 1; draw();
-    showToast(`Tiene una orden a medias${restored === '?' ? '' : ' de ' + restored}. Está en "Nueva orden".`);
   }
+  /** Agenda: what is typed now, and putting an appointment's data back in the form. */
+  F.visitSnapshot = function () { const d = snapshot(); ['pos-paid', 'pos-paymethod', 'pos-fasthours'].forEach(k => delete d.v[k]); d.cur = 1; return d; };
+  F.visitBusy = () => !!(val('pos-name') || val('pos-phone') || state.posSelectedIds.length);
+  F.visitStepOk = (n, then) => complete(n, then);
+  F.visitWipe = function () {
+    state.posSelectedIds = []; form().reset(); F.resetPerson(); F.resetFamily(); F.resetClinical(); $('pos-returning').innerHTML = '';
+    $('pos-homedraw-fields').classList.add('hidden'); F.visitReset(); renderPOSCatalog();
+  };
+  F.visitLoad = function (d, id) { F.visitWipe(); fill(Object.assign({ v: {}, tests: [] }, d)); appt = id || ''; cur = 1; draw(); F.returningHint(); saveDraft(); };
+  F.visitRedraw = () => draw();
   F.visitInit = function () {
     const f = form(); if (!f) return;
     ['pos-phone', 'pos-name'].forEach(id => $(id).addEventListener('input', F.resetPerson));
@@ -271,6 +335,6 @@
       if (e.target.id === 'pos-catalog-search') { e.preventDefault(); const first = e.target.value.trim() && $('pos-catalog-grid').querySelector('button'); if (first) { first.click(); e.target.value = ''; renderPOSCatalog(); saveDraft(); } return; }
       if (guided() && cur < 4) { e.preventDefault(); e.target.blur(); F.visitGo(cur + 1); }
     });
-    draw(); restoreDraft().catch(() => {});
+    draw(); F.sheetLoad().catch(() => {}).then(restoreDraft).catch(() => {});
   };
 })();

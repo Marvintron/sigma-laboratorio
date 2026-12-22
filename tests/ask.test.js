@@ -78,4 +78,13 @@ window.askTests = function (test, eq, ok) {
   test('summary for an outside AI has no patient, phone, folio or doctor', () => {
     const s = A.summaryForAI(S(), T); ok(/2026-12 \(sin terminar\) \| 2 \| \$470/.test(s), s); ['María', 'López', 'Juan', 'Pérez', 'Méndez', '228', 'A1', 'Castillo'].forEach(x => ok(!s.includes(x), x)); ok(/menos de 5/.test(s));
   });
+
+  test('ask: appointments and late orders (internal target)', () => {
+    const s = S(); s.appointments = [{ id: 'a', name: 'Ana', date: T, time: '08:00', status: 'cita', tests: [] }, { id: 'b', name: 'Beto', date: '2026-12-22', time: '09:00', status: 'cita', tests: [] }, { id: 'c', name: 'Cruz', date: T, status: 'espera', arrivedAt: T, tests: [] }];
+    const q = x => A.answer(x, s, { today: T, manual: [] });
+    eq([q('¿Qué citas tengo hoy?').title, q('citas de mañana').title], ['1 cita hoy', '1 cita mañana']); ok(q('¿Quién está en espera?').lines.some(l => /1 persona en espera/.test(l)));
+    s.orders.push({ id: 'L1', date: '2026-12-15', patientName: 'Lalo Tarde', tests: ['bh'], total: 1, status: 'Pendiente', results: {} });
+    const l = q('¿Qué órdenes van atrasadas?'); eq(l.intent, 'late'); ok(l.list.some(x => /Lalo Tarde/.test(x))); ok(!l.list.some(x => /María/.test(x)), 'today is not late');
+    eq(q('¿Qué está pendiente?').intent, 'pending');
+  });
 };
