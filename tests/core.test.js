@@ -512,16 +512,57 @@
   });
   test('study trends: 12 months of counts per study, same months last year, and change', () => {
     const o = [];
-    const add = (month, tests, n) => { for (let i = 0; i < n; i++) o.push(order(month + '-' + tests.join() + i, { date: month + '-10', tests })); };
-    add('2026-07', ['dengue'], 5); add('2026-08', ['dengue'], 9); add('2026-12', ['bh'], 3); add('2025-08', ['dengue'], 3); add('2025-12', ['bh'], 6);
+    const add = (month, tests, n, day) => { for (let i = 0; i < n; i++) o.push(order(month + '-' + tests.join() + i, { date: month + '-' + (day || '10'), tests })); };
+    add('2025-01', ['bh'], 1, '02'); for (let m = 2; m <= 12; m++) add('2025-' + String(m).padStart(2, '0'), ['bh'], 2);
+    add('2026-07', ['dengue'], 5); add('2026-08', ['dengue'], 25); add('2026-12', ['bh'], 12); add('2025-08', ['dengue'], 15);
     const t = C.studyTrends(o, [{ id: 'bh', name: 'BH' }, { id: 'dengue', name: 'Dengue' }], '2026-12', 12);
     eq(t.months.length, 12); eq(t.months[0], '2026-01'); eq(t.months[11], '2026-12');
     const den = t.rows.find(r => r.id === 'dengue'), bh = t.rows.find(r => r.id === 'bh');
-    eq([den.total, den.prevTotal, den.peak], [14, 3, '2026-08']);
-    eq(den.counts[7], 9); eq(den.prevCounts[7], 3);
-    eq([bh.total, bh.prevTotal, bh.change], [3, 6, -50]);
-    eq(t.rows[0].id, 'dengue', 'sorted by total');
-    eq(t.monthTotals[7], 9);
+    eq([den.total, den.prevTotal, den.peak, den.change], [30, 15, '2026-08', 100]);
+    eq(den.counts[7], 25); eq(den.prevCounts[7], 15);
+    eq([bh.total, bh.prevTotal, bh.change], [12, 23, -48]);
+    eq(t.rows[0].id, 'dengue', 'sorted by total'); eq(t.monthTotals[7], 25); eq(t.compared.length, 12);
+  });
+  // The bug she saw: 14 months of history compared 12 months with 2 and showed +500%.
+  const steadyLab = (from, to, perDay) => { const o = []; for (let d = new Date(from + 'T12:00:00Z'), i = 0; d <= new Date(to + 'T12:00:00Z'); d = new Date(+d + 86400000)) for (let k = 0; k < perDay; k++) o.push(order('S' + i++, { date: d.toISOString().slice(0, 10), tests: ['bh'] })); return o; };
+  test('study trends: with 15 months of a steady lab the yearly change is near zero, not +300%', () => {
+    const t = C.studyTrends(steadyLab('2025-09-15', '2026-12-22', 1), [], '2026-12', 12, '2026-12-22');
+    eq(t.compared, ['2026-10', '2026-11', '2026-12'], 'September 2025 began halfway: not compared');
+    const r = t.rows[0]; ok(r.total > 340); eq([r.cmpTotal, r.prevTotal, r.change], [83, 83, 0]); // 31 + 30 + 22 days in both years
+    eq(r.recentChange, 0 + r.recentChange); ok(Math.abs(r.recentChange) <= 3, 'last 3 whole months vs 3 before: ' + r.recentChange);
+  });
+  test('study trends: too little history gives no percentage at all', () => {
+    const one = C.studyTrends(steadyLab('2025-12-20', '2026-12-22', 1), [], '2026-12', 12, '2026-12-22');
+    eq([one.compared.length, one.rows[0].change, one.readyFrom], [0, null, '2027-03']);
+    const two = C.studyTrends(steadyLab('2025-11-01', '2026-12-22', 1), [], '2026-12', 12, '2026-12-22');
+    eq([two.compared.length, two.rows[0].change], [2, null], 'two months are not enough to call it a trend');
+    const young = C.studyTrends(steadyLab('2026-08-20', '2026-12-22', 1), [], '2026-12', 12, '2026-12-22');
+    eq(young.rows[0].recentChange, null, 'June-August is not whole: no "subiendo"');
+    const few = steadyLab('2025-01-01', '2026-12-22', 1).concat(['2025-03-01', '2026-03-01', '2026-04-01', '2026-05-01'].map((date, i) => order('R' + i, { date, tests: ['raro'] })));
+    eq(C.studyTrends(few, [], '2026-12', 12, '2026-12-22').rows.find(r => r.id === 'raro').change, null, '1 → 3 is not +200%');
+    eq(C.studyTrends([], [], '2026-12', 12, '2026-12-22').rows, []);
+  });
+  test('monthly report: an unfinished month is compared with the same days, a half first month with nothing', () => {
+    const o = steadyLab('2026-10-20', '2026-12-10', 2);
+    const dec = C.monthlyReport(o, [], [], [], '2026-12', '2026-12-10');
+    eq([dec.orders, dec.ordersChange, dec.revenueChange, dec.prevDays], [20, 0, 0, 10]);
+    const nov = C.monthlyReport(o, [], [], [], '2026-11', '2026-12-10');
+    eq([nov.orders, nov.ordersChange], [60, null], 'October began on the 20th');
+    eq(C.monthlyReport(o, [], [], [], '2026-12').ordersChange, -67, 'without a date it still compares whole months');
+  });
+  test('reminders are not offered to a patient who said no when signing', () => {
+    const seen = promo => [order('A', { patientName: 'Ana Ruiz', phone: '2281111111', date: '2025-12-20', consent: { at: '2025-12-20T10:00:00Z', how: 'pantalla', promo } })];
+    eq(C.followUps(seen(true), [], '2026-12-22').length, 1); eq(C.followUps(seen(undefined), [], '2026-12-22').length, 1);
+    eq(C.followUps(seen(false), [], '2026-12-22'), []);
+  });
+  test('a signature needs real ink, and is stored small', () => {
+    ok(!C.signatureOk([])); ok(!C.signatureOk([[500, 100]])); ok(!C.signatureOk([[500, 100, 510, 105]]), 'a tap or tiny line is not a signature');
+    const s = []; for (let i = 0; i < 400; i++) s.push(100 + i * 2, 150 + Math.round(80 * Math.sin(i / 20)));
+    ok(C.signatureOk([s])); const t = C.thinStroke(s); ok(t.length < s.length / 2, t.length + ' of ' + s.length); eq(t.slice(0, 2), s.slice(0, 2)); eq(t.slice(-2), s.slice(-2));
+  });
+  test('hours of fasting asked by the chosen studies', () => {
+    eq(['Ayuno 8 a 12 hrs', 'Ayuno 12 hrs estricto', 'No requiere ayuno', 'Sin ayuno estricto', 'No requiere ayuno estricto', 'Muestra reciente', ''].map(C.fastingHours), [8, 12, 0, 0, 0, 0, 0]);
+    eq(C.fastingHours('Sin menstruación; sin relaciones, duchas vaginales ni óvulos 48 hrs antes'), 0); eq(C.fastingHours('Ayuno 8 hrs, abstinencia 48h'), 8);
   });
 
   // ---------- v3.11: one phone for the whole family, cancellations, promotions, zones ----------

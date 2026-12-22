@@ -50,7 +50,11 @@ window.askTests = function (test, eq, ok) {
     eq(title('cuanto gaste este mes', /\$390/).list.length, 2); title('cuánto pagué de luz', /^\$90 de Luz/); title('cuantas biometrias hice este mes', /^2 veces/);
     title('cuantos pacientes nuevos tuve este mes', /^1 paciente nuevo$/); title('ganancia de noviembre', /Pérdida: −\$20/);
   });
-  test('ask: a month not over is compared with the same days of the month before', () => ok(ask('cuanto vendi este mes').lines.some(l => /68% más que noviembre de 2026 al mismo día \(21\)/.test(l))));
+  test('ask: a month not over is compared with the same days of the month before, but not with a half-recorded first month', () => {
+    const old = S(); old.orders.push({ id: 'A0', date: '2026-09-15', patientName: 'Luis Vega', phone: '2287778899', tests: ['bh'], total: 200, status: 'Completada' });
+    ok(A.answer('cuanto vendi este mes', old, { today: T, manual }).lines.some(l => /68% más que noviembre de 2026 al mismo día \(21\)/.test(l)));
+    ok(!ask('cuanto vendi este mes').lines.some(l => /más que/.test(l)), 'the lab began on November 10');
+  });
   test('ask: always says which period it used', () => ['cuanto vendi', 'estudios mas pedidos', 'cuanto gane', 'cuantos pacientes vinieron'].forEach(q => ok(/Periodo: diciembre de 2026/.test(ask(q).lines.join(' ')), q)));
   test('ask: periods', () => {
     const p = t => { const r = A.period(t, T); return r && [r.from, r.to]; };

@@ -46,6 +46,8 @@
     return m;
   }
 
+  F.modal = formModal;
+
   // ==================== 1. PAYMENTS + CAJA ====================
   // Paid-per-order map reused until the payments change (new array, new length, or any save).
   let paidCache = null;
@@ -67,9 +69,7 @@
     order.payTracked = true;
     if ($('pos-pid')?.value) order.pid = $('pos-pid').value;
     F.resetPerson();
-    const cb = $('pos-consent');
-    if (cb && cb.checked && !cb.dataset.prior) order.consent = { at: new Date().toISOString(), how: 'papel', by: meta.deviceCode };
-    if (cb) { cb.checked = false; delete cb.dataset.prior; $('pos-consent-box')?.classList.remove('ring-2', 'ring-amber-500'); setTimeout(F.updateConsentBox, 50); }
+    F.takeConsent(order);
     const raw = String($('pos-paid')?.value ?? '').trim();
     const amt = raw === '' ? order.total : Math.max(0, Math.min(order.total, Number(raw) || 0));
     if (amt > 0) addPayment(order.id, amt, $('pos-paymethod')?.value || 'Efectivo');
@@ -208,10 +208,11 @@
       row('new', 'No, es otra persona', 'Se guarda aparte: sus resultados no se mezclan.', !fits), () => {
         const v = (document.querySelector('input[name="fm-person"]:checked') || {}).value || 'new';
         box.value = v === 'new' ? C.randomId('per') : v.slice(4); box.dataset.decided = '1';
-        setTimeout(() => createOrder({ preventDefault() {} }), 0);
+        setTimeout(() => F.personThen(), 0);
       }, 'Continuar');
     return false;
   };
+  F.personThen = () => createOrder({ preventDefault() {} });
   F.resetPerson = function () { const b = $('pos-pid'); if (b) { b.value = ''; delete b.dataset.decided; } };
   F.showPatient = function (key, quiet) {
     selectedPatient = key;
@@ -241,7 +242,7 @@
           <p class="text-xs text-slate-500">${esc(C.ageText(p.age))} · ${esc(p.sex || 'Sexo sin registrar')} · ${C.phoneDigits(p.phone) ? 'WhatsApp ' + esc(p.phone) : '<span class="text-amber-700 font-semibold">Sin WhatsApp válido</span>'}</p>
           ${(() => { const k = F.knownClinical(p.visits); const bits = [k.bloodType && 'Sangre ' + k.bloodType, k.weight && k.weight + ' kg', k.height && k.height + ' cm', k.bmi && 'IMC ' + k.bmi, k.meds && 'Toma: ' + k.meds].filter(Boolean); return bits.length ? `<p class="text-xs text-slate-700">${esc(bits.join(' · '))}</p>` : ''; })()}
           <p class="text-xs text-slate-500">${p.visits.length} visita(s) · Total ${money(p.spent)}${owed > 0 ? ` · <strong class="text-rose-700">Debe ${money(owed)}</strong>` : ''}${p.colonia ? ` · Col. ${esc(p.colonia)}` : ''}</p>
-          ${F.familyLine(p)}${F.samePhoneLine(p)}${F.mixedPeopleWarning(p)}</div>
+          ${F.familyLine(p)}${F.consentLine(p)}${F.samePhoneLine(p)}${F.mixedPeopleWarning(p)}</div>
         <div class="flex gap-2 items-start"><button onclick="Features.historyPDF('${esc(p.key)}')" class="${BTN} bg-white border border-emerald-600 text-emerald-700"><i class="fa-solid fa-chart-line"></i> Historial PDF</button><button onclick="Features.newOrderFor('${esc(p.key)}')" class="${BTN} bg-brand-700 text-white"><i class="fa-solid fa-plus"></i> Nueva orden</button></div>
       </div>
       <h4 class="font-bold text-sm mt-4 mb-2">Tendencias</h4>
@@ -258,7 +259,7 @@
     const last = p.visits[0];
     switchTab('orders');
     $('pos-name').value = last.patientName || ''; $('pos-age').value = last.age || '';
-    $('pos-sex').value = last.sex || 'Femenino'; $('pos-phone').value = last.phone || '';
+    $('pos-sex').value = last.sex || ''; $('pos-phone').value = last.phone || '';
     if ($('pos-referral')) $('pos-referral').value = last.referral || '';
     if ($('pos-colonia')) $('pos-colonia').value = p.colonia || '';
     if ($('pos-cp')) $('pos-cp').value = (p.visits.find(o => o.cp) || {}).cp || '';
@@ -267,8 +268,8 @@
     const k = F.knownClinical(p.visits);
     $('pos-blood').value = k.bloodType || ''; $('pos-height').value = k.height || ''; $('pos-meds').value = k.meds || '';
     if (k.bloodType || k.height || k.meds) $('pos-clinical').open = true;
-    F.updateBMI();
-    showToast('Datos del paciente cargados. Elige los estudios.');
+    F.useReturning(key); F.updateBMI(); F.visitGo(1, true);
+    showToast('Datos cargados. Revíselos y toque Siguiente.');
   };
 
   // ==================== 2b. DATOS CLÍNICOS ====================
@@ -872,9 +873,10 @@
   // ==================== 9. REPORTE MENSUAL ====================
   const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   const monthName = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 15).toLocaleDateString('es-MX', { month: 'long', year: 'numeric' }); };
-  const chg = v => v == null ? '<span class="text-slate-500">sin datos del mes anterior</span>' : `<span class="${v >= 0 ? 'text-emerald-700' : 'text-rose-700'} font-semibold">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}%</span> vs mes anterior`;
+  const vsMonth = r => r.prevDays ? `vs mismos días del mes anterior (1 al ${r.prevDays})` : 'vs mes anterior';
+  const chg = (v, r) => v == null ? '<span class="text-slate-500">sin un mes anterior completo</span>' : `<span class="${v >= 0 ? 'text-emerald-700' : 'text-rose-700'} font-semibold">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}%</span> ${vsMonth(r)}`;
   const curMonth = () => ($('monthly-month') && $('monthly-month').value) || today().slice(0, 7);
-  const report = () => C.monthlyReport(state.orders, state.payments, state.catalog, state.inventory, curMonth());
+  const report = () => C.monthlyReport(state.orders, state.payments, state.catalog, state.inventory, curMonth(), today());
   function renderMonthly() {
     const el = $('monthly-report'); if (!el) return;
     const inp = $('monthly-month'); if (inp && !inp.value) inp.value = today().slice(0, 7);
@@ -886,8 +888,8 @@
     const marginPct = r.revenue ? Math.round(r.margin / r.revenue * 100) : 0;
     el.innerHTML = `
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        ${card('Ingresos', money(r.revenue), chg(r.revenueChange))}
-        ${card('Órdenes', r.orders, chg(r.ordersChange))}
+        ${card('Ingresos', money(r.revenue), chg(r.revenueChange, r))}
+        ${card('Órdenes', r.orders, chg(r.ordersChange, r))}
         ${card('Pacientes', r.patients, `${r.newPatients} nuevos · ${r.patients - r.newPatients} regresaron`)}
         ${card('Ticket promedio', money(r.avgTicket), `${r.homeDraws} a domicilio`)}
         ${card('Costo de insumos', money(r.cost), 'reactivo + tubo/frasco')}
@@ -919,7 +921,7 @@
     downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Reporte_${r.month}.csv`);
   };
   F.monthlyWhatsApp = function () {
-    const r = report(); const pct = v => v == null ? '' : ` (${v >= 0 ? '+' : ''}${v}% vs mes anterior)`;
+    const r = report(); const pct = v => v == null ? '' : ` (${v >= 0 ? '+' : ''}${v}% ${vsMonth(r)})`;
     const msg = `*Reporte ${monthName(r.month)}* — ${state.settings.labName}\nIngresos: ${money(r.revenue)}${pct(r.revenueChange)}\nÓrdenes: ${r.orders}${pct(r.ordersChange)}\nPacientes: ${r.patients} (${r.newPatients} nuevos)\nTicket promedio: ${money(r.avgTicket)}\nGanancia de estudios: ${money(r.margin)}\nGastos del local: ${money(C.expensesForMonth(state.expenses, r.month).total)}\nGanancia real: ${money(C.breakEven(r, C.expensesForMonth(state.expenses, r.month).total).realProfit)}\nPor cobrar: ${money(r.owed)}\nTop: ${r.topStudies.slice(0, 3).map(s => `${s.name} (${s.count})`).join(', ')}`;
     F.waOpen(state.settings.phone, msg, 'Teléfono del laboratorio');
   };
@@ -1462,7 +1464,7 @@
 
   // ==================== 18. TENDENCIAS DE ESTUDIOS ====================
   const trendsEnd = () => ($('trends-month') && $('trends-month').value) || today().slice(0, 7);
-  const trends = () => C.studyTrends(state.orders, state.catalog, trendsEnd(), 12);
+  const trends = () => C.studyTrends(state.orders, state.catalog, trendsEnd(), 12, today());
   const shortMonth = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 15).toLocaleDateString('es-MX', { month: 'short' }).replace('.', '') + (mo === 1 ? ` ${String(y).slice(2)}` : ''); };
   F.renderTrends = function () {
     const el = $('trends-report'); if (!el) return;
@@ -1472,7 +1474,8 @@
     const max = Math.max(1, ...t.rows.flatMap(r => r.counts));
     const cell = v => { const a = v / max; return `<td class="text-center text-xs px-1 py-1 ${a > 0.55 ? 'text-white font-bold' : 'text-slate-700'}" style="background:rgba(15,118,110,${v ? (0.08 + a * 0.85).toFixed(2) : 0})">${v || ''}</td>`; };
     const chg = v => v == null ? '<span class="text-slate-300">—</span>' : `<span class="${v > 0 ? 'text-emerald-700' : v < 0 ? 'text-rose-700' : 'text-slate-500'} font-semibold">${v > 0 ? '↑' : v < 0 ? '↓' : ''}${Math.abs(v)}%</span>`;
-    const hasPrev = t.rows.some(r => r.prevTotal);
+    const hasPrev = t.compared.length >= 3 && t.rows.some(r => r.change != null);
+    const span = l => l.length === 12 ? '12 meses' : `${shortMonth(l[0])} a ${shortMonth(l[l.length - 1])}`;
     const movers = t.rows.filter(r => r.recentChange != null && r.counts.slice(-6).reduce((a, b) => a + b, 0) >= 4);
     const up = movers.filter(r => r.recentChange >= 25).sort((a, b) => b.recentChange - a.recentChange).slice(0, 3);
     const down = movers.filter(r => r.recentChange <= -25).sort((a, b) => a.recentChange - b.recentChange).slice(0, 3);
@@ -1480,18 +1483,19 @@
     el.innerHTML = `
       <div class="flex flex-wrap gap-2 mb-3 text-xs">
         <span class="bg-slate-100 rounded-lg px-2 py-1">Mes con más estudios: <strong>${esc(monthName(busiest))}</strong> (${Math.max(...t.monthTotals)})</span>
-        ${up.length ? `<span class="bg-emerald-50 text-emerald-800 rounded-lg px-2 py-1">Subiendo (últimos 3 meses vs 3 anteriores): ${up.map(r => `<strong>${esc(r.name)}</strong> ${chg(r.recentChange)}`).join(', ')}</span>` : ''}
+        ${up.length ? `<span class="bg-emerald-50 text-emerald-800 rounded-lg px-2 py-1">Subiendo (últimos 3 meses completos contra los 3 anteriores): ${up.map(r => `<strong>${esc(r.name)}</strong> ${chg(r.recentChange)}`).join(', ')}</span>` : ''}
         ${down.length ? `<span class="bg-rose-50 text-rose-800 rounded-lg px-2 py-1">Bajando: ${down.map(r => `<strong>${esc(r.name)}</strong> ${chg(r.recentChange)}`).join(', ')}</span>` : ''}
       </div>
       <div class="overflow-x-auto"><table class="w-full text-sm whitespace-nowrap"><thead class="text-[11px] uppercase text-slate-500"><tr>
         <th class="text-left py-1 pr-2 sticky left-0 bg-white">Estudio</th>${t.months.map(m => `<th class="px-1 font-semibold">${esc(shortMonth(m))}</th>`).join('')}
-        <th class="px-2">Total</th><th class="px-2">Pico</th>${hasPrev ? '<th class="px-2">vs año anterior</th>' : ''}</tr></thead><tbody>
+        <th class="px-2">Total</th><th class="px-2">Pico</th>${hasPrev ? `<th class="px-2 normal-case">Contra el año pasado<br>(${esc(span(t.compared))})</th>` : ''}</tr></thead><tbody>
         ${t.rows.map(r => `<tr class="border-t border-slate-100"><td class="py-1 pr-2 text-xs font-medium text-slate-800 sticky left-0 bg-white max-w-[220px] truncate" title="${esc(r.name)}">${esc(r.name)}</td>
           ${r.counts.map(cell).join('')}<td class="text-center text-xs font-bold px-2">${r.total}</td><td class="text-center text-xs text-slate-500 px-2">${r.peak ? esc(shortMonth(r.peak)) : ''}</td>
-          ${hasPrev ? `<td class="text-center text-xs px-2">${chg(r.change)} <span class="text-[11px] text-slate-500">(${r.prevTotal})</span></td>` : ''}</tr>`).join('')}
+          ${hasPrev ? `<td class="text-center text-xs px-2">${r.change == null ? '<span class="text-slate-500">pocos datos</span>' : chg(r.change)} <span class="text-[11px] text-slate-500">(${r.prevTotal} → ${r.cmpTotal})</span></td>` : ''}</tr>`).join('')}
         <tr class="border-t-2 border-slate-300"><td class="py-1 pr-2 text-xs font-bold sticky left-0 bg-white">Todos</td>${t.monthTotals.map(v => `<td class="text-center text-xs font-bold">${v || ''}</td>`).join('')}<td class="text-center text-xs font-bold">${t.monthTotals.reduce((a, b) => a + b, 0)}</td><td></td>${hasPrev ? '<td></td>' : ''}</tr>
       </tbody></table></div>
-      ${hasPrev ? '' : '<p class="text-xs text-slate-500 mt-2">La comparación con el año anterior aparece cuando haya datos de hace más de 12 meses.</p>'}`;
+      <p class="text-xs text-slate-500 mt-2">${hasPrev ? `La comparación usa solo los meses registrados completos en los dos años${t.compared.includes(today().slice(0, 7)) ? ', y del mes en curso solo hasta el día de hoy' : ''}. Con menos de 10 estudios el año pasado no se muestra porcentaje.`
+        : t.readyFrom ? `La comparación con el año pasado aparece en ${esc(monthName(t.readyFrom))}, cuando haya 3 meses completos para comparar.` : ''}</p>`;
   };
   // ==================== PREGUNTAR (v3.21) ====================
   // Questions are answered by ask.js on this device. The conversation lives in memory only: closing or locking the app erases it.
@@ -1602,8 +1606,8 @@
   F.driftText = (c, d) => `<strong>${esc(c.analyte)} ${esc(c.level || '')}</strong> ${d.dir} poco a poco en las últimas ${d.runs} corridas. ${d.runsToLimit ? `Si sigue así, llega a ±2 DE en unas ${d.runsToLimit} corrida(s).` : 'Ya está en ±2 DE.'} Revise calibración, lote y reactivo.`;
   F.trendsCSV = function () {
     const t = trends();
-    const rows = [['Estudio', ...t.months, 'Total', 'Mismos meses año anterior', 'Cambio %', 'Pico'],
-      ...t.rows.map(r => [r.name, ...r.counts, r.total, r.prevTotal, r.change == null ? '' : r.change, r.peak || '']),
+    const rows = [['Estudio', ...t.months, 'Total', `Comparable este año${t.compared.length ? ` (${t.compared[0]} a ${t.compared[t.compared.length - 1]})` : ''}`, 'Mismos meses año anterior', 'Cambio %', 'Pico'],
+      ...t.rows.map(r => [r.name, ...r.counts, r.total, r.cmpTotal, r.prevTotal, r.change == null ? '' : r.change, r.peak || '']),
       ['Todos', ...t.monthTotals, t.monthTotals.reduce((a, b) => a + b, 0)]];
     downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Tendencias_${t.months[0]}_a_${t.months[11]}.csv`);
   };
@@ -1798,6 +1802,7 @@
   // ==================== 20. FAMILIAS Y PROMOCIONES EN LA ORDEN ====================
   let posFam = { familyId: '', relKey: '', label: '' };
   F.resetFamily = () => { posFam = { familyId: '', relKey: '', label: '' }; if ($('pos-family')) $('pos-family').value = ''; F.familyHint(); };
+  F.famState = v => { if (v) posFam = v; return posFam; };
   const newFamilyId = () => C.randomId('fam');
   F.linkFamily = function (key) {
     const p = C.groupPatients(state.orders).find(x => x.key === key); if (!p) return;
@@ -2477,60 +2482,40 @@
         doc.text(lines, 15, y += 4, { lineHeightFactor: 1.3 }); y += (lines.length - 1) * size * 0.46 + (gap || 1.5);
       };
       doc.setTextColor(25);
-      F.privacyText(S).split('\n').filter(t => t.trim()).forEach(t => para(t, 9, 1.8));
+      ((p.consent && p.consent.notice) || F.privacyText(S)).split('\n').filter(t => t.trim()).forEach(t => para(t, 9, 1.8));
       // ---- consent
       if (y > 175) { doc.addPage(); drawWatermark(doc); y = 20; }
       doc.setDrawColor(200); doc.setLineWidth(0.3); doc.line(15, y += 3, 200, y);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text('CONSENTIMIENTO', 15, y += 6);
       doc.setFont('helvetica', 'normal');
       const blank = '______________________________________';
-      para(`Yo, ${p.name || blank}, leí este aviso de privacidad y doy mi consentimiento expreso para que ${S.labName} use mis datos personales, incluidos mis datos de salud, para las finalidades necesarias descritas arriba.`, 9.5, 2);
+      const c = p.consent || {};
+      para(`Yo, ${c.relation ? `${c.signer}, ${c.relation} de ${p.name}` : p.name || blank}, leí este aviso de privacidad y doy mi consentimiento expreso para que ${S.labName} use mis datos personales, incluidos mis datos de salud, para las finalidades necesarias descritas arriba.`, 9.5, 2);
       doc.setFontSize(9.5); y += 4;
       doc.rect(15, y - 3, 3.5, 3.5); doc.text('Sí', 20, y); doc.rect(27, y - 3, 3.5, 3.5); doc.text('No', 32, y);
+      if (typeof c.promo === 'boolean') { doc.setFont('helvetica', 'bold'); doc.text('X', c.promo ? 15.7 : 27.7, y - 0.1); doc.setFont('helvetica', 'normal'); }
       doc.text(pdfText('acepto recibir recordatorios y promociones por WhatsApp (finalidad adicional).'), 40, y);
       const field = (label, value, x, w) => { doc.setTextColor(90); doc.setFontSize(8); doc.text(pdfText(label), x, y); doc.setTextColor(0); doc.setFontSize(10); doc.text(pdfText(value || ''), x, y + 5); doc.setDrawColor(150); doc.line(x, y + 6.2, x + w, y + 6.2); };
       y += 9; field('Nombre del paciente', p.name, 15, 110); field('Edad', p.age ? String(p.age) : '', 130, 20); field('Fecha', p.date, 155, 45);
       y += 12; field('Teléfono', p.phone, 15, 50); field('Estudios', (p.tests || []).join(', ').slice(0, 70), 70, 130);
-      y += 12; field('Si es menor de edad o no puede firmar: nombre y parentesco del padre, madre o tutor', '', 15, 185);
+      y += 12; field('Si es menor de edad o no puede firmar: nombre y parentesco del padre, madre o tutor', c.relation ? `${c.signer} (${c.relation})` : '', 15, 185);
       y = Math.max(y + 26, 238);
+      if (c.sig) { // the strokes she signed with, drawn as lines (1000 units = 52 mm)
+        doc.setDrawColor(20, 30, 90); doc.setLineWidth(0.5); doc.setLineCap('round');
+        const X = v => 31.5 + v * 0.052, Y = v => y - 26 + v * 0.052;
+        c.sig.forEach(s => { for (let i = 2; i < s.length; i += 2) doc.line(X(s[i - 2]), Y(s[i - 1]), X(s[i]), Y(s[i + 1])); });
+        doc.setLineCap('butt'); doc.setLineWidth(0.3);
+      }
       doc.setDrawColor(60); doc.line(20, y, 95, y); doc.line(120, y, 195, y);
       doc.setFontSize(8.5); doc.setTextColor(40);
       doc.text('Firma del paciente o tutor', 57.5, y + 4.5, { align: 'center' }); doc.text('Nombre y firma de quien recibe', 157.5, y + 4.5, { align: 'center' });
       doc.setFontSize(7.5); doc.setTextColor(120);
+      if (c.sig) doc.text(pdfText(`Firmado en pantalla el ${fmtDT(c.at)} en el equipo ${c.by || ''}.`), 107.5, 264, { align: 'center' });
       doc.text(pdfText('Original para el laboratorio: consérvelo con el expediente del paciente. Si el paciente lo pide, entréguele una copia.'), 107.5, 268, { align: 'center' });
       const who = String(p.name || 'en_blanco').replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/g, '_');
       openPDF(doc.output('blob'), `Consentimiento_${who}.pdf`);
     } catch (e) { showToast(e.message || 'No se pudo crear el formato.', 'error'); }
   };
-  F.consentForPOS = function () {
-    const v = id => ($(id)?.value || '').trim();
-    const d = new Date();
-    F.consentPDF({ name: C.tidyText(v('pos-name')), phone: v('pos-phone'), age: v('pos-age'),
-      date: `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`,
-      tests: state.posSelectedIds.map(id => (state.catalog.find(t => t.id === id) || {}).name).filter(Boolean) });
-  };
-  // Returning patient who already signed: no second signature needed.
-  F.updateConsentBox = function () {
-    const box = $('pos-consent'), note = $('pos-consent-note'); if (!box || !note) return;
-    const name = ($('pos-name')?.value || '').trim();
-    const prior = name ? C.consentFor(state.orders, C.patientKey({ patientName: name, phone: $('pos-phone')?.value || '', pid: $('pos-pid')?.value || '' })) : null;
-    if (prior) {
-      box.checked = true; box.dataset.prior = '1';
-      note.innerHTML = `<span class="text-emerald-700 font-semibold">Ya firmó el ${esc(String(prior.at).slice(0, 10).split('-').reverse().join('/'))}.</span> No hace falta otra firma.`;
-    } else {
-      if (box.dataset.prior) { box.checked = false; delete box.dataset.prior; }
-      note.textContent = 'Obligatorio la primera vez que viene (ley de protección de datos). Imprima el formato, que lo firme y marque esta casilla.';
-    }
-  };
-  /** createOrder() asks this before saving. */
-  F.consentReady = function () {
-    const box = $('pos-consent'); if (!box || box.checked) return true;
-    showToast('Falta el consentimiento firmado. Imprima el formato, que el paciente lo firme y marque la casilla.', 'warning');
-    $('pos-consent-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    $('pos-consent-box')?.classList.add('ring-2', 'ring-amber-500');
-    return false;
-  };
-
   // ==================== VERSIÓN ====================
   // The version this device is really running = the ?v= of the features.js it loaded (bumped every release).
   F.version = () => { const s = document.querySelector('script[src*="features.js"]'); const m = s && s.src.match(/[?&]v=([\d.]+)/); return m ? m[1] : '—'; };
@@ -2617,9 +2602,8 @@
   };
 
   F.init = function () {
-    F.updateBMI();
+    F.updateBMI(); F.visitInit();
     F.checkClock();
-    ['pos-phone', 'pos-name'].forEach(id => $(id)?.addEventListener('input', () => { F.resetPerson(); F.updateConsentBox(); })); F.updateConsentBox();
     F.checkUpdate(false);
     if (pinOn()) lock(); else armIdle();
     renderSettingsExtras();

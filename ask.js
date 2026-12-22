@@ -158,7 +158,8 @@
     const name = id => (cat.find(c => c.id === id) || {}).name || id;
     // Compare with the same number of days of the month before, so a month that is not over is not called "low".
     const versus = (p, f) => {
-      if (!p.month) return ''; const pm = monthAdd(p.month, -1), cut = p.month === m ? Math.min(Number(today.slice(8, 10)), Number(monthEnd(pm).slice(8, 10))) : 31;
+      if (!p.month) return ''; const pm = monthAdd(p.month, -1), start = C.firstFullMonth(live); if (!start || pm < start) return ''; // half-recorded first month: nothing fair to compare with
+      const cut = p.month === m ? Math.min(Number(today.slice(8, 10)), Number(monthEnd(pm).slice(8, 10))) : 31;
       const before = f({ from: pm + '-01', to: `${pm}-${String(cut).padStart(2, '0')}` }), now = f(p); if (!before) return '';
       const d = Math.round((now - before) / before * 100);
       return `${d === 0 ? 'Igual que' : d > 0 ? `${d}% más que` : `${-d}% menos que`} ${monthText(pm)}${p.month === m ? ` al mismo día (${cut})` : ''}.`;

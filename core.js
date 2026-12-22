@@ -560,14 +560,15 @@
   const weekday = d => new Date(d + 'T12:00:00Z').getUTCDay();
   function prevMonth(m) { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`; }
 
-  function monthlyReport(orders, payments, catalog, inventory, month) {
+  /** With `today`, the month in course is compared with the same days of the month before, and never with a half-recorded first month. */
+  function monthlyReport(orders, payments, catalog, inventory, month, today) {
     orders = (orders || []).filter(o => !isCancelled(o));
     const byId = new Map((catalog || []).map(t => [t.id, t]));
     const firstVisit = new Map();
     (orders || []).forEach(o => { const k = patientKey(o); if (!firstVisit.has(k) || (o.date || '') < firstVisit.get(k)) firstVisit.set(k, o.date || ''); });
     const paidMap = paidByOrder(payments);
-    const sum = m => {
-      const list = (orders || []).filter(o => (o.date || '').slice(0, 7) === m);
+    const sum = (m, maxDay) => {
+      const list = (orders || []).filter(o => (o.date || '').slice(0, 7) === m && (!maxDay || Number(o.date.slice(8, 10)) <= maxDay));
       const pts = new Set(list.map(patientKey));
       const studies = {}; let cost = 0;
       list.forEach(o => (o.tests || []).forEach(id => {
@@ -593,10 +594,12 @@
           .sort((a, b) => b.count - a.count || b.revenue - a.revenue)
       };
     };
-    const cur = sum(month), prev = sum(prevMonth(month));
+    const prevDays = today && today.slice(0, 7) === month ? Number(today.slice(8, 10)) : null, start = today ? firstFullMonth(orders) : '';
+    const cur = sum(month), prev = sum(prevMonth(month), prevDays), fair = !today || (start && prevMonth(month) >= start);
+    cur.prevDays = prevDays;
     cur.prev = { month: prev.month, revenue: prev.revenue, orders: prev.orders, patients: prev.patients };
-    cur.revenueChange = prev.revenue ? Math.round((cur.revenue - prev.revenue) / prev.revenue * 100) : null;
-    cur.ordersChange = prev.orders ? Math.round((cur.orders - prev.orders) / prev.orders * 100) : null;
+    cur.revenueChange = fair && prev.revenue ? Math.round((cur.revenue - prev.revenue) / prev.revenue * 100) : null;
+    cur.ordersChange = fair && prev.orders ? Math.round((cur.orders - prev.orders) / prev.orders * 100) : null;
     return cur;
   }
 
@@ -618,6 +621,7 @@
     const params = []; (catalog || []).forEach(t => (t.params || []).forEach(p => params.push(p)));
     const pByKey = new Map(params.map(p => [p.key, p]));
     return groupPatients(orders).map(pt => {
+      if ((newestConsent(pt.visits) || {}).promo === false) return null; // signed "no" to reminders
       const last = pt.visits[0];
       const days = daysBetween(last.date, today);
       const withResults = pt.visits.find(o => Object.values(o.results || {}).some(v => String(v || '').trim()));
@@ -682,10 +686,25 @@
   }
   /** The patient's newest privacy consent ({at, how, by}) from any of their orders, or null. Asked once per patient. */
   function consentFor(orders, key) {
-    let best = null;
-    (orders || []).forEach(o => { if (o.consent && o.consent.at && patientKey(o) === key && (!best || o.consent.at > best.at)) best = o.consent; });
-    return best;
+    return newestConsent((orders || []).filter(o => o.consent && patientKey(o) === key));
   }
+  function newestConsent(visits) {
+    let best = null; (visits || []).forEach(o => { if (o.consent && o.consent.at && (!best || o.consent.at > best.at)) best = o.consent; }); return best;
+  }
+  // Signature on screen: strokes [x,y,x,y…] on a 1000-wide pad, thinned so one takes about 1 KB instead of a picture.
+  function thinStroke(s) {
+    if (s.length <= 4) return s.slice();
+    const out = [s[0], s[1]];
+    for (let i = 2; i < s.length - 2; i += 2) if (Math.hypot(s[i] - out[out.length - 2], s[i + 1] - out[out.length - 1]) >= 7) out.push(s[i], s[i + 1]);
+    out.push(s[s.length - 2], s[s.length - 1]); return out;
+  }
+  function signatureOk(strokes) {
+    let len = 0, lo = Infinity, hi = -Infinity;
+    (strokes || []).forEach(s => { for (let i = 0; i < s.length; i += 2) { lo = Math.min(lo, s[i]); hi = Math.max(hi, s[i]); if (i) len += Math.hypot(s[i] - s[i - 2], s[i + 1] - s[i - 1]); } });
+    return len >= 200 && hi - lo >= 60;
+  }
+  /** Hours of fasting a study asks for ("Ayuno 8 a 12 hrs" → 8), 0 when it does not. */
+  const fastingHours = t => { const m = /^\s*ayuno\s+(?:de\s+)?(\d{1,2})/i.exec(String(t || '')); return m ? Number(m[1]) : 0; };
   const phone10 = o => { const p = String(o.phone || '').replace(/\D/g, '').slice(-10); return p.length === 10 ? p : ''; };
   /** Same patient (phone or normalized name), same day, at least one study in common = probably typed twice (e.g. PC + phone). */
   function findDuplicateOrders(orders) {
@@ -879,28 +898,47 @@
     return { dir: dir > 0 ? 'sube' : 'baja', perRun: Math.round(r.b * 100) / 100, now: Math.round(now * 10) / 10, runsToLimit, runs: n };
   }
 
-  /** Studies requested per month for the `months` months ending at endMonth (YYYY-MM), with the same months a year earlier. */
-  function studyTrends(orders, catalog, endMonth, months) {
+  /** First month recorded from (nearly) its beginning. Earlier or half-recorded months can't be compared with a whole one. */
+  function firstFullMonth(orders) {
+    let first = ''; (orders || []).forEach(o => { if (!isCancelled(o) && /^\d{4}-\d{2}-\d{2}/.test(o.date || '') && (!first || o.date < first)) first = o.date; });
+    return !first ? '' : Number(first.slice(8, 10)) <= 3 ? first.slice(0, 7) : nextMonth(first.slice(0, 7));
+  }
+  /**
+   * Studies requested per month for the `months` months ending at endMonth (YYYY-MM).
+   * The yearly change only uses months recorded in BOTH years (`compared`), and the month in course only up to the same day
+   * (needs `today`). Under 3 such months, or fewer than 10 studies last year, there is no percentage: it would be chance.
+   */
+  function studyTrends(orders, catalog, endMonth, months, today) {
     months = months || 12;
+    const start = firstFullMonth(orders), nowMonth = today ? today.slice(0, 7) : '', nowDay = today ? Number(today.slice(8, 10)) : 31;
     const list = []; let m = endMonth;
     for (let i = 0; i < months; i++) { list.unshift(m); m = prevMonth(m); }
     const yearBack = x => { let y = x; for (let i = 0; i < 12; i++) y = prevMonth(y); return y; };
     const idx = new Map(list.map((x, i) => [x, i])), prevIdx = new Map(list.map((x, i) => [yearBack(x), i]));
     const rows = new Map(), monthTotals = list.map(() => 0);
+    const seenBefore = list.map(() => 0); // orders a year earlier, per month
     const row = id => { if (!rows.has(id)) { const t = (catalog || []).find(c => c.id === id); rows.set(id, { id, name: t ? t.name : id, counts: list.map(() => 0), prevCounts: list.map(() => 0) }); } return rows.get(id); };
     (orders || []).filter(o => !isCancelled(o)).forEach(o => {
       const mo = String(o.date || '').slice(0, 7);
       if (idx.has(mo)) (o.tests || []).forEach(t => { row(t).counts[idx.get(mo)]++; monthTotals[idx.get(mo)]++; });
-      if (prevIdx.has(mo)) (o.tests || []).forEach(t => { row(t).prevCounts[prevIdx.get(mo)]++; });
+      if (prevIdx.has(mo)) {
+        const i = prevIdx.get(mo); if (list[i] === nowMonth && Number(String(o.date).slice(8, 10)) > nowDay) return;
+        seenBefore[i]++; (o.tests || []).forEach(t => { row(t).prevCounts[i]++; });
+      }
     });
+    const cmp = list.map((m, i) => i).filter(i => start && yearBack(list[i]) >= start && seenBefore[i] > 0 && !(nowMonth && list[i] > nowMonth));
+    const whole = list.filter(m => !nowMonth || m < nowMonth), idxOf = m => idx.get(m);
+    const lastM = whole.slice(-3), beforeM = whole.slice(-6, -3), canRecent = beforeM.length === 3 && start && beforeM[0] >= start;
+    const pct = (now, before) => Math.round((now - before) / before * 100), at = (arr, ix) => ix.reduce((a, i) => a + arr[i], 0);
     const out = Array.from(rows.values()).map(r => {
-      const total = r.counts.reduce((a, b) => a + b, 0), prevTotal = r.prevCounts.reduce((a, b) => a + b, 0);
+      const total = r.counts.reduce((a, b) => a + b, 0), prevTotal = at(r.prevCounts, cmp), cmpTotal = at(r.counts, cmp);
       const max = Math.max(...r.counts);
-      const last3 = r.counts.slice(-3).reduce((a, b) => a + b, 0), before3 = r.counts.slice(-6, -3).reduce((a, b) => a + b, 0);
-      return Object.assign(r, { total, prevTotal, change: prevTotal ? Math.round((total - prevTotal) / prevTotal * 100) : null,
-        peak: max > 0 ? list[r.counts.indexOf(max)] : null, recentChange: before3 ? Math.round((last3 - before3) / before3 * 100) : null });
-    }).filter(r => r.total || r.prevTotal).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
-    return { months: list, rows: out, monthTotals };
+      const last3 = canRecent ? at(r.counts, lastM.map(idxOf)) : 0, before3 = canRecent ? at(r.counts, beforeM.map(idxOf)) : 0;
+      return Object.assign(r, { total, prevTotal, cmpTotal, change: cmp.length >= 3 && prevTotal >= 10 ? pct(cmpTotal, prevTotal) : null,
+        peak: max > 0 ? list[r.counts.indexOf(max)] : null, recentChange: before3 >= 5 ? pct(last3, before3) : null });
+    }).filter(r => r.total || (cmp.length >= 3 && r.prevTotal)).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+    const readyFrom = start ? Array.from({ length: 14 }).reduce(m => nextMonth(m), start) : null; // third month with a year behind it
+    return { months: list, rows: out, monthTotals, compared: cmp.map(i => list[i]), readyFrom };
   }
 
   // ---------- v3.11: promotions, families, zones ----------
@@ -1106,7 +1144,7 @@
   const api = {
     SCHEMA_VERSION, COLLECTIONS, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
-    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, searchMatch, consentFor, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
+    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, clockBehind, searchMatch, consentFor, newestConsent, thinStroke, signatureOk, fastingHours, firstFullMonth, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
     studyCost, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
     findDuplicateOrders, linReg, autoForecast, weeklySeries, predictItem, realChange, recentChanges, studyPairs, qcDrift, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,

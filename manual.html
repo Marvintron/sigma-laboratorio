@@ -124,19 +124,31 @@
   </section>
 
   <section id="orden">
-    <h2>2. Registrar una orden</h2>
-    <ol>
-      <li><span class="menu">Nueva Orden</span>, o en el celular el botón redondo <span class="btn">+</span> de la barra de abajo.</li>
-      <li>Empiece por el <strong>WhatsApp a 10 dígitos</strong>. Si el paciente ya vino, aparece "Ya vino antes. ¿Es…?": tóquelo y se llenan nombre, edad, sexo y colonia de la última visita (revise la edad).</li>
-      <li>Si es nuevo: nombre, edad y sexo. Médico, código postal y familiar están en <strong>Más datos</strong>.</li>
-      <li><strong>Médico referente / origen</strong>: quién lo envió. Solo para sus reportes; <strong>no sale en el reporte del paciente</strong>.</li>
-      <li><strong>Datos clínicos</strong> (opcional): peso, talla (calcula el IMC), tipo de sangre, horas de ayuno, medicamentos, motivo y embarazo. Salen en el reporte, menos el motivo.</li>
-      <li>Toma a domicilio: marque <strong>¿Requiere Toma a Domicilio?</strong> y escriba dirección y nota de ayuno. El cargo se suma solo.</li>
-      <li>Elija los estudios (puede buscar por nombre).</li>
-      <li><strong>Pago</strong>: en <em>Pagado ahora</em> escriba cuánto dejó y la forma de pago. Vacío significa que pagó todo; si deja anticipo, el resto queda como <em>Debe</em>.</li>
-      <li><span class="btn">Registrar Orden y Descontar Stock</span>: crea el folio y descuenta tubos y frascos.</li>
-    </ol>
-    <div class="tip">Paciente que regresa: búsquelo en <span class="menu">Pacientes</span> y presione <span class="btn">Nueva orden</span>. Se llenan sus datos, tipo de sangre, talla y medicamentos; solo vuelva a pesarlo.</div>
+    <h2>2. Llega un paciente: registrar una orden</h2>
+    <p><span class="menu">Nueva Orden</span>, o en el celular el botón redondo <span class="btn">+</span>. La app la lleva en cuatro pasos y avisa si falta algo.</p>
+    <h3>Paso 1. Paciente</h3>
+    <ul>
+      <li>Empiece por el <strong>WhatsApp a 10 dígitos</strong>. Si ya vino, aparece "Ya vino antes. ¿Es…?": tóquelo y se llenan sus datos. Revise la edad.</li>
+      <li>Si es nuevo: nombre, edad y sexo. Médico, código postal y familiar están en <strong>Más datos</strong>. El médico referente es solo para sus reportes: no sale en el del paciente.</li>
+      <li><strong>Datos clínicos</strong> (opcional): peso, talla, tipo de sangre, medicamentos, motivo y embarazo. Salen en el reporte, menos el motivo.</li>
+    </ul>
+    <h3>Paso 2. Estudios</h3>
+    <ul>
+      <li>Busque el estudio por nombre y toque <strong>Enter</strong> para agregar el primero de la lista, o tóquelo. Los elegidos quedan arriba; tóquelos para quitarlos.</li>
+      <li><strong>Antes de tomar la muestra</strong> dice qué preparación piden. Escriba las horas sin comer: si son menos de las que se piden, la app lo avisa y usted decide.</li>
+      <li>Si es a domicilio, marque <strong>¿Requiere Toma a Domicilio?</strong> y escriba la dirección. El cargo se suma solo.</li>
+    </ul>
+    <h3>Paso 3. Firma</h3>
+    <p>Solo la primera vez que viene. Toque <span class="btn">Firmar en esta pantalla</span> y entréguele el equipo: revisa sus datos, lee el aviso, dice si acepta recordatorios y firma con el dedo. Vea <a href="#consentimiento">Aviso de privacidad y consentimiento</a>.</p>
+    <h3>Paso 4. Cobro</h3>
+    <ul>
+      <li>Revise el resumen. <strong>Cambiar</strong> regresa al paso que haga falta.</li>
+      <li>Toque <strong>Todo</strong> si pagó completo, <strong>Nada</strong> si paga después, o escriba el anticipo. Luego <span class="btn">Registrar</span>: se crea el folio y se descuentan tubos y frascos.</li>
+      <li>Al terminar, la app dice qué tubos preparar y ofrece <strong>Imprimir etiquetas</strong>, <strong>Enviar comprobante por WhatsApp</strong> y <strong>Siguiente paciente</strong>. El comprobante no menciona los estudios, por si el teléfono es de un familiar.</li>
+    </ul>
+    <div class="tip"><strong>¿La interrumpieron?</strong> Lo capturado se guarda en ese equipo hasta 12 horas, aunque se cierre la página. Al volver a <span class="menu">Nueva Orden</span> sigue donde se quedó. <strong>Vaciar</strong> lo borra.</div>
+    <p>Si prefiere ver todos los campos en una sola página, toque <strong>Ver todo junto</strong>. El equipo recuerda su elección.</p>
+    <div class="tip">Paciente que regresa: también puede buscarlo en <span class="menu">Pacientes</span> y tocar <span class="btn">Nueva orden</span>.</div>
   </section>
 
   <section id="resultados">
@@ -229,7 +241,7 @@
       <tr><td>PSA alto</td><td>6 meses</td></tr>
       <tr><td>Todo normal</td><td>1 año</td></tr>
     </table>
-    <p><span class="btn">Enviar</span> abre WhatsApp con un mensaje ya escrito para ese motivo y quita al paciente de la lista. <span class="btn">Listo</span> lo quita sin enviar. El número junto al menú son los pendientes.</p>
+    <p><span class="btn">Enviar</span> abre WhatsApp con un mensaje ya escrito para ese motivo y quita al paciente de la lista. <span class="btn">Listo</span> lo quita sin enviar. El número junto al menú son los pendientes. No aparecen los pacientes que pidieron no recibir recordatorios.</p>
   </section>
 
   <section id="catalogo">
@@ -363,12 +375,12 @@
   <section id="resumen">
     <h2>12. Resumen y reporte mensual</h2>
     <ul>
-      <li><strong>Reporte mensual</strong>: ingresos y órdenes contra el mes anterior, pacientes nuevos y que regresan, ticket promedio, tomas a domicilio, costo de insumos, <strong>ganancia estimada</strong>, cobrado, por cobrar y <strong>tiempo de entrega</strong> (horas promedio de la orden al resultado validado).</li>
+      <li><strong>Reporte mensual</strong>: ingresos y órdenes contra el mes anterior (si el mes no ha terminado, contra los mismos días), pacientes nuevos y que regresan, ticket promedio, tomas a domicilio, costo de insumos, <strong>ganancia estimada</strong>, cobrado, por cobrar y <strong>tiempo de entrega</strong> (horas promedio de la orden al resultado validado).</li>
       <li><strong>Estudios del mes</strong> con cantidad, ingreso, costo y ganancia, y los días de la semana con más trabajo.</li>
       <li><span class="btn">CSV</span> para Excel y <span class="btn">Enviarme el resumen</span> por WhatsApp.</li>
       <li><strong>Médico referente</strong>: pacientes e ingreso que trae cada médico o canal por mes.</li>
       <li><strong>Caducidad de insumos</strong> de los próximos 30 días.</li>
-      <li><strong>Tendencias de estudios (12 meses)</strong>: cuántas veces se pidió cada estudio cada mes; más oscuro = más pedidos. Muestra el mes con más trabajo, los estudios que suben o bajan (últimos 3 meses contra los 3 anteriores) y, cuando ya hay más de un año, la comparación con los mismos meses del año anterior. Cambie el último mes con el calendario; <span class="btn">CSV</span> la abre en Excel.</li>
+      <li><strong>Tendencias de estudios (12 meses)</strong>: cuántas veces se pidió cada estudio cada mes; más oscuro = más pedidos. Muestra el mes con más trabajo, los estudios que suben o bajan (últimos 3 meses completos contra los 3 anteriores). La comparación con el año pasado aparece cuando hay al menos 3 meses registrados completos en los dos años, y solo usa esos meses. Con menos de 10 estudios el año pasado dice "pocos datos" en lugar de un porcentaje. Cambie el último mes con el calendario; <span class="btn">CSV</span> la abre en Excel.</li>
     </ul>
   </section>
 
@@ -429,13 +441,21 @@
   <section id="consentimiento">
     <h3>Aviso de privacidad y consentimiento firmado</h3>
     <p>La ley de protección de datos pide que el paciente <strong>firme su consentimiento</strong> antes de usar sus datos de salud. Se pide <strong>una sola vez por paciente</strong>.</p>
+    <p>Antes de empezar, llene en <span class="menu">Configuración y Datos</span> el nombre, domicilio, teléfono y responsable sanitario del laboratorio. El aviso se arma con esos datos.</p>
+    <h3 id="firmar-pantalla">¿Cómo firma el paciente en la pantalla?</h3>
     <ol>
-      <li>Primero llene los datos del laboratorio en <span class="menu">Configuración y Datos</span>: nombre, domicilio, teléfono y responsable sanitario. El aviso se arma solo con esos datos.</li>
-      <li>En <span class="menu">Nueva orden</span>, con el nombre y teléfono escritos, toque <span class="btn">Imprimir formato con sus datos</span>. Sale una hoja con el aviso, los datos del paciente y las líneas para firmar.</li>
-      <li>Que el paciente (o su papá, mamá o tutor si es menor) firme. Guarde la hoja en su archivo.</li>
-      <li>Marque <strong>Firmó el aviso de privacidad</strong> y registre la orden. La app anota la fecha.</li>
+      <li>En el paso <strong>Firma</strong> toque <span class="btn">Firmar en esta pantalla</span> y entréguele el celular, la tableta o el mouse.</li>
+      <li>El paciente revisa sus datos, lee el aviso y elige Sí o No a los recordatorios.</li>
+      <li>Firma en el recuadro y toca <span class="btn">Acepto y firmo</span>. Si es menor de edad, firma su mamá, papá o tutor y se escribe su nombre y parentesco.</li>
     </ol>
-    <p>Si el paciente ya firmó antes, la casilla se marca sola y dice "Ya firmó el …". Sin la casilla marcada, la orden no se registra.</p>
+    <p>La firma queda guardada con la orden, junto con el texto exacto que leyó y la fecha. En <span class="menu">Pacientes</span>, <strong>Ver</strong> abre la hoja firmada para imprimirla o darle copia.</p>
+    <h3>¿Y si prefiere papel?</h3>
+    <p>Abra <strong>Prefiere firmar en papel</strong>, imprima el formato con sus datos, que lo firme, y marque <strong>Ya firmó el formato impreso</strong>. Guarde la hoja. Si marcó que no quiere recordatorios, indíquelo también.</p>
+    <h3>¿Y si es toma a domicilio y todavía no está el paciente?</h3>
+    <p>Marque <strong>Firmará cuando vayamos a la toma</strong>. La orden dice "Falta la firma" hasta que toque <span class="btn">Firmar ahora</span>, en Agenda a Domicilio o en la orden.</p>
+    <h3>¿Cómo dejo de mandarle recordatorios a un paciente?</h3>
+    <p>En <span class="menu">Pacientes</span>, junto a "Recordatorios", toque <strong>cambiar</strong>. Quien dijo que no, al firmar o después, no aparece en la lista de Recordatorios.</p>
+    <div class="warn">La ley acepta firma autógrafa, firma electrónica u otro mecanismo de autenticación. Pida a su abogado que confirme si la firma en pantalla le basta para su laboratorio. La prueba de VIH pide además su propio consentimiento informado; este formato no lo sustituye.</div>
     <p>Para tener hojas listas, en Configuración → datos sanitarios está <span class="btn">Imprimir formato en blanco</span>. Ahí también puede cambiar el texto del aviso. El texto sugerido es un punto de partida: revíselo con su abogado o contador.</p>
     <h3>Cobro al registrar</h3>
     <p>Antes de registrar, toque <strong>Todo</strong> si pagó completo, <strong>Nada</strong> si paga después, o escriba el anticipo. La app ya no da por pagado lo que se dejó en blanco.</p>

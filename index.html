@@ -60,6 +60,11 @@
     ::-webkit-scrollbar-track { background: #f1f5f9; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
     ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  /* Guided visit: only the current step is shown. "Ver todo junto" removes .guided. */
+    #pos-form.guided[data-cur="1"] [data-step]:not([data-step="1"]), #pos-form.guided[data-cur="2"] [data-step]:not([data-step="2"]),
+    #pos-form.guided[data-cur="3"] [data-step]:not([data-step="3"]), #pos-form.guided[data-cur="4"] [data-step]:not([data-step="4"]),
+    #pos-form:not(.guided) #pos-review { display: none; }
+    @media (max-width: 1023px) { #pos-form.guided:not([data-cur="4"]) #pos-summary { display: none; } }
   </style>
 </head>
 <body class="text-slate-800 antialiased selection:bg-teal-100 selection:text-teal-900">
@@ -294,7 +299,7 @@
     <div id="pos-sticky" class="hidden lg:hidden no-print fixed inset-x-0 z-20 px-3 pb-2" style="bottom:calc(64px + env(safe-area-inset-bottom))">
       <div class="bg-slate-900 text-white rounded-2xl shadow-xl flex items-center justify-between gap-3 pl-4 pr-2 py-2">
         <div class="leading-tight"><p id="pos-sticky-count" class="text-xs text-slate-300">Sin estudios</p><p id="pos-sticky-total" class="text-lg font-extrabold">$0</p></div>
-        <button type="submit" form="pos-form" class="bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-sm px-4 py-2.5 rounded-xl"><i class="fa-solid fa-check"></i> Registrar</button>
+        <div id="visit-nav-phone" class="flex items-center gap-2"></div>
       </div>
     </div>
     <div id="window-lock" class="hidden fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-6 no-print">
@@ -511,14 +516,15 @@
 
       <!-- ==================== TAB 2: NUEVA ORDEN (POS) ==================== -->
       <section id="tab-orders" class="tab-panel hidden space-y-6">
-        <form id="pos-form" onsubmit="createOrder(event)" class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+        <div id="visit-steps"></div>
+        <form id="pos-form" novalidate data-cur="1" onsubmit="createOrder(event)" class="guided grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
           <!-- Patient Info -->
           <div class="lg:col-span-2 bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-5">
-            <div>
+            <div data-step="1">
               <h3 class="font-bold text-slate-900 text-lg">Datos del Paciente</h3>
               <p class="text-xs text-slate-500">Empiece por el teléfono: si ya vino, la app llena sus datos.</p>
             </div>
-            <div class="grid grid-cols-2 gap-3 sm:gap-4">
+            <div data-step="1" class="grid grid-cols-2 gap-3 sm:gap-4">
               <div class="col-span-2 sm:col-span-1">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono / WhatsApp (10 dígitos) *</label>
                 <input id="pos-pid" type="hidden">
@@ -541,14 +547,10 @@
               <div class="">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Sexo *</label>
                 <select id="pos-sex" onchange="renderPOSCatalog()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600">
+                  <option value="">Elegir…</option>
                   <option value="Femenino">Femenino</option>
                   <option value="Masculino">Masculino</option>
                 </select>
-              </div>
-              <div id="pos-consent-box" class="col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <label class="flex items-start gap-2 text-sm text-slate-800 cursor-pointer"><input id="pos-consent" type="checkbox" class="mt-1 w-4 h-4" onchange="document.getElementById('pos-consent-box').classList.remove('ring-2','ring-amber-500')">
-                  <span><strong>Firmó el aviso de privacidad</strong><span id="pos-consent-note" class="block text-xs text-slate-600 mt-0.5"></span></span></label>
-                <button type="button" onclick="Features.consentForPOS()" class="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 border border-brand-700/30 bg-white px-3 py-1.5 rounded-lg"><i class="fa-solid fa-print"></i> Imprimir formato con sus datos</button>
               </div>
               <details id="pos-more" class="col-span-2 rounded-xl border border-slate-200 px-3 py-2">
                 <summary class="text-sm font-semibold text-slate-700 cursor-pointer select-none"><i class="fa-solid fa-plus-minus mr-1 text-brand-700"></i> Más datos <span class="font-normal text-slate-500">(médico, código postal, familiar)</span></summary>
@@ -578,13 +580,12 @@
               </details>
             </div>
 
-            <details id="pos-clinical" class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <details id="pos-clinical" data-step="1" class="p-4 rounded-xl bg-slate-50 border border-slate-200">
               <summary class="text-sm font-bold text-slate-800 cursor-pointer select-none"><i class="fa-solid fa-notes-medical mr-1 text-brand-700"></i> Datos clínicos (opcional, salen en el reporte)</summary>
               <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-3">
                 <label class="text-xs font-semibold text-slate-700">Peso (kg)<input id="pos-weight" type="number" min="1" max="300" step="0.1" inputmode="decimal" placeholder="70" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"></label>
                 <label class="text-xs font-semibold text-slate-700">Talla (cm)<input id="pos-height" type="number" min="30" max="230" step="1" inputmode="numeric" placeholder="160" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"></label>
                 <label class="text-xs font-semibold text-slate-700">Tipo de sangre<select id="pos-blood" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"><option value="">No sabe</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option></select></label>
-                <label class="text-xs font-semibold text-slate-700">Horas de ayuno<input id="pos-fasthours" type="number" min="0" max="48" step="0.5" inputmode="decimal" placeholder="8" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"></label>
                 <label class="text-xs font-semibold text-slate-700 col-span-2">Medicamentos actuales<input id="pos-meds" type="text" placeholder="Ej. Metformina 850 mg" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"></label>
                 <label class="text-xs font-semibold text-slate-700 col-span-2 sm:col-span-3">Diagnóstico / motivo del estudio<input id="pos-diagnosis" type="text" placeholder="Ej. Control de diabetes" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"></label>
                 <label id="pos-preg-wrap" class="flex items-center gap-2 text-xs font-semibold text-slate-700 col-span-2"><input id="pos-pregnant" type="checkbox" class="w-4 h-4 accent-teal-700"> Embarazada</label>
@@ -592,7 +593,24 @@
               <p id="pos-bmi" class="text-xs text-slate-500 pt-2"></p>
             </details>
 
-            <div class="p-4 rounded-xl bg-teal-50/70 border border-teal-200 space-y-3">
+            <div data-step="2">
+              <div class="flex items-center justify-between mb-3">
+                <h4 class="font-bold text-slate-900 text-sm">Selecciona los Estudios y Paquetes</h4>
+                <input id="pos-catalog-search" type="text" oninput="renderPOSCatalog()" placeholder="Buscar estudio..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600 w-36 sm:w-44">
+              </div>
+              <div id="pos-picked" class="flex flex-wrap gap-1.5 mb-3 empty:hidden"></div>
+              <div id="pos-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1"></div>
+            </div>
+
+            <div id="pos-prep" data-step="2" class="hidden rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
+              <p class="text-sm font-bold text-amber-950">Antes de tomar la muestra</p>
+              <ul id="pos-prep-list" class="text-xs text-slate-700 space-y-1"></ul>
+              <label id="pos-fast-wrap" class="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-800">¿Cuántas horas lleva sin comer?
+                <input id="pos-fasthours" type="number" min="0" max="48" step="0.5" inputmode="decimal" placeholder="8" oninput="Features.renderPrep()" class="w-20 px-3 py-1.5 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-600"></label>
+              <p id="pos-prep-warn" role="status" class="text-sm font-semibold text-amber-900 empty:hidden"></p>
+            </div>
+
+            <div data-step="2" class="p-4 rounded-xl bg-teal-50/70 border border-teal-200 space-y-3">
               <label class="flex items-center gap-2.5 cursor-pointer select-none">
                 <input id="pos-homedraw" type="checkbox" onchange="toggleHomeDrawFields()" class="w-4 h-4 accent-teal-700 rounded">
                 <span class="text-sm font-bold text-teal-950">¿Requiere Toma a Domicilio? (<span id="pos-homedraw-fee-badge">+$150 MXN</span>)</span>
@@ -603,17 +621,13 @@
               </div>
             </div>
 
-            <div>
-              <div class="flex items-center justify-between mb-3">
-                <h4 class="font-bold text-slate-900 text-sm">Selecciona los Estudios y Paquetes</h4>
-                <input id="pos-catalog-search" type="text" oninput="renderPOSCatalog()" placeholder="Buscar estudio..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-brand-600 w-36 sm:w-44">
-              </div>
-              <div id="pos-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1"></div>
-            </div>
+            <div id="pos-consent-box" data-step="3" class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"></div>
+            <div id="pos-review" data-step="4"></div>
+            <div id="visit-nav" class="hidden lg:flex justify-between gap-3 pt-2 border-t border-slate-100"></div>
           </div>
 
           <!-- Order Summary -->
-          <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm h-fit lg:sticky lg:top-20 space-y-4">
+          <div id="pos-summary" class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm h-fit lg:sticky lg:top-20 space-y-4">
             <h3 class="font-bold text-slate-900 text-lg">Resumen de la Orden</h3>
             <div id="pos-selected-summary" class="space-y-2 text-sm text-slate-600 min-h-[80px]">
               <p class="text-xs text-slate-500">Aún no has seleccionado estudios.</p>
@@ -640,7 +654,7 @@
                 <span id="pos-total" class="text-2xl font-extrabold text-brand-700">$0</span>
               </div>
             </div>
-            <div class="grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">
+            <div data-step="4" class="grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Pagado ahora (MXN) *</label>
                 <div class="flex gap-1.5 mb-1.5">
@@ -655,7 +669,7 @@
               </div>
               <p class="col-span-2 text-xs text-slate-600">Toque <strong>Todo</strong> si pagó completo, <strong>Nada</strong> si paga después, o escriba el anticipo. Lo que falte queda en "Caja y Cobranza".</p>
             </div>
-            <button type="submit" class="w-full bg-brand-700 hover:bg-brand-800 text-white font-bold py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+            <button type="submit" data-step="4" class="w-full bg-brand-700 hover:bg-brand-800 text-white font-bold py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2">
               <i class="fa-solid fa-check-circle"></i> Registrar Orden y Descontar Stock
             </button>
           </div>
@@ -1135,8 +1149,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.21.0"></script>
-  <script src="cloud.js?v=3.21.0"></script>
+  <script src="core.js?v=3.22.0"></script>
+  <script src="cloud.js?v=3.22.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -2123,6 +2137,7 @@
 
       const price = Features.posPrice(state.posSelectedIds, fee);
       if (subEl) subEl.textContent = formatMXN(subtotal);
+      Features.renderPrep(); Features.updateConsentBox();
       if (homeRow) homeRow.classList.toggle('hidden', !homeDraw);
       if (homeCostEl) homeCostEl.textContent = formatMXN(fee);
       document.getElementById('pos-discount-row')?.classList.toggle('hidden', !price.discount);
@@ -2134,6 +2149,7 @@
 
     function createOrder(e) {
       e.preventDefault();
+      if (!Features.visitCheck()) return; // data, studies and consent, taking her to the step that needs attention
       if (!state.posSelectedIds.length) {
         showToast('Selecciona al menos un estudio para registrar la orden.', 'warning');
         return;
@@ -2212,9 +2228,10 @@
       document.getElementById('pos-homedraw-fields')?.classList.add('hidden');
       saveState();
       renderAll();
-      showToast(`Orden ${id} registrada para ${patientName}.`);
+      Features.visitReset();
       switchTab('results');
       renderResultsWorkspace();
+      Features.visitDone(id);
     }
 
     function renderCatalogTable() {
@@ -2468,6 +2485,7 @@
           </div>
         </div>
         ${Features.cancelBanner(order)}
+        ${Features.consentBanner(order)}
         ${Features.criticalBanner(order)}
         ${sections}
         <div class="pt-4 border-t border-slate-100 flex flex-wrap gap-3 justify-end">
@@ -2588,6 +2606,7 @@
             <p class="font-bold text-slate-900">${esc(o.patientName)} (${esc(C.ageText(o.age))})</p>
             <p class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> ${esc(o.address || 'El Castillo, Xalapa')}</p>
             <p class="text-xs text-teal-700 font-medium"><i class="fa-solid fa-clock mr-1"></i> ${esc(o.fastingNote || 'Ayuno por confirmar')}</p>
+            ${Features.consentBanner(o)}
             <div class="pt-2 flex gap-2">
               <a href="#" onclick="event.preventDefault(); Features.waOpen(${esc(JSON.stringify(o.phone || ''))}, ${esc(JSON.stringify(msg))}, ${esc(JSON.stringify(o.patientName || ''))})" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 rounded-xl text-center transition"><i class="fa-brands fa-whatsapp mr-1"></i> Confirmar por WA</a>
               <button onclick="state.selectedOrderId='${o.id}'; switchTab('results'); renderResultsWorkspace();" class="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold hover:bg-slate-100">Resultados</button>
@@ -2890,8 +2909,9 @@
       }
     });
   </script>
-  <script src="ask.js?v=3.21.0"></script>
-  <script src="features.js?v=3.21.0"></script>
+  <script src="ask.js?v=3.22.0"></script>
+  <script src="features.js?v=3.22.0"></script>
+  <script src="visit.js?v=3.22.0"></script>
 </body>
 
 </html>
