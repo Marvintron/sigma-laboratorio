@@ -97,4 +97,11 @@ window.askTests = function (test, eq, ok) {
     const c = q('¿Cuántas cotizaciones vinieron?'); eq(c.intent, 'quotes'); ok(/1 de 2/.test(c.title), c.title);
     const t = q('¿Ya anoté la temperatura del refrigerador?'); eq(t.intent, 'log'); ok(t.list.some(x => /Refri 1/.test(x)), t.list); eq(q('¿Qué mantenimiento toca?').intent, 'log');
   });
+  test('ask: how busy a day is and free times', () => {
+    const s = S(); s.settings = Object.assign({}, s.settings, { closedDays: [0], agenda: { slot: 60, atOnce: 1, home: 60, open: '07:00', close: '11:00' } }); const C = window.IkalCore, t2 = C.plusDays(T, 1), wd = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    let d = t2; while (C.closedDays(s.settings).includes(new Date(d + 'T12:00:00Z').getUTCDay())) d = C.plusDays(d, 1);
+    s.appointments = [{ id: 'a', name: 'Ana', date: d, time: '08:00', status: 'cita' }]; const q = x => A.answer(x, s, { today: T, manual: [] }), name = wd[new Date(d + 'T12:00:00Z').getUTCDay()];
+    const r = q(`¿Hay espacio el ${name}?`); eq(r.intent, 'busy'); ok(/3 horas? libres|3 horarios libres/.test(r.title), r.title); ok(r.lines.join(' ').includes('07:00, 09:00, 10:00'), r.lines);
+    eq(q('¿Qué tan ocupado está el lunes?').intent, 'busy'); eq(q('¿Está lleno mañana?').intent, 'busy'); ok(/cerrado|no abre/i.test(q('¿Hay lugar el domingo?').title));
+  });
 };

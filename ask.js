@@ -61,6 +61,7 @@
     ['forecast', /\b(pronostic\w*|predic\w*|proyecc\w*|se esperan?|espero|voy a (tener|vender)|va a haber|habra|proxim[oa]s? (mes|semanas?|30 dias)|mes que (viene|entra))\b/],
     ['buy', /\b(comprar|compro|compras|surtir|resurt\w*|reabastec\w*|encargar|pedir(le)?|pedido al proveedor|proveedor)\b/],
     ['late', /\b(atrasad\w*|a tiempo|demor\w*|retras\w*|fuera de (la )?meta)\b|tard\w* (mas )?en (entregar|salir)/],
+    ['busy', /\b(ocupad[oa]s?|disponib\w*|huecos?|hay (espacios?|lugar(es)?)|espacios? libres?|horas? libres?|horarios? libres?|llen[oa]|saturad[oa])\b/],
     ['appts', /\b(citas?|agendad[oa]s?|en espera|sala de espera)\b/],
     ['pending', /\b(pendientes?|atrasad\w*|sin resultados?)\b|por (entregar|capturar)|falta\w* (de |por )?(entregar|capturar|resultad)|resultados? .*falta/],
     ['fasting', /\b(ayun\w*|preparacion|prepararse|indicaciones)\b/],
@@ -84,7 +85,7 @@
     ['orders', /\b(ordenes|orden|estudios?|pruebas?|analisis|cuant[oa]s)\b/]
   ];
   // One wrong, missing or swapped letter in a long word is corrected, but only toward a word the assistant knows.
-  const VOCAB = 'cotizaciones empresas temperatura mantenimiento vendido vendimos ventas ingresos ganancia ganancias ordenes estudios pacientes nuevos medicos doctores colonias gastos comprar inventario pendientes resultados recordatorios adeudos deben caduca caducan precio precios cuesta ayuno rango rangos calidad domicilio pasado semana ultimos ultima visita cobrado transferencia efectivo cuanto cuanta cuantos cuantas'.split(' ').concat(MONTHS);
+  const VOCAB = 'ocupado disponible cotizaciones empresas temperatura mantenimiento vendido vendimos ventas ingresos ganancia ganancias ordenes estudios pacientes nuevos medicos doctores colonias gastos comprar inventario pendientes resultados recordatorios adeudos deben caduca caducan precio precios cuesta ayuno rango rangos calidad domicilio pasado semana ultimos ultima visita cobrado transferencia efectivo cuanto cuanta cuantos cuantas'.split(' ').concat(MONTHS);
   function near(a, b) {
     if (a === b) return true; if (Math.abs(a.length - b.length) > 1) return false;
     let i = 0; while (i < a.length && a[i] === b[i]) i++;
@@ -237,6 +238,13 @@
       late() {
         const S = state.settings, l = live.filter(x => C.isLate(x, cat, S, today)).sort((a, b) => (a.date || '').localeCompare(b.date || '')), p = P(thisMonth), d = C.deliveryStats(live, cat, S, p.from, p.to), worst = d.studies.filter(s => s.late)[0];
         return out({ title: l.length ? `${many(l.length, 'orden pasó', 'órdenes pasaron')} de la meta de entrega` : 'Ninguna orden pasa de la meta', lines: [d.pct == null ? '' : `Periodo: ${p.label}. ${d.onTime} de ${d.done} entregadas a tiempo (${d.pct}%).`, worst ? `El estudio que más se retrasa: ${worst.name} (${worst.late} de ${worst.count}).` : '', d.reasons.length ? `Motivo más común: ${d.reasons[0][0]}.` : ''], list: l.slice(0, 8).map(x => `${x.patientName}, ${x.id}: era para el ${dayText(C.dueDate(x, cat, S))}`), note: 'Es una meta interna. El paciente no la ve.', go: { tab: 'results', label: 'Ver órdenes' } });
+      },
+      busy() {
+        const W = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'], w = W.findIndex(d => t.split(' ').includes(d)), now = new Date(today + 'T12:00:00Z').getUTCDay();
+        const d = /pasado manana/.test(t) ? addDays(today, 2) : /\bmanana\b/.test(t) ? addDays(today, 1) : w >= 0 ? addDays(today, (w - now + 7) % 7) : today, S = state.settings, L = C.dayLoad(state.appointments, S, d), go = { tab: 'agenda', label: 'Ver Citas y espera' };
+        if (!L.open || L.blocked) return out({ title: `El ${dayText(d)} no abre`, lines: L.blocked ? [`Bloqueado: ${L.blocks.map(b => b.name).join(', ')}.`] : [], go });
+        const f = C.freeTimes(state.appointments, S, d, { after: d === today ? o.now || '' : '' });
+        return out({ title: f.length ? `${many(f.length, 'horario libre', 'horarios libres')}` : 'Sin horarios libres', lines: [`${dayText(d)}: ${many(L.count, 'cita')}, ${L.pct}% ocupado.`, f.length ? `Libres: ${f.slice(0, 8).join(', ')}${f.length > 8 ? '…' : ''}.` : ''].filter(Boolean), go });
       },
       appts() {
         const tomorrow = /manana/.test(t), g = C.agenda(state.appointments, tomorrow ? addDays(today, 1) : today), rem = C.toRemind(state.appointments, today, C.closedDays(state.settings)).length;

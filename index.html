@@ -1202,8 +1202,8 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.27.0"></script>
-  <script src="cloud.js?v=3.27.0"></script>
+  <script src="core.js?v=3.28.0"></script>
+  <script src="cloud.js?v=3.28.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
@@ -2666,7 +2666,7 @@
         .sort((a, b) => (isOpen(b) - isOpen(a)) || (b.date || '').localeCompare(a.date || ''));
       const el = document.getElementById('homedraws-list');
       el.innerHTML = (list.length ? '' : '<p class="text-sm text-slate-500">No hay tomas a domicilio pendientes ni recientes.</p>') + list.map(o => {
-        const msg = `Hola *${o.patientName}*, le confirmamos su *toma de muestras a domicilio* de *${state.settings.labName}*. Por favor mantener ayuno indicado.`;
+        const when = Features.visitWhen(o), msg = `Hola *${o.patientName}*, le confirmamos su *toma de muestras a domicilio* de *${state.settings.labName}*${when ? `, ${when}` : ''}. Por favor mantener ayuno indicado.`;
         return `
           <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 space-y-2">
             <div class="flex justify-between items-center">
@@ -2676,6 +2676,7 @@
             <p class="font-bold text-slate-900">${esc(o.patientName)} (${esc(C.ageText(o.age))})</p>
             <p class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> ${esc(o.address || 'El Castillo, Xalapa')}</p>
             <p class="text-xs text-teal-700 font-medium"><i class="fa-solid fa-clock mr-1"></i> ${esc(o.fastingNote || 'Ayuno por confirmar')}</p>
+            ${isOpen(o) ? `<p class="text-sm">${when ? `<strong>${esc(when)}</strong>` : 'Sin hora en el calendario.'} <button type="button" class="underline font-semibold text-brand-700 py-1" onclick="Features.visitHour('${esc(o.id)}')">${when ? 'Cambiar' : 'Poner hora'}</button></p>` : ''}
             ${Features.consentBanner(o)}
             <div class="pt-2 flex gap-2">
               <a href="#" onclick="event.preventDefault(); Features.waOpen(${esc(JSON.stringify(o.phone || ''))}, ${esc(JSON.stringify(msg))}, ${esc(JSON.stringify(o.patientName || ''))})" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 rounded-xl text-center transition"><i class="fa-brands fa-whatsapp mr-1"></i> Confirmar por WA</a>
@@ -2974,11 +2975,12 @@
       }
     });
   </script>
-  <script src="ask.js?v=3.27.0"></script>
-  <script src="features.js?v=3.27.0"></script>
-  <script src="visit.js?v=3.27.0"></script>
-  <script src="desk.js?v=3.27.0"></script>
-  <script src="biz.js?v=3.27.0"></script>
+  <script src="ask.js?v=3.28.0"></script>
+  <script src="features.js?v=3.28.0"></script>
+  <script src="visit.js?v=3.28.0"></script>
+  <script src="desk.js?v=3.28.0"></script>
+  <script src="biz.js?v=3.28.0"></script>
+  <script src="calendar.js?v=3.28.0"></script>
   <script>
     // Weak internet can drop one of the files. Half an app looks fine but its buttons do nothing: retry once, then say so.
     // Inline styles on purpose: the style sheet may be what is missing.
@@ -2991,7 +2993,7 @@
       document.body.appendChild(d); d.querySelector('button').focus();
     }
     (() => {
-      const F = window.Features || {}, ok = window.IkalCore && window.IkalCloud && window.SigmaAsk && F.init && F.visitGo && F.renderDesk && F.renderBiz;
+      const F = window.Features || {}, ok = window.IkalCore && window.IkalCloud && window.SigmaAsk && F.init && F.visitGo && F.renderDesk && F.renderBiz && F.calendarHTML;
       let tried = false; try { tried = !!sessionStorage.getItem('sigma_retry'); if (ok) sessionStorage.removeItem('sigma_retry'); else sessionStorage.setItem('sigma_retry', '1'); } catch (e) { tried = true; }
       if (ok) return;
       window.__incomplete = true;

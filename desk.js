@@ -49,18 +49,19 @@
     const miss = lostSheets(), rem = toRemind();
     el.innerHTML = `<div class="grid grid-cols-2 lg:flex gap-2"><button type="button" class="${MAIN}" onclick="Features.waitAdd()"><i class="fa-solid fa-user-plus mr-1"></i> Anotar en espera</button><button type="button" class="${SOFT}" onclick="Features.apptNew()"><i class="fa-solid fa-calendar-plus mr-1"></i> Nueva cita</button>
         <button type="button" class="${SOFT}" onclick="Features.sheetPrint()"><i class="fa-solid fa-print mr-1"></i> Imprimir hojas</button><button type="button" class="${SOFT}" onclick="Features.sheetStart()"><i class="fa-solid fa-keyboard mr-1"></i> Capturar hojas</button></div>
+      ${F.calendarHTML()}
       ${miss.length ? `<section class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><p class="font-bold">${plural(miss.length, 'hoja')} sin capturar</p><p class="text-xs mb-2">Hay números más altos ya capturados. Búsquelas, o marque las que no se usaron.</p><div class="flex flex-wrap gap-2">${miss.slice(0, 12).map(x => `<span class="inline-flex items-center gap-2 bg-white border border-amber-300 rounded-lg pl-3 pr-1 py-1 font-mono text-xs">${esc(x)}<button type="button" class="font-sans underline px-2 py-1" onclick="Features.sheetUnused('${esc(x)}')">no se usó</button></span>`).join('')}</div></section>` : ''}
       ${C.repeatedSheets(state.orders).slice(0, 5).map(g => `<section class="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-950"><p class="font-bold">La hoja ${esc(g[0].sheet)} está en ${g.length} órdenes</p><p class="text-xs mb-2">Si es la misma persona, cancele la orden que sobra. Si son dos pacientes, dé número nuevo a uno y corrija su hoja y sus tubos.</p><ul class="space-y-2">${g.map((o, i) => `<li class="flex flex-wrap items-center gap-2"><span>${esc(o.patientName)}, ${esc(o.id)}</span>${i ? `<button type="button" class="${SOFT} !px-3 !py-1.5 !text-xs" onclick="Features.sheetSplit('${esc(o.id)}')">Dar número nuevo</button>` : ''}</li>`).join('')}</ul></section>`).join('')}
       ${block('Recordar hoy', 'Citas del siguiente día que abre. El mensaje dice desde qué hora no comer y no menciona los estudios.', rem, 'remind')}
       ${block('En espera', '', g.waiting, 'wait', 'Nadie en espera.')}
       ${block(`Citas de hoy, ${dayText(today())}`, '', g.appts, 'today', 'Ninguna cita por atender.')}
-      ${block('Quedaron pendientes', 'De días anteriores.', g.missed, 'missed')}
+      ${block('Quedaron pendientes', 'De días anteriores.', g.missed.filter(a => !(a.forOrder && (order(a.forOrder) || {}).status === 'Completado')), 'missed')}
       ${block('Próximas citas', '', g.next.filter(a => !rem.includes(a)), 'next')}
       ${past.length ? `<p class="text-xs text-slate-600 px-1">Últimos 30 días: ${plural(past.length, 'cita')}, ${plural(no, 'no vino', 'no vinieron')}.</p>` : ''}`;
   };
   /** One line on the home screen, only when there is something to do. */
   F.deskStrip = function () {
-    const g = C.agenda(appts(), today()), r = toRemind().length, parts = [g.waiting.length && `${g.waiting.length} en espera`, g.appts.length && plural(g.appts.length, 'cita') + ' hoy', r && plural(r, 'recordatorio') + ' por enviar'].filter(Boolean);
+    const g = C.agenda(appts(), today()), r = toRemind().length, parts = [g.waiting.length && `${g.waiting.length} en espera`, g.appts.length && plural(g.appts.length, 'cita') + ' hoy', r && plural(r, 'recordatorio') + ' por enviar', F.calLine()].filter(Boolean);
     return parts.length ? `<button type="button" onclick="switchTab('agenda')" class="w-full text-left text-sm rounded-xl bg-teal-50 border border-teal-200 text-teal-950 px-3 py-2"><i class="fa-solid fa-calendar-day"></i> ${parts.join(' · ')} · <span class="underline font-semibold">ver</span></button>` : '';
   };
 
@@ -75,9 +76,11 @@
     $('ap-name').focus();
   };
   function apptForm(title, a, onSave) {
-    const picked = new Set(a.tests || []);
+    const picked = new Set(a.tests || []); let sure = ''; // a full hour is allowed, but only after she says so
+    const slot = () => ({ id: a.id, date: val('ap-date'), time: val('ap-time'), mins: Number(val('ap-mins')), home: $('ap-home').checked, keep: !!a.id && val('ap-date') === a.date && val('ap-time') === a.time });
     F.modal(title, `<div class="space-y-3">${field('Nombre', `<input id="ap-name" type="text" autocomplete="off" value="${esc(a.name || '')}" class="${INP}">`)}${field('WhatsApp', `<input id="ap-phone" type="tel" inputmode="numeric" autocomplete="off" value="${esc(a.phone || '')}" class="${INP}">`)}
-      <div class="grid grid-cols-2 gap-3">${field('Día', `<input id="ap-date" type="date" min="${today()}" value="${esc(a.date || C.addWorkdays(today(), 1, C.closedDays(S())))}" class="${INP}">`)}${field('Hora', `<input id="ap-time" type="time" step="300" value="${esc(a.time || '')}" class="${INP}">`)}</div>
+      <label class="flex items-center gap-2 text-sm font-semibold"><input id="ap-home" type="checkbox" class="w-4 h-4" ${a.home ? 'checked' : ''}> Es toma a domicilio</label><div id="ap-where" class="${a.home ? '' : 'hidden'}">${field('Dirección', `<input id="ap-address" type="text" autocomplete="off" value="${esc(a.address || '')}" class="${INP}">`)}</div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">${field('Día', `<input id="ap-date" type="date" min="${today()}" value="${esc(a.date || C.addWorkdays(today(), 1, C.closedDays(S())))}" class="${INP}">`)}${field('Hora', `<input id="ap-time" type="time" step="300" value="${esc(a.time || '')}" class="${INP}">`)}${field('Duración', `<select id="ap-mins" class="${INP}">${F.minsOptions(C.apptMins(a, C.agendaRules(S())))}</select>`)}</div><div id="ap-free"></div>
       <details ${picked.size ? '' : 'open'}><summary class="cursor-pointer text-sm font-semibold text-slate-800">Estudios <span id="ap-count" class="font-normal text-slate-600"></span></summary><input id="ap-find" type="search" placeholder="Buscar estudio" aria-label="Buscar estudio" class="${INP}">
         <div id="ap-tests" class="mt-2 max-h-40 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">${cat().filter(t => !t.archived).map(t => `<label data-n="${esc(C.normName(t.name))}" class="flex items-center gap-2 px-3 py-2 text-sm"><input type="checkbox" value="${esc(t.id)}" class="w-4 h-4" ${picked.has(t.id) ? 'checked' : ''}> ${esc(t.name)}</label>`).join('')}</div></details>
       ${field('Nota (opcional)', `<input id="ap-note" type="text" maxlength="200" value="${esc(a.note || '')}" class="${INP}">`)}<p id="ap-prep" class="text-sm text-slate-700 empty:hidden"></p></div>`, () => {
@@ -85,26 +88,30 @@
       if (!name) { showToast('Escriba el nombre.', 'warning'); return false; }
       if (val('ap-phone') && !phone) { showToast('El teléfono debe tener 10 dígitos. Si no lo tiene, déjelo vacío.', 'warning'); return false; }
       if (!date || date < today()) { showToast('Elija el día de la cita, de hoy en adelante.', 'warning'); return false; }
-      return onSave({ name, phone, date, time: val('ap-time'), note: val('ap-note'), tests: [...picked] });
+      const x = slot(), why = F.slotWhy(x);
+      if (why && sure !== x.date + x.time + x.mins) { openConfirmModal('¿Agendar de todos modos?', why, () => { sure = x.date + x.time + x.mins; $('fm-save').click(); }, 'Sí, agendar'); return false; }
+      return onSave({ name, phone, date, time: x.time, mins: x.mins, home: x.home, address: x.home ? val('ap-address') : '', note: val('ap-note'), tests: [...picked] });
     }, 'Guardar cita');
     const hint = () => {
-      const x = { tests: [...picked], date: val('ap-date'), time: val('ap-time') }, h = need(x), f = C.fastFrom(x.date, x.time, h), extra = others(x), shut = C.closedDays(S()).includes(new Date(x.date + 'T12:00:00').getDay());
+      const x = { tests: [...picked], date: val('ap-date'), time: val('ap-time') }, h = need(x), f = C.fastFrom(x.date, x.time, h), extra = others(x);
       $('ap-count').textContent = picked.size ? `(${picked.size})` : '';
-      $('ap-prep').textContent = [shut ? 'Ese día está marcado como cerrado.' : '', h ? (f ? `Ayuno de ${h} horas: sin comer desde las ${f.time} del ${dayText(f.date)}.` : `Ayuno de ${h} horas. Ponga la hora para calcular desde cuándo.`) : '', extra.length ? `Dígale también: ${extra.join('; ')}.` : ''].filter(Boolean).join(' ');
+      $('ap-prep').textContent = [h ? (f ? `Ayuno de ${h} horas: sin comer desde las ${f.time} del ${dayText(f.date)}.` : `Ayuno de ${h} horas. Ponga la hora para calcular desde cuándo.`) : '', extra.length ? `Dígale también: ${extra.join('; ')}.` : ''].filter(Boolean).join(' ');
     };
     $('ap-tests').addEventListener('change', e => { if (e.target.checked) picked.add(e.target.value); else picked.delete(e.target.value); hint(); });
     $('ap-find').addEventListener('input', () => { const q = C.normName(val('ap-find')); $('ap-tests').querySelectorAll('label').forEach(l => l.classList.toggle('hidden', !l.dataset.n.includes(q))); });
-    ['ap-date', 'ap-time'].forEach(id => $(id).addEventListener('input', hint)); hint();
+    const free = () => { F.freePanel($('ap-free'), slot(), (d, t) => { $('ap-date').value = d; $('ap-time').value = t; hint(); free(); }); };
+    $('ap-home').onchange = () => { const r = C.agendaRules(S()), on = $('ap-home').checked; $('ap-where').classList.toggle('hidden', !on); $('ap-mins').innerHTML = F.minsOptions(on ? r.home : r.slot); free(); };
+    $('ap-mins').onchange = free; ['ap-date', 'ap-time'].forEach(id => $(id).addEventListener('input', () => { hint(); free(); })); hint(); free();
   }
   const saved = d => `Cita de ${d.name}: ${dayText(d.date)}${d.time ? ` a las ${d.time}` : ''}.`;
-  F.apptNew = pre => apptForm('Nueva cita', pre || {}, d => { appts().push(Object.assign({ id: C.randomId('cit'), status: 'cita', createdAt: new Date().toISOString() }, d, pre && pre.quoteId ? { quoteId: pre.quoteId } : {})); done(saved(d)); });
+  F.apptNew = pre => apptForm('Nueva cita', pre || {}, d => { appts().push(Object.assign({ id: C.randomId('cit'), status: 'cita', createdAt: new Date().toISOString() }, d, pre && pre.quoteId ? { quoteId: pre.quoteId } : {}, pre && pre.forOrder ? { forOrder: pre.forOrder } : {})); done(saved(d)); });
   F.apptEdit = id => {
     const a = appt(id); if (!a) return;
     apptForm('Cambiar cita', a.date < today() ? Object.assign({}, a, { date: '' }) : a, d => {
       const now = appt(id); if (!now) return;
       if (d.date !== now.date || d.time !== now.time) delete now.remindedAt;
       if (d.date !== today()) { now.status = 'cita'; delete now.arrivedAt; delete now.walkin; }
-      Object.assign(now, d); if (now.draft) { now.draft.tests = d.tests.slice(); Object.assign(now.draft.v, { 'pos-name': d.name, 'pos-phone': d.phone }); }
+      Object.assign(now, d); if (now.draft) { now.draft.tests = d.tests.slice(); now.draft.home = d.home; Object.assign(now.draft.v, { 'pos-name': d.name, 'pos-phone': d.phone, 'pos-address': d.address }); }
       done(saved(d));
     });
     const c = document.createElement('button'); c.type = 'button'; c.className = 'text-sm font-semibold text-rose-700 underline py-2'; c.textContent = 'Cancelar esta cita'; c.onclick = () => { $('fm-cancel').click(); end(id, 'cancelada', 'Cita cancelada.'); }; $('fm-body').appendChild(c);
@@ -122,10 +129,11 @@
     if (ok && toRemind().some(x => x.id === id)) { a.remindedAt = new Date().toISOString(); done(); }
   };
   F.attend = function (id) {
-    const a = appt(id); if (!a) return;
+    const a = appt(id); if (!a) return; if (a.forOrder) { F.visitTaken(a); return; } // its order already exists
     const go = () => {
       F.sheetStop(true); switchTab('orders');
-      F.visitLoad(a.draft || { v: { 'pos-name': a.name, 'pos-phone': a.phone || '', 'pos-age': a.age || '', 'pos-sex': a.sex || '' }, tests: a.tests, deal: { quoteId: a.quoteId } }, id);
+      F.visitLoad(a.draft || { v: { 'pos-name': a.name, 'pos-phone': a.phone || '', 'pos-age': a.age || '', 'pos-sex': a.sex || '' }, tests: a.tests, home: a.home, deal: { quoteId: a.quoteId } }, id);
+      if (a.home && a.address && !val('pos-address')) { $('pos-homedraw').checked = true; $('pos-homedraw-fields').classList.remove('hidden'); $('pos-address').value = a.address; updatePOSTotal(); F.saveDraft(); }
       showToast(`Datos de ${a.name} cargados. Revíselos y toque Siguiente.`);
     };
     if (F.visitBusy()) openConfirmModal('Hay una orden a medias', `Se borra lo que lleva capturado y se cargan los datos de ${a.name}.`, go); else go();
@@ -138,8 +146,8 @@
   F.reschedule = function () {
     if (!F.visitStepOk(1, () => F.reschedule())) return;
     const d = F.visitSnapshot(), old = appt(d.appt);
-    apptForm('Agendar para otro día', { name: C.tidyText(val('pos-name')), phone: val('pos-phone'), tests: d.tests }, x => {
-      d.tests = x.tests.slice(); d.appt = ''; Object.assign(d.v, { 'pos-name': x.name, 'pos-phone': x.phone });
+    apptForm('Agendar para otro día', { name: C.tidyText(val('pos-name')), phone: val('pos-phone'), tests: d.tests, home: d.home, address: val('pos-address') }, x => {
+      d.tests = x.tests.slice(); d.appt = ''; d.home = x.home; Object.assign(d.v, { 'pos-name': x.name, 'pos-phone': x.phone, 'pos-address': x.address });
       const rec = old && old.status !== 'atendida' ? old : { id: C.randomId('cit'), createdAt: new Date().toISOString() };
       delete rec.remindedAt; delete rec.arrivedAt; delete rec.walkin;
       Object.assign(rec, x, { status: 'cita', draft: d }); if (rec !== old) appts().push(rec);

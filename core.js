@@ -1347,7 +1347,69 @@
     return out.concat(live.map(e => { const d = nextService(e, logs); return { kind: 'servicio', id: e.id, name: e.name, date: d, days: d ? dayNum(d) - dayNum(today) : null }; }).filter(x => x.date && x.days <= (ahead == null ? 15 : ahead)).sort((a, b) => a.days - b.days));
   }
 
+  // ---------- Calendar (v3.28) ----------
+  const toMin = t => /^\d{1,2}:\d{2}$/.test(t || '') ? Number(t.split(':')[0]) * 60 + Number(t.split(':')[1]) : null, toTime = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  /** settings.agenda: {slot: minutes per appointment, atOnce: people attended at the same time, home: minutes of a home visit, open, close, hours: {weekday: {open, close}}, breakFrom, breakTo}. */
+  function agendaRules(S) {
+    const a = (S && S.agenda) || {}; return { slot: Number(a.slot) || 15, atOnce: Number(a.atOnce) || 1, home: Number(a.home) || 60, breakFrom: a.breakFrom || '', breakTo: a.breakTo || '' };
+  }
+  /** {open, close} of that day, or null when the lab does not open. closedDays stays the only place that says which weekdays are closed. */
+  function dayHours(S, date) {
+    const a = (S && S.agenda) || {}, w = weekday(date); if (closedDays(S).includes(w)) return null;
+    const h = (a.hours || {})[w] || {}; return { open: h.open || a.open || '07:00', close: h.close || a.close || '15:00' };
+  }
+  const apptMins = (a, r) => Number(a.mins) || (a.home ? r.home : r.slot);
+  /** Everything that takes a place that day: appointments with an hour (also those already attended) and blocked time. */
+  function taken(appts, S, date, id) {
+    const r = agendaRules(S);
+    return (appts || []).filter(a => a.date === date && a.id !== id && !a.walkin && (['cita', 'espera', 'atendida'].includes(a.status) ? toMin(a.time) != null : a.status === 'bloqueo'))
+      .map(a => { const from = a.allDay ? 0 : toMin(a.time); return { a, block: a.status === 'bloqueo', from, to: a.allDay ? 1440 : (from || 0) + apptMins(a, r) }; });
+  }
+  // The most people attended at one moment between two times (one after the other is not two at once).
+  const peak = (list, from, to) => Math.max(0, ...list.filter(x => x.from < to && x.to > from).map(x => { const m = Math.max(from, x.from); return list.filter(y => y.from <= m && y.to > m).length; }));
+  function checkIn(list, r, h, from, mins) {
+    const to = from + mins, hit = list.filter(x => x.from < to && x.to > from);
+    if (!h) return { ok: false, why: 'cerrado', with: [] };
+    if (hit.some(x => x.block)) return { ok: false, why: 'bloqueado', with: hit.filter(x => x.block).map(x => x.a.name) };
+    if (from < toMin(h.open) || to > toMin(h.close)) return { ok: false, why: 'fuera', with: [] };
+    const b1 = toMin(r.breakFrom), b2 = toMin(r.breakTo); if (b1 != null && b2 > b1 && from < b2 && to > b1) return { ok: false, why: 'descanso', with: [] };
+    if (peak(hit, from, to) >= r.atOnce) return { ok: false, why: 'lleno', with: hit.map(x => x.a.name) };
+    return { ok: true, why: '', with: [] };
+  }
+  /** Can x = {date, time, mins, home, id} be booked? why: cerrado, bloqueado, fuera, descanso, lleno. It informs: she can still book. */
+  function slotCheck(appts, S, x) {
+    const r = agendaRules(S), from = toMin(x.time), h = dayHours(S, x.date); if (from == null && h) { const all = taken(appts, S, x.date, x.id).filter(t => t.a.allDay); return all.length ? { ok: false, why: 'bloqueado', with: all.map(t => t.a.name) } : { ok: true, why: '', with: [] }; }
+    return checkIn(taken(appts, S, x.date, x.id), r, h, from || 0, apptMins(x, r));
+  }
+  /** Start times still free. x: {mins, home, id: the one being changed, after: 'HH:MM'} */
+  function freeTimes(appts, S, date, x) {
+    x = x || {}; const r = agendaRules(S), h = dayHours(S, date); if (!h) return [];
+    const list = taken(appts, S, date, x.id), mins = apptMins(x, r), out = [], after = toMin(x.after); 
+    for (let m = toMin(h.open); m + mins <= toMin(h.close); m += r.slot) if ((after == null || m >= after) && checkIn(list, r, h, m, mins).ok) out.push(toTime(m));
+    return out;
+  }
+  function nextFree(appts, S, from, x) {
+    x = x || {}; for (let i = 0, d = from; i < 90; i++, d = plusDays(d, 1)) { const f = freeTimes(appts, S, d, i ? Object.assign({}, x, { after: '' }) : x); if (f.length) return { date: d, time: f[0] }; }
+    return null;
+  }
+  /** One day for the calendar: how full it is, hour by hour. pct counts minutes of attention over minutes available. */
+  function dayLoad(appts, S, date) {
+    const r = agendaRules(S), h = dayHours(S, date), all = taken(appts, S, date), ap = all.filter(x => !x.block).sort((a, b) => a.from - b.from || String(a.a.id).localeCompare(String(b.a.id))), noTime = (appts || []).filter(a => a.date === date && a.status === 'cita' && !a.walkin && toMin(a.time) == null);
+    const b1 = toMin(r.breakFrom), b2 = toMin(r.breakTo), rests = all.filter(x => x.block).concat(b1 != null && b2 > b1 ? [{ from: b1, to: b2 }] : []);
+    const open = h ? toMin(h.open) : 0, close = h ? toMin(h.close) : 0, hours = [], shut = m => rests.some(x => x.from <= m && x.to > m), load = (f, t) => { let can = 0, used = 0; for (let m = f; m < t; m += 5) if (!shut(m)) { can += r.atOnce; used += Math.min(r.atOnce, ap.filter(x => x.from <= m && x.to > m).length); } return { can, used, pct: can ? Math.round(used / can * 100) : null }; };
+    for (let m = Math.floor(open / 60) * 60; m < close; m += 60) { const l = load(Math.max(open, m), Math.min(close, m + 60)); hours.push({ hour: m / 60, count: ap.filter(x => x.from >= m && x.from < m + 60).length, pct: l.pct }); }
+    const inside = x => h && x.from >= open && x.to <= close, over = ap.filter(x => peak(ap, x.from, x.to) > r.atOnce);
+    return { date, open: !!h, blocked: all.some(x => x.a && x.a.allDay), count: ap.length + noTime.length, items: ap.map(x => x.a), blocks: all.filter(x => x.block).map(x => x.a), noTime, outside: ap.filter(x => !inside(x)).map(x => x.a), clash: over.map(x => x.a), hours, pct: load(open, close).pct || 0 };
+  }
+  /** People who usually arrive without appointment on that weekday, by hour, from the last 8 weeks. null with fewer than 4 weeks of data. */
+  function usualWalkins(orders, date, today) {
+    const w = weekday(date), from = plusDays(today, -56), l = (orders || []).filter(o => o.date >= from && o.date < today && weekday(o.date) === w && !isCancelled(o)), days = new Set(l.map(o => o.date)); if (days.size < 4) return null;
+    const by = {}; l.forEach(o => { if (o.apptId || o.sheet || !o.createdAt) return; const x = new Date(o.createdAt); if (!isNaN(x)) by[x.getHours()] = (by[x.getHours()] || 0) + 1; });
+    return { weeks: days.size, hours: Object.fromEntries(Object.entries(by).map(([k, n]) => [k, Math.round(n / days.size)]).filter(e => e[1] > 0)) };
+  }
+
   const api = {
+    agendaRules, dayHours, slotCheck, freeTimes, nextFree, dayLoad, usualWalkins, apptMins,
     companyPrices, companyAccount, companyDebts, quoteOrders, quoteState, quoteFor, quoteStats, parseTemp, tempState, tempMonth, plusMonths, nextService, logDue, priceIn,
     SCHEMA_VERSION, COLLECTIONS, normName, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,

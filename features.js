@@ -1258,7 +1258,7 @@
     for (let d = Math.min(350, SC.days); d >= 0; d -= 14) expenses.push({ id: 'exp_demo_gas_' + d, kind: 'once', category: 'Gasolina y transporte', amount: 250 + Math.round(rnd() * 150), date: ago(d) });
     if (kind === 'completo') F.demoDesk(orders, ago);
     const biz = kind === 'completo' ? F.demoBiz(orders, payments, ago) : { quotes: [], companies: [], equipment: [], logs: [] };
-    return { ...biz, orders, payments, movements, qcControls, qcRuns, expenses, appointments: kind === 'completo' ? F.demoAppointments(ago) : [], patients: P.length };
+    return { ...biz, orders, payments, movements, qcControls, qcRuns, expenses, appointments: kind === 'completo' ? F.demoAppointments(ago).concat(F.demoCalendar()) : [], patients: P.length };
   }
 
   // ==================== 13. NOM EN CONFIGURACIÓN ====================
@@ -1589,7 +1589,7 @@
   const askChips = list => list && list.length ? `<div class="flex flex-wrap gap-2">${list.map(q => `<button type="button" data-q="${esc(q)}" class="text-left text-sm bg-white border border-brand-200 text-brand-700 font-medium px-3 py-2 rounded-xl hover:bg-brand-50">${esc(q)}</button>`).join('')}</div>` : '';
   F.ask = async function (q) {
     const log = $('ask-log'); let r;
-    try { r = window.SigmaAsk.answer(q, state, { today: today(), ctx: askCtx, manual: await loadManual() }); }
+    try { r = window.SigmaAsk.answer(q, state, { today: today(), now: new Date().toTimeString().slice(0, 5), ctx: askCtx, manual: await loadManual() }); }
     catch (e) { window.reportUIError ? window.reportUIError('Preguntar', e) : console.error(e); r = { title: 'No pude calcularlo', lines: ['Sus datos están bien. Revise la cifra en su pantalla correspondiente.'], list: [], suggest: [], ctx: {} }; }
     askCtx = r.ctx || {}; if (r.intent == null && /^No entendí/.test(r.title)) F.logMissed(q);
     const answered = r.intent != null;
@@ -1826,7 +1826,7 @@
       if ($('co-tubes') && $('co-tubes').checked) { returnTubes(id, 'orden cancelada'); o.tubesReturned = true; }
       if ($('co-refund') && $('co-refund').checked) addPayment(id, -paid, 'Devolución');
       o.cancel = { reason, at: new Date().toISOString(), by: meta.deviceCode, prevStatus: o.status };
-      o.status = 'Cancelada';
+      o.status = 'Cancelada'; F.orderGone(id);
       saveState(); renderAll(); if (state.selectedOrderId === id) renderResultsWorkspace();
       showToast(`Orden ${id} cancelada: ${reason}.`);
     }, 'Cancelar la orden');
@@ -1847,7 +1847,7 @@
     const o = state.orders.find(x => x.id === id); if (!o) return;
     if (hasResults(o) || paidOf(id) !== 0) { showToast('Tiene resultados o pagos: use Cancelar.', 'warning'); return; }
     openConfirmModal('Eliminar orden', `Se borra la orden ${id} de ${o.patientName} en todos los equipos y su material regresa al inventario. El folio no se vuelve a usar.`, () => {
-      returnTubes(id, 'orden eliminada (capturada por error)');
+      returnTubes(id, 'orden eliminada (capturada por error)'); F.orderGone(id);
       state.orders = state.orders.filter(x => x.id !== id);
       if (state.selectedOrderId === id) state.selectedOrderId = null;
       const m = $('feature-modal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }

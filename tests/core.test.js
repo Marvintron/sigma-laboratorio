@@ -1057,6 +1057,47 @@
     eq(C.nextService(E[2], L.concat({ id: 's2', eq: 'm', type: 'servicio', date: '2026-11-01', next: '' })), ''); eq(C.plusMonths('2026-08-31', 6), '2027-02-28');
   });
 
+  // ---- 3.28: calendar (2026-12-23 is a Wednesday, 27 a Sunday) ----
+  const AG = { closedDays: [0], agenda: { slot: 30, atOnce: 1, home: 60, hours: { 6: { open: '08:00', close: '10:00' } }, open: '07:00', close: '11:00', breakFrom: '09:00', breakTo: '09:30' } };
+  const cita = (id, time, x) => Object.assign({ id, date: '2026-12-23', time, status: 'cita', name: id }, x);
+  test('calendar: opening hours, defaults and closed days', () => {
+    eq(C.agendaRules({}), { slot: 15, atOnce: 1, home: 60, breakFrom: '', breakTo: '' }); eq(C.dayHours({}, '2026-12-23'), { open: '07:00', close: '15:00' });
+    eq(C.dayHours(AG, '2026-12-26'), { open: '08:00', close: '10:00' }); eq(C.dayHours(AG, '2026-12-27'), null);
+  });
+  test('calendar: free times skip appointments, the break, blocks and home visits', () => {
+    const f = (l, x) => C.freeTimes(l, AG, '2026-12-23', Object.assign({}, x));
+    eq(f([]), ['07:00', '07:30', '08:00', '08:30', '09:30', '10:00', '10:30']);
+    eq(f([cita('a', '07:30'), cita('b', '10:00', { home: true })]), ['07:00', '08:00', '08:30', '09:30']);
+    eq(f([], { mins: 60 }), ['07:00', '07:30', '08:00', '09:30', '10:00'], 'long ones must end before the break and closing');
+    eq(f([cita('a', '07:30'), cita('x', '08:00', { status: 'cancelada' }), cita('n', '08:00', { status: 'novino' }), cita('s', '')], { id: 'a' }).length, 7, 'editing does not clash with itself; cancelled and no-hour do not take a place');
+    eq(f([cita('b', '07:00', { status: 'bloqueo', mins: 120 })]), ['09:30', '10:00', '10:30']); eq(f([cita('b', '', { status: 'bloqueo', allDay: true })]), []);
+    eq(f([], { after: '09:40' }), ['10:00', '10:30']); eq(C.freeTimes([], AG, '2026-12-27', {}), []);
+    eq(f([cita('off', '07:10')]), ['08:00', '08:30', '09:30', '10:00', '10:30'], 'an odd minute takes both places it touches');
+  });
+  test('calendar: two people at once, and a block takes everyone', () => {
+    const two = { agenda: Object.assign({}, AG.agenda, { atOnce: 2 }) }, l = [cita('a', '07:00'), cita('b', '07:00'), cita('c', '07:30')], k = (x, r) => C.slotCheck(l.concat(r || []), two, Object.assign({ date: '2026-12-23' }, x));
+    eq(k({ time: '07:00' }).why, 'lleno'); eq(k({ time: '07:00' }).with, ['a', 'b']); eq(k({ time: '07:30' }).ok, true); eq(k({ time: '07:30' }, cita('z', '07:30', { status: 'bloqueo', mins: 30 })).why, 'bloqueado');
+    eq(k({ time: '07:15', mins: 30 }).why, 'lleno', 'touches the full half hour'); eq(C.slotCheck([cita('a', '07:00'), cita('b', '07:30')], two, { date: '2026-12-23', time: '07:00', mins: 60 }).ok, true, 'one after the other is not two at once');
+    eq([C.slotCheck([], AG, { date: '2026-12-27', time: '08:00' }).why, C.slotCheck([], AG, { date: '2026-12-23', time: '06:30' }).why, C.slotCheck([], AG, { date: '2026-12-23', time: '10:45' }).why, C.slotCheck([], AG, { date: '2026-12-23', time: '09:00' }).why], ['cerrado', 'fuera', 'fuera', 'descanso']);
+    eq(C.slotCheck([], AG, { date: '2026-12-23', time: '' }).ok, true, 'without an hour there is nothing to check');
+  });
+  test('calendar: how full a day is, by hour', () => {
+    const d = C.dayLoad([cita('a', '07:00'), cita('h', '10:00', { home: true }), cita('s', '')], AG, '2026-12-23');
+    eq([d.open, d.count, d.noTime.length, d.pct], [true, 3, 1, 43], '90 of 210 minutes'); eq(d.hours.map(h => [h.hour, h.count, h.pct]), [[7, 1, 50], [8, 0, 0], [9, 0, 0], [10, 1, 100]]);
+    eq(C.dayLoad([], AG, '2026-12-27').open, false); eq(C.dayLoad([cita('b', '', { status: 'bloqueo', allDay: true })], AG, '2026-12-23').blocked, true);
+    const early = C.dayLoad([cita('e', '06:00')], AG, '2026-12-23'); eq([early.outside.length, early.pct], [1, 0]); eq(C.dayLoad([cita('a', '07:00'), cita('b', '07:00')], AG, '2026-12-23').clash.map(a => a.id), ['a', 'b']);
+    eq(C.dayLoad([cita('w', '07:00', { status: 'espera', walkin: true })], AG, '2026-12-23').count, 0);
+  });
+  test('calendar: next free place jumps full and closed days', () => {
+    const full = [cita('b', '', { status: 'bloqueo', allDay: true }), Object.assign(cita('c', '', { status: 'bloqueo', allDay: true }), { date: '2026-12-24' })];
+    eq(C.nextFree(full, AG, '2026-12-23', {}), { date: '2026-12-25', time: '07:00' }); eq(C.nextFree([], AG, '2026-12-26', { after: '09:45' }), { date: '2026-12-28', time: '07:00' });
+  });
+  test('calendar: usual walk-ins need four weeks of data and ignore appointments and paper sheets', () => {
+    const o = (d, h, x) => Object.assign({ id: d + h, date: d, createdAt: `${d}T${h}:10:00` }, x), W = ['2026-12-16', '2026-12-09', '2026-12-02', '2026-11-25'];
+    const l = W.flatMap(d => [o(d, '08'), o(d, '08', { id: d + 'b' }), o(d, '09', { apptId: 'x' }), o(d, '10', { sheet: 'H-1' })]);
+    eq(C.usualWalkins(l, '2026-12-23', '2026-12-23'), { weeks: 4, hours: { 8: 2 } }); eq(C.usualWalkins(l.filter(x => x.date > '2026-12-01'), '2026-12-23', '2026-12-23'), null);
+  });
+
   if (typeof window !== 'undefined' && window.askTests) window.askTests(test, eq, ok);
   const failed = results.filter(r => !r.ok);
   if (typeof module !== 'undefined' && module.exports) {

@@ -139,7 +139,7 @@
     const q = quote(id); if (!q) return;
     load({ v: { 'pos-name': q.name || '', 'pos-phone': q.phone || '' }, tests: q.tests, home: q.home, deal: { quoteId: q.id, companyId: q.companyId } }, 'Cotización cargada. Complete los datos del paciente.');
   };
-  F.quoteAppt = id => { const q = quote(id); if (q) F.apptNew({ name: q.name, phone: q.phone, tests: q.tests, quoteId: q.id }); };
+  F.quoteAppt = id => { const q = quote(id); if (q) F.apptNew({ name: q.name, phone: q.phone, tests: q.tests, quoteId: q.id, home: q.home }); };
   F.quoteNo = id => { const q = quote(id); if (q) openConfirmModal('No va a venir', 'La cotización se cierra y cuenta como no vendida.', () => { q.status = 'no'; done('Cotización cerrada.'); }, 'Cerrar'); };
   F.quoteDelete = id => { const q = quote(id); if (q) openConfirmModal('Borrar cotización', 'Se borra en todos los equipos y deja de contar. Úselo si fue un error.', () => { state.quotes = quotes().filter(x => x.id !== id); done('Cotización borrada.'); }, 'Borrar'); };
   F.quoteSee = id => { state.selectedOrderId = id; switchTab('results'); renderResultsWorkspace(); };
@@ -227,6 +227,7 @@
     downloadBlob(C.toCSV([['Estado de cuenta', c.name], ['Mes', m], [], ['Fecha', 'Folio', 'Paciente', 'Estudios', 'Cargo', 'Pago'], ['', '', 'Saldo anterior', '', a.prev, ''], ...a.charges.map(o => [o.date, o.id, o.patientName, studyText(o, c), o.total, '']), ...a.payments.map(p => [p.date, '', p.voids ? 'Pago anulado' : 'Pago', p.method, '', p.amount]), ['', '', 'Total por pagar', '', a.balance, '']]), 'text/csv;charset=utf-8;', `Estado_de_cuenta_${c.name.replace(/[^\p{L}\p{N}]+/gu, '_')}_${m}.csv`);
   };
   const CSS = `<style>@page{size:letter;margin:12mm}#print-area{padding:0!important}.bz{font:9.5pt/1.35 Arial,sans-serif;color:#000;break-after:page}.bz:last-child{break-after:auto}.bz h1{font-size:14pt;font-weight:bold;margin:0}.bz h2{font-size:11.5pt;font-weight:bold;margin:4mm 0 1.5mm}.bz p{margin:0 0 1mm}.bz table{width:100%;border-collapse:collapse;margin-top:2mm}.bz thead{display:table-header-group}.bz tr{break-inside:avoid}.bz th{text-align:left;border-bottom:1.5px solid #000;padding:1mm}.bz td{border-bottom:.6px solid #999;padding:.75mm 1mm;vertical-align:top}.bz .r{text-align:right;white-space:nowrap}.bz .t td{font-weight:bold;font-size:12pt;border-top:1.5px solid #000}.bz .sg{margin-top:12mm;width:75mm;border-top:1px solid #000;text-align:center;padding-top:1mm}</style>`;
+  F.kit.CSS = CSS;
   const head = () => `<h1>${esc(S().labName)}</h1><p>${esc(S().address || '')}${S().phone ? ` · Tel. ${esc(S().phone)}` : ''}</p>`;
   F.statementHTML = function (id, m) {
     const c = firm(id), a = account(id, m), row = (d, t, x, y) => `<tr><td>${d}</td><td>${t}</td><td class="r">${x}</td><td class="r">${y}</td></tr>`;
