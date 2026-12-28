@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#0f766e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Sigma Lab">
+  <meta name="apple-mobile-web-app-title" content="Zigma Lab">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <title>Sigma Laboratorio | El Castillo, Xalapa</title>
+  <title>Zigma Laboratorios | El Castillo, Xalapa</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter -->
@@ -114,9 +114,11 @@
             <select id="nt-category" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-600 outline-none">
               <option value="Hematología">Hematología</option>
               <option value="Química Clínica">Química Clínica</option>
-              <option value="Urianálisis">Urianálisis</option>
+              <option value="Uroanálisis">Uroanálisis</option>
               <option value="Endocrinología">Endocrinología</option>
               <option value="Inmunología">Inmunología</option>
+              <option value="Exudados y Cultivos">Exudados y Cultivos</option>
+              <option value="Parasitología">Parasitología</option>
               <option value="Coprología">Coprología</option>
               <option value="Paquetes">Paquetes</option>
               <option value="Especiales">Especiales / Maquila</option>
@@ -231,7 +233,7 @@
       <div class="p-5 border-b border-slate-800 flex items-center gap-3">
         <img src="icon.svg" data-logo alt="" class="w-10 h-10 rounded-xl shadow-lg">
         <div class="leading-tight min-w-0">
-          <h1 id="sidebar-lab-name" class="text-white font-bold text-sm truncate">Sigma Laboratorio</h1>
+          <h1 id="sidebar-lab-name" class="text-white font-bold text-sm truncate">Zigma Laboratorios</h1>
           <p class="text-xs text-teal-400 font-medium">El Castillo, Xalapa</p>
         </div>
       </div>
@@ -337,7 +339,7 @@
     <div id="window-lock" class="hidden fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-6 no-print">
       <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-3 shadow-2xl">
         <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-2xl"><i class="fa-regular fa-window-restore"></i></div>
-        <h3 class="font-bold text-lg text-slate-900">Sigma ya está abierta en otra ventana</h3>
+        <h3 class="font-bold text-lg text-slate-900">Zigma ya está abierta en otra ventana</h3>
         <p id="window-lock-msg" class="text-sm text-slate-600">Para no perder datos, solo una ventana o pestaña puede usarse a la vez en este equipo.</p>
         <button type="button" onclick="Features.takeWindow()" class="w-full bg-brand-700 hover:bg-brand-800 text-white font-bold py-3 rounded-xl">Usar aquí (la otra se pausa)</button>
         <p class="text-xs text-slate-500">O cierre esta pestaña y siga en la otra.</p>
@@ -373,7 +375,7 @@
       <div class="p-3 sm:p-6 pb-40 lg:pb-6 space-y-4 sm:space-y-6 flex-1 max-w-7xl w-full mx-auto">
         <div id="install-banner" class="hidden lg:hidden no-print fixed left-3 right-3 bottom-24 z-40 rounded-2xl bg-brand-700 text-white shadow-xl p-3 flex items-center gap-3">
           <img src="icon-192.png" alt="" class="w-10 h-10 rounded-xl bg-white">
-          <div class="flex-1 text-sm leading-tight"><strong>Instalar Sigma Lab</strong><span class="block text-xs text-teal-100">Ábrala como app, también sin internet.</span></div>
+          <div class="flex-1 text-sm leading-tight"><strong>Instalar Zigma Lab</strong><span class="block text-xs text-teal-100">Ábrala como app, también sin internet.</span></div>
           <button type="button" onclick="installApp()" class="bg-white text-brand-700 font-bold text-sm px-4 py-2 rounded-xl">Instalar</button>
           <button type="button" aria-label="Cerrar" onclick="this.parentElement.classList.add('hidden'); sessionStorage.setItem('installBannerClosed','1')" class="text-teal-100 px-1 text-lg">&times;</button>
         </div>
@@ -927,7 +929,7 @@
         <!-- ==================== TAB 8: CONFIGURACIÓN Y DATOS ==================== -->
         <section id="tab-settings" class="tab-panel hidden space-y-6">
           <div class="bg-white rounded-2xl px-4 py-3 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2 text-sm">
-            <p class="text-slate-700"><i class="fa-solid fa-circle-info text-brand-700 mr-1"></i> Sigma Laboratorio · <strong>Versión <span id="app-version">—</span></strong> <span id="app-version-note" class="text-xs text-slate-500"></span></p>
+            <p class="text-slate-700"><i class="fa-solid fa-circle-info text-brand-700 mr-1"></i> Zigma Laboratorios · <strong>Versión <span id="app-version">—</span></strong> <span id="app-version-note" class="text-xs text-slate-500"></span></p>
             <button type="button" onclick="Features.checkUpdate(true)" class="text-xs font-semibold text-brand-700 border border-brand-700/30 hover:bg-teal-50 px-3 py-1.5 rounded-lg">Buscar actualización</button>
           </div>
           <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm">
@@ -1095,7 +1097,7 @@
                 </div>
                 <div class="bg-teal-50/70 border border-teal-200 rounded-xl p-3 text-xs text-teal-900 space-y-1">
                   <p class="font-bold"><i class="fa-solid fa-circle-info mr-1"></i> ¿Cómo usarlo con Google Drive?</p>
-                  <p>1. Crea una carpeta llamada <strong>Sigma Laboratorio Respaldos</strong> en tu Google Drive.</p>
+                  <p>1. Crea una carpeta llamada <strong>Zigma Laboratorios Respaldos</strong> en tu Google Drive.</p>
                   <p>2. Al terminar el día, presiona <strong>Guardar Respaldo (JSON)</strong> y súbelo ahí.</p>
                   <p>3. En el otro equipo presiona <strong>Combinar Respaldo (JSON)</strong> y elige el archivo más reciente. Combinar nunca borra lo que ya tienes; puedes combinar el mismo archivo varias veces sin duplicar.</p>
                   <p>4. <strong>Cargar Respaldo</strong> reemplaza todo: úsalo solo para recuperar un equipo nuevo o dañado.</p>
@@ -1110,7 +1112,7 @@
 
               <div id="folder-box" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
                 <h3 class="font-bold text-slate-900 text-base flex items-center gap-2"><i class="fa-solid fa-folder-tree text-brand-700"></i> Sincronizar sin nube (Google Drive)</h3>
-                <p class="text-xs text-slate-600"><strong>En la PC (recomendado):</strong> conecta la carpeta de Google Drive para escritorio (ej. <em>G:\Mi unidad\Sigma Laboratorio Respaldos</em>). La app reescribe ahí su archivo <strong>4 segundos después de cada cambio</strong>, guarda una copia por día en <em>Respaldos_PC</em> (últimos 30 días) y combina sola los archivos del celular cada 3 minutos. Google Drive la sube a la nube en cuanto hay internet.</p>
+                <p class="text-xs text-slate-600"><strong>En la PC (recomendado):</strong> conecta la carpeta de Google Drive para escritorio (ej. <em>G:\Mi unidad\Zigma Laboratorios Respaldos</em>). La app reescribe ahí su archivo <strong>4 segundos después de cada cambio</strong>, guarda una copia por día en <em>Respaldos_PC</em> (últimos 30 días) y combina sola los archivos del celular cada 3 minutos. Google Drive la sube a la nube en cuanto hay internet.</p>
                 <p id="folder-name" class="text-xs font-semibold text-slate-800"></p>
                 <p id="folder-status" class="text-xs text-slate-600"></p>
                 <p id="folder-unsupported" class="hidden text-xs text-amber-700">Este navegador no permite carpetas (solo Chrome/Edge en PC). En el celular usa el botón de abajo.</p>
@@ -1120,7 +1122,7 @@
                   <button type="button" id="folder-forget-btn" onclick="Features.forgetFolder()" class="bg-white border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg">Desconectar</button>
                 </div>
                 <div class="border-t border-slate-100 pt-3">
-                  <p class="text-xs text-slate-600 mb-2"><strong>En el celular:</strong> toca "Enviar mis datos" → Drive → carpeta <em>Sigma Laboratorio Respaldos</em>. Para recibir lo de la PC: "Combinar Respaldo" y elige <em>Sigma_Laboratorio_PC.json</em> en Drive.</p>
+                  <p class="text-xs text-slate-600 mb-2"><strong>En el celular:</strong> toca "Enviar mis datos" → Drive → carpeta <em>Zigma Laboratorios Respaldos</em>. Para recibir lo de la PC: "Combinar Respaldo" y elige <em>Zigma_Laboratorios_PC.json</em> en Drive.</p>
                   <button type="button" onclick="Features.shareBackup()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-share-nodes"></i> Enviar mis datos (Drive / WhatsApp)</button>
                 </div>
               </div>
@@ -1202,19 +1204,36 @@
   <!-- Official Printable Lab Report -->
   <div id="print-area" class="print-only p-8 bg-white text-slate-900"></div>
 
-  <script src="core.js?v=3.28.0"></script>
-  <script src="cloud.js?v=3.28.0"></script>
+  <script src="core.js?v=3.29.0"></script>
+  <script src="cloud.js?v=3.29.0"></script>
 
   <script>
     // ==================== DEFAULT DATA ====================
     const DEFAULT_SETTINGS = {
-      labName: 'Sigma Laboratorio',
+      labName: 'Zigma Laboratorios',
       qcName: 'Q.C. Jaqueline Acevedo Herrera',
       cedula: 'En trámite / Céd. Prof.',
       phone: '2281234567',
       address: 'El Castillo, Xalapa, Veracruz',
       homeDrawFee: 150
     };
+
+    // Building blocks for the catalog. opt = a field that may stay blank (it is then left out of the report).
+    const Q = (key, label, normal, options, extra) => Object.assign({ key, label, unit: '', ref: [].concat(normal || '')[0], options: options || [].concat(normal || []) }, normal ? { normal } : { ref: '—' }, extra || {});
+    const OPT = p => Object.assign(p, { opt: true });
+    const SEEN = ['No se observan', 'Se observan'];
+    const AMOUNT = ['No se observan', 'Escasas', 'Moderadas', 'Abundantes'];
+    const RED = k => [
+      { key: k + 'eri', label: 'Eritrocitos', unit: 'mill/µL', min: 4.0, max: 5.9, ref: '4.0 – 5.9', byS: { F: { min: 4.0, max: 5.2, ref: '4.0 – 5.2' }, M: { min: 4.5, max: 5.9, ref: '4.5 – 5.9' } } },
+      { key: k + 'vcm', label: 'VCM', unit: 'fL', min: 80, max: 100, ref: '80 – 100' },
+      { key: k + 'hcm', label: 'HCM', unit: 'pg', min: 27, max: 33, ref: '27 – 33' },
+      { key: k + 'chcm', label: 'CHCM', unit: 'g/dL', min: 32, max: 36, ref: '32 – 36' },
+      Q(k + 'mor', 'Forma y color de los eritrocitos', 'Normocíticos normocrómicos', ['Normocíticos normocrómicos', 'Microcíticos hipocrómicos', 'Macrocíticos', 'Anisocitosis', 'Poiquilocitosis', 'Dianocitos', 'Esquistocitos', 'Drepanocitos'])
+    ].map(OPT);
+    // White cell types: 100 cells counted on the stained smear, so the six percentages add up to 100.
+    const DIFF = k => [['seg', 'Neutrófilos segmentados', 40, 70], ['ban', 'Neutrófilos en banda', 0, 5], ['lin', 'Linfocitos', 20, 45], ['mon', 'Monocitos', 2, 10], ['eos', 'Eosinófilos', 0, 5], ['bas', 'Basófilos', 0, 2]]
+      .map(([x, label, min, max]) => OPT({ key: k + x, label, unit: '%', min, max, ref: `${min} – ${max}` }));
+    const PARASITE = (key, label) => Q(key, label || 'Especie y forma observada', null, ['No se observan', 'Giardia lamblia (quistes)', 'Giardia lamblia (trofozoítos)', 'Entamoeba histolytica/dispar (quistes)', 'Entamoeba coli (quistes)', 'Endolimax nana (quistes)', 'Blastocystis spp.', 'Ascaris lumbricoides (huevos)', 'Trichuris trichiura (huevos)', 'Hymenolepis nana (huevos)', 'Uncinarias (huevos)', 'Strongyloides stercoralis (larvas)', 'Taenia spp. (huevos)']);
 
     // Default ranges before v3.8 (Mexican NOM review). Params still holding these exact values get the new ones.
     const RANGES_BEFORE_V38 = {"gluc": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "gluc24": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "gluc30": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "pkg_gluc": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "pd_gluc": {"unit": "mg/dL", "min": 70, "max": 100, "ref": "70 – 100"}, "gluc_a": {"unit": "mg/dL", "min": 70, "max": 99, "ref": "70 – 99"}, "ctg_0": {"unit": "mg/dL", "min": 70, "max": 99, "ref": "70 – 99"}, "ctg_120": {"unit": "mg/dL", "min": 0, "max": 139, "ref": "< 140"}, "hba1c": {"unit": "%", "min": 4.0, "max": 5.6, "ref": "4.0 – 5.6"}, "pd_a1c": {"unit": "%", "min": 4.0, "max": 5.6, "ref": "4.0 – 5.6"}, "col": {"unit": "mg/dL", "min": 100, "max": 200, "ref": "< 200"}, "col24": {"unit": "mg/dL", "min": 100, "max": 200, "ref": "< 200"}, "col_l": {"unit": "mg/dL", "min": 100, "max": 200, "ref": "< 200"}, "pkg_col": {"unit": "mg/dL", "min": 100, "max": 200, "ref": "< 200"}, "col_t": {"unit": "mg/dL", "min": 0, "max": 199, "ref": "< 200"}, "trig": {"unit": "mg/dL", "min": 40, "max": 150, "ref": "< 150"}, "trig_l": {"unit": "mg/dL", "min": 40, "max": 150, "ref": "< 150"}, "trig_t": {"unit": "mg/dL", "min": 0, "max": 149, "ref": "< 150"}, "ldl": {"unit": "mg/dL", "min": 50, "max": 130, "ref": "< 130"}, "hdl": {"unit": "mg/dL", "min": 40, "max": 90, "ref": "> 40"}, "creat": {"unit": "mg/dL", "min": 0.6, "max": 1.3, "ref": "0.6 – 1.3"}, "urico": {"unit": "mg/dL", "min": 2.5, "max": 7.0, "ref": "2.5 – 7.0"}, "ac_urico": {"unit": "mg/dL", "min": 2.5, "max": 7.0, "ref": "2.5 – 7.0"}, "pkg_hb": {"unit": "g/dL", "min": 12.0, "max": 17.5, "ref": "12.0 – 17.5"}, "tsh": {"unit": "µIU/mL", "min": 0.4, "max": 4.5, "ref": "0.4 – 4.5"}, "na": {"unit": "mEq/L", "min": 135, "max": 145, "ref": "135 – 145"}, "k": {"unit": "mEq/L", "min": 3.5, "max": 5.1, "ref": "3.5 – 5.1"}, "na_e": {"unit": "mEq/L", "min": 135, "max": 145, "ref": "135 – 145"}, "k_e": {"unit": "mEq/L", "min": 3.5, "max": 5.1, "ref": "3.5 – 5.1"}, "cl_e": {"unit": "mEq/L", "min": 98, "max": 107, "ref": "98 – 107"}, "psa": {"unit": "ng/mL", "min": 0, "max": 4.0, "ref": "0.0 – 4.0"}};
@@ -1223,7 +1242,8 @@
         { key: 'hb', label: 'Hemoglobina', unit: 'g/dL', min: 12.0, max: 17.5, ref: '12.0 – 17.5', byS: { F: { min: 12.0, max: 15.5, ref: '12.0 – 15.5' }, M: { min: 13.5, max: 17.5, ref: '13.5 – 17.5' } }, critLow: 7, critHigh: 20 },
         { key: 'hto', label: 'Hematocrito', unit: '%', min: 36.0, max: 52.0, ref: '36.0 – 52.0', byS: { F: { min: 36.0, max: 46.0, ref: '36 – 46' }, M: { min: 41.0, max: 53.0, ref: '41 – 53' } }, critLow: 20, critHigh: 60 },
         { key: 'leu', label: 'Leucocitos', unit: 'x10³/µL', min: 4.5, max: 11.0, ref: '4.5 – 11.0', critLow: 2, critHigh: 30 },
-        { key: 'plaq', label: 'Plaquetas', unit: 'x10³/µL', min: 150, max: 450, ref: '150 – 450', critLow: 20, critHigh: 1000 }
+        { key: 'plaq', label: 'Plaquetas', unit: 'x10³/µL', min: 150, max: 450, ref: '150 – 450', critLow: 20, critHigh: 1000 },
+        ...RED('bh_'), ...DIFF('bh_')
       ]},
       { id: 'qs6', name: 'Química Sanguínea 6 Elementos (QS6)', category: 'Química Clínica', fasting: 'Ayuno 8 a 12 hrs', price: 280, consumable: 'tube_yellow', params: [
         { key: 'gluc', label: 'Glucosa', unit: 'mg/dL', min: 70, max: 99, ref: '70 – 99', note: '100–125: glucosa alterada en ayuno · ≥ 126: compatible con diabetes (NOM-015-SSA2)', critLow: 50, critHigh: 400 },
@@ -1244,10 +1264,18 @@
         { key: 'na', label: 'Sodio', unit: 'mmol/L', min: 135, max: 145, ref: '135 – 145', critLow: 120, critHigh: 160 },
         { key: 'k', label: 'Potasio', unit: 'mmol/L', min: 3.5, max: 5.1, ref: '3.5 – 5.1', critLow: 2.8, critHigh: 6.2 }
       ]},
-      { id: 'ego', name: 'Examen General de Orina (EGO)', category: 'Urianálisis', fasting: 'Primera orina de la mañana', price: 110, consumable: 'container_urine', params: [
+      { id: 'ego', name: 'Examen General de Orina (EGO)', category: 'Uroanálisis', fasting: 'Primera orina de la mañana', price: 110, consumable: 'container_urine', params: [
         { key: 'ph', label: 'pH Orina', unit: '', min: 5.0, max: 8.0, ref: '5.0 – 8.0' },
         { key: 'dens', label: 'Densidad', unit: '', min: 1.005, max: 1.030, ref: '1.005 – 1.030' },
-        { key: 'leu_o', label: 'Leucocitos / campo', unit: 'x campo', min: 0, max: 5, ref: '0 – 5' }
+        { key: 'leu_o', label: 'Leucocitos / campo', unit: 'x campo', min: 0, max: 5, ref: '0 – 5' },
+        OPT({ key: 'eri_o', label: 'Eritrocitos / campo', unit: 'x campo', min: 0, max: 3, ref: '0 – 3' }),
+        OPT({ key: 'epi_o', label: 'Células epiteliales / campo', unit: 'x campo', min: 0, max: 5, ref: '0 – 5' }),
+        OPT(Q('cil_o', 'Cilindros / campo', 'No se observan', ['No se observan', 'Hialinos', 'Granulosos', 'Leucocitarios', 'Eritrocitarios', 'Céreos'])),
+        OPT(Q('cri_o', 'Cristales', null, ['No se observan', 'Oxalato de calcio', 'Ácido úrico', 'Uratos amorfos', 'Fosfatos amorfos', 'Fosfato triple'])),
+        OPT(Q('bac_o', 'Bacterias', ['No se observan', 'Escasas'], AMOUNT)),
+        OPT(Q('lev_o', 'Levaduras', 'No se observan', AMOUNT)),
+        OPT(Q('moc_o', 'Moco', null, AMOUNT)),
+        OPT(Q('tri_o', 'Trichomonas', 'No se observan', SEEN))
       ]},
       { id: 'lipidos', name: 'Perfil de Lípidos (Colesterol, HDL, LDL, Triglicéridos)', category: 'Química Clínica', fasting: 'Ayuno 12 hrs estricto', price: 320, consumable: 'tube_yellow', params: [
         { key: 'col_l', label: 'Colesterol Total', unit: 'mg/dL', min: 0, max: 199, ref: '< 200', note: '200–239: limítrofe · ≥ 240: alto (NOM-037-SSA2)' },
@@ -1265,10 +1293,12 @@
       ]},
       { id: 'febriles', name: 'Reacciones Febriles', category: 'Inmunología', fasting: 'No requiere ayuno', price: 160, consumable: 'tube_red', params: [
         { key: 'tifico_o', label: 'Tífico O (1:X)', unit: 'dil', min: 0, max: 80, ref: 'Negativo (<1:80)' },
-        { key: 'tifico_h', label: 'Tífico H (1:X)', unit: 'dil', min: 0, max: 80, ref: 'Negativo (<1:80)' }
+        { key: 'tifico_h', label: 'Tífico H (1:X)', unit: 'dil', min: 0, max: 80, ref: 'Negativo (<1:80)' },
+        ...[['paratif_a', 'Paratífico A'], ['paratif_b', 'Paratífico B'], ['brucella', 'Brucella abortus'], ['ox19', 'Proteus OX-19']].map(([key, l]) => OPT({ key, label: l + ' (1:X)', unit: 'dil', min: 0, max: 80, ref: 'Negativo (<1:80)' }))
       ]},
-      { id: 'copro', name: 'Coproparasitoscópico (1 muestra)', category: 'Coprología', fasting: 'Muestra reciente', price: 130, consumable: 'container_urine', params: [
-        { key: 'parasitos', label: 'Quistes / Trofozoitos (0=Neg)', unit: 'x campo', min: 0, max: 0, ref: '0 (Negativo)' }
+      { id: 'copro', name: 'Coproparasitoscópico Único (1 muestra)', category: 'Parasitología', fasting: 'Muestra reciente', price: 130, consumable: 'container_urine', params: [
+        { key: 'parasitos', label: 'Quistes / Trofozoitos (0=Neg)', unit: 'x campo', min: 0, max: 0, ref: '0 (Negativo)' },
+        OPT(PARASITE('par_esp'))
       ]},
       { id: 'grupo_rh', name: 'Grupo Sanguíneo y Factor Rh', category: 'Hematología', fasting: 'No requiere ayuno', price: 120, consumable: 'tube_purple', params: [
         { key: 'rh_res', label: 'Grupo y Rh', unit: '', ref: 'A / B / AB / O (+/-)', options: ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] }
@@ -1301,7 +1331,6 @@
     // Studies added in v3.1. Prices are suggestions and reference ranges are typical adult values:
     // the Q.C. must confirm both against her own reagents/methods (NOM-007-SSA3-2011) before use.
     // Installs that already exist get these automatically (addMissingDefaults) unless she deleted them.
-    const Q = (key, label, normal, options, extra) => Object.assign({ key, label, unit: '', ref: [].concat(normal || '')[0], normal, options: options || [].concat(normal || []) }, extra || {});
     const POS_NEG = ['Negativo', 'Positivo'];
     const NOREAC = ['No reactivo', 'Reactivo'];
     DEFAULT_CATALOG.push(
@@ -1356,7 +1385,7 @@
       { id: 'dengue', name: 'Dengue NS1 + IgM/IgG (Prueba Rápida)', category: 'Inmunología', fasting: 'No requiere ayuno', price: 550, consumable: 'tube_red', params: [
         Q('den_ns1', 'Antígeno NS1', 'Negativo', POS_NEG), Q('den_igm', 'Anticuerpos IgM', 'Negativo', POS_NEG), Q('den_igg', 'Anticuerpos IgG', 'Negativo', POS_NEG)
       ]},
-      { id: 'vdrl', name: 'VDRL (Sífilis)', category: 'Inmunología', fasting: 'No requiere ayuno', price: 120, consumable: 'tube_red', params: [Q('vdrl', 'VDRL', 'No reactivo', NOREAC)] },
+      { id: 'vdrl', name: 'VDRL / RPR (Sífilis)', category: 'Inmunología', fasting: 'No requiere ayuno', price: 120, consumable: 'tube_red', params: [Q('vdrl', 'VDRL', 'No reactivo', NOREAC)] },
       { id: 'vih', name: 'VIH 1/2 (Prueba Rápida)', category: 'Inmunología', fasting: 'Requiere consentimiento informado del paciente', price: 250, consumable: 'tube_red', params: [Q('vih', 'VIH 1/2', 'No reactivo', NOREAC)] },
       { id: 'hbsag', name: 'Hepatitis B (Antígeno de Superficie HBsAg)', category: 'Inmunología', fasting: 'No requiere ayuno', price: 280, consumable: 'tube_red', params: [Q('hbsag', 'HBsAg', 'No reactivo', NOREAC)] },
       { id: 'embarazo_orina', name: 'Prueba de Embarazo en Orina (Cualitativa)', sex: 'F', category: 'Endocrinología', fasting: 'Primera orina de la mañana', price: 100, consumable: 'container_urine', params: [Q('hcg_o', 'hCG en orina', 'Negativo', POS_NEG)] },
@@ -1369,7 +1398,7 @@
       { id: 'insulina', name: 'Insulina Basal', category: 'Endocrinología', fasting: 'Ayuno 8 a 12 hrs', price: 380, consumable: 'tube_red', params: [
         { key: 'ins', label: 'Insulina', unit: 'µUI/mL', min: 2.6, max: 24.9, ref: '2.6 – 24.9' }
       ]},
-      { id: 'urocultivo', name: 'Urocultivo', category: 'Microbiología', fasting: 'Primera orina, chorro medio, con aseo previo', price: 350, consumable: 'container_urine', params: [
+      { id: 'urocultivo', name: 'Urocultivo', category: 'Exudados y Cultivos', fasting: 'Primera orina, chorro medio, con aseo previo', price: 350, consumable: 'container_urine', params: [
         Q('uc_res', 'Desarrollo bacteriano', ['Sin desarrollo', '< 10,000 UFC/mL'], ['Sin desarrollo', '< 10,000 UFC/mL', '10,000 – 100,000 UFC/mL', '> 100,000 UFC/mL']),
         { key: 'uc_org', label: 'Microorganismo aislado', unit: '', ref: '—', options: ['E. coli', 'Klebsiella spp.', 'Proteus spp.', 'Enterococcus spp.', 'Staphylococcus saprophyticus'] }
       ]},
@@ -1390,6 +1419,58 @@
         Q('pp_vdrl', 'VDRL', 'No reactivo', NOREAC), Q('pp_vih', 'VIH 1/2', 'No reactivo', NOREAC)
       ]}
     );
+
+    // v3.29: the rest of the studies on the lab's printed form. priceCheck: the price is a guess until she saves one,
+    // so it is shown as "por confirmar" and printed blank. Ranges are typical adult values she must confirm.
+    const BLOOD = 'tube_yellow', RED_T = 'tube_red', NOFAST = 'No requiere ayuno', RECENT = 'Muestra reciente', LEU = (key, max) => ({ key, label: 'Leucocitos / campo', unit: 'x campo', min: 0, max, ref: `0 – ${max}` });
+    const GRAM = key => Q(key, 'Gram', null, ['Flora habitual', 'Cocos Gram positivos', 'Bacilos Gram positivos', 'Bacilos Gram negativos', 'Diplococos Gram negativos', 'Levaduras']);
+    const GROWTH = (k, usual) => [Q(k + '_des', 'Desarrollo', usual, [].concat(usual, 'Desarrollo de patógeno')), Q(k + '_org', 'Microorganismo aislado', null, ['Streptococcus pyogenes', 'Staphylococcus aureus', 'Candida albicans', 'Gardnerella vaginalis', 'Neisseria gonorrhoeae', 'Escherichia coli'], { opt: true })];
+    // Smear scale of NOM-006-SSA2-2013 (tuberculosis).
+    const BAAR = k => [Q(k + '_res', 'BAAR (Ziehl-Neelsen)', 'No se observan en 100 campos', ['No se observan en 100 campos', '1 a 9 bacilos en 100 campos', '+ (10 a 99 bacilos en 100 campos)', '++ (1 a 10 bacilos por campo, en 50 campos)', '+++ (más de 10 bacilos por campo, en 20 campos)']),
+      OPT({ key: k + '_num', label: 'Bacilos contados en 100 campos', unit: 'bacilos', ref: '0' }), OPT(Q(k + '_mue', 'Número de muestra', null, ['1', '2', '3']))];
+    const one = (id, name, price, category, fasting, consumable, params, extra) => Object.assign({ id, name, category, fasting, price, priceCheck: true, consumable, params }, extra || {});
+    const lab1 = (key, label, unit, min, max, ref, extra) => Object.assign({ key, label, unit, min, max, ref: ref || `${min} – ${max}` }, extra || {});
+    const HE = 'Hematología', QC = 'Química Clínica', UR = 'Uroanálisis', IN = 'Inmunología', EX = 'Exudados y Cultivos', PA = 'Parasitología', ORINA24 = 'Juntar toda la orina de 24 hrs, en refrigeración';
+    DEFAULT_CATALOG.push(
+      one('formula_roja', 'Fórmula Roja', 120, HE, NOFAST, 'tube_purple', [lab1('fr_hb', 'Hemoglobina', 'g/dL', 12, 17.5, '12.0 – 17.5', { byS: { F: { min: 12, max: 15.5, ref: '12.0 – 15.5' }, M: { min: 13.5, max: 17.5, ref: '13.5 – 17.5' } }, critLow: 7, critHigh: 20 }), lab1('fr_hto', 'Hematocrito', '%', 36, 52, '', { byS: { F: { min: 36, max: 46, ref: '36 – 46' }, M: { min: 41, max: 53, ref: '41 – 53' } }, critLow: 20, critHigh: 60 }), ...RED('fr_')]),
+      one('formula_blanca', 'Fórmula Blanca (Leucocitos y Diferencial)', 120, HE, NOFAST, 'tube_purple', [lab1('fb_leu', 'Leucocitos', 'x10³/µL', 4.5, 11, '4.5 – 11.0', { critLow: 2, critHigh: 30 }), ...DIFF('fb_').map(p => { delete p.opt; return p; })]),
+      one('plaquetas', 'Plaquetas', 90, HE, NOFAST, 'tube_purple', [lab1('pl_num', 'Plaquetas', 'x10³/µL', 150, 450, '', { critLow: 20, critHigh: 1000 }), OPT({ key: 'pl_campo', label: 'Promedio por campo (10 campos del frotis)', unit: 'x campo', ref: '—' })]),
+      one('celulas_le', 'Investigación de Células L.E.', 200, HE, NOFAST, RED_T, [Q('le_cel', 'Células L.E.', 'No se observan', SEEN), Q('le_ros', 'Rosetas', 'No se observan', SEEN)]),
+      one('t_sangrado', 'Tiempo de Sangrado (TS)', 60, HE, 'Avisar si toma aspirina o anticoagulantes', 'none', [lab1('ts', 'Tiempo de sangrado', 'min', 1, 5, '1 – 5 (según el método)')]),
+      one('tp', 'Tiempo de Protrombina (TP)', 150, HE, 'Ayuno 4 hrs; avisar si toma anticoagulantes', 'tube_blue', [lab1('tp_s', 'Tiempo de Protrombina (TP)', 's', 11, 13.5, '11.0 – 13.5'), lab1('tp_inr', 'INR', '', 0.8, 1.2, '0.8 – 1.2 (sin anticoagulante)', { critHigh: 5 })]),
+      one('ttp', 'Tiempo de Tromboplastina Parcial (TTP)', 150, HE, 'Ayuno 4 hrs; avisar si toma anticoagulantes', 'tube_blue', [lab1('ttp_s', 'Tiempo de Tromboplastina Parcial (TTPa)', 's', 25, 35)]),
+      one('dep_creat', 'Depuración de Creatinina en 24 hrs', 220, UR, ORINA24, 'container_urine', [lab1('dc_dep', 'Depuración en 24 hrs', 'mL/min', 88, 137, '', { byS: { F: { min: 88, max: 128, ref: '88 – 128' }, M: { min: 97, max: 137, ref: '97 – 137' } } }), OPT({ key: 'dc_san', label: 'Creatinina en sangre', unit: 'mg/dL', ref: '—' }), OPT({ key: 'dc_ori', label: 'Creatinina en orina', unit: 'mg/dL', ref: '—' }), OPT({ key: 'dc_vol', label: 'Volumen en 24 hrs', unit: 'mL', ref: '—' })]),
+      one('alb24', 'Albúmina en Orina de 24 hrs', 180, UR, ORINA24, 'container_urine', [lab1('a24', 'Albúmina en 24 hrs', 'mg/24 h', 0, 29, '< 30'), OPT({ key: 'a24_vol', label: 'Volumen en 24 hrs', unit: 'mL', ref: '—' })]),
+      one('embarazo_suero', 'Prueba de Embarazo en Suero (Cualitativa)', 130, IN, NOFAST, RED_T, [Q('hcg_s', 'hCG en suero', 'Negativo', POS_NEG)], { sex: 'F' }),
+      one('ex_faringeo', 'Exudado Faríngeo', 280, EX, 'Sin comer, sin lavarse los dientes y sin antibiótico', 'none', [...GROWTH('ef', 'Flora habitual'), OPT(GRAM('ef_gram'))]),
+      one('ex_vaginal', 'Exudado Vaginal', 300, EX, 'Sin relaciones, duchas ni óvulos 48 hrs antes; sin menstruación', 'none', [LEU('ev_leu', 10), { key: 'ev_epi', label: 'Células epiteliales / campo', unit: 'x campo', ref: '—' }, Q('ev_cla', 'Células guía', 'No se observan', SEEN), Q('ev_tri', 'Trichomonas', 'No se observan', SEEN), Q('ev_lev', 'Levaduras', 'No se observan', AMOUNT), OPT({ key: 'ev_lac', label: 'Lactobacilos / campo (Gram)', unit: 'x campo', ref: '—' }), OPT({ key: 'ev_bac', label: 'Otras bacterias / campo (Gram)', unit: 'x campo', ref: '—' }), OPT(lab1('ev_nug', 'Escala de Nugent', 'puntos', 0, 3, '0 – 3', { note: '4–6: intermedia · 7–10: compatible con vaginosis bacteriana' })), ...GROWTH('ev', 'Flora habitual').map(OPT)], { sex: 'F' }),
+      one('ex_uretral', 'Exudado Uretral', 300, EX, 'Sin orinar 2 hrs antes', 'none', [LEU('eu_leu', 4), Q('eu_dip', 'Diplococos Gram negativos dentro de leucocitos', 'No se observan', SEEN), OPT(GRAM('eu_gram')), ...GROWTH('eu', 'Sin desarrollo').map(OPT)]),
+      one('cultivo_otro', 'Cultivo de otra Muestra', 350, EX, 'Según la muestra; sin antibiótico', 'none', [Q('co_mue', 'Muestra', null, ['Herida', 'Secreción', 'Heces', 'Expectoración', 'Oído']), ...GROWTH('co', 'Sin desarrollo')]),
+      one('urea', 'Urea', 70, QC, 'Ayuno 8 hrs', BLOOD, [lab1('urea_u', 'Urea', 'mg/dL', 15, 45)]),
+      one('creatinina', 'Creatinina', 70, QC, 'Ayuno 8 hrs', BLOOD, [lab1('creat_u', 'Creatinina', 'mg/dL', 0.6, 1.3, '', { byS: { F: { min: 0.6, max: 1.1, ref: '0.6 – 1.1' }, M: { min: 0.7, max: 1.3, ref: '0.7 – 1.3' } }, critHigh: 7.4 })]),
+      one('hdl', 'Colesterol HDL', 90, QC, 'Ayuno 12 hrs', BLOOD, [lab1('hdl_u', 'Colesterol HDL', 'mg/dL', 40, 200, '≥ 40', { byS: { F: { min: 50, max: 200, ref: '≥ 50' }, M: { min: 40, max: 200, ref: '≥ 40' } }, note: 'Hombres ≥ 40 · Mujeres ≥ 50 (NOM-037-SSA2)' })]),
+      one('ldl', 'Colesterol LDL', 90, QC, 'Ayuno 12 hrs', BLOOD, [lab1('ldl_u', 'Colesterol LDL', 'mg/dL', 0, 129, '< 130', { note: '< 100: óptimo · 130–159: limítrofe · ≥ 160: alto (NOM-037-SSA2)' })]),
+      one('vldl', 'Colesterol VLDL', 90, QC, 'Ayuno 12 hrs', BLOOD, [lab1('vldl_u', 'Colesterol VLDL', 'mg/dL', 5, 30)]),
+      one('gluc_post', 'Glucosa Posprandial (2 hrs)', 80, QC, 'Tomar la muestra 2 hrs después de comer', BLOOD, [lab1('gluc_pp', 'Glucosa 2 hrs después de comer', 'mg/dL', 0, 139, '< 140', { critLow: 50, critHigh: 400 })]),
+      one('lipidos_tot', 'Lípidos Totales', 120, QC, 'Ayuno 12 hrs', BLOOD, [lab1('lip_t', 'Lípidos totales', 'mg/dL', 400, 800)]),
+      one('bilirrubinas', 'Bilirrubinas (Directa, Indirecta y Total)', 130, QC, 'Ayuno 8 hrs', BLOOD, [lab1('bi_d', 'Bilirrubina Directa', 'mg/dL', 0, 0.3, '0.0 – 0.3'), lab1('bi_i', 'Bilirrubina Indirecta', 'mg/dL', 0, 0.9, '0.0 – 0.9'), lab1('bi_t', 'Bilirrubina Total', 'mg/dL', 0.2, 1.2)]),
+      one('tgo', 'TGO (AST)', 80, QC, 'Ayuno 8 hrs', BLOOD, [lab1('tgo_u', 'AST / TGO', 'U/L', 5, 40)]),
+      one('tgp', 'TGP (ALT)', 80, QC, 'Ayuno 8 hrs', BLOOD, [lab1('tgp_u', 'ALT / TGP', 'U/L', 5, 45)]),
+      one('fosf_alc', 'Fosfatasa Alcalina', 90, QC, 'Ayuno 8 hrs', BLOOD, [lab1('fa_u', 'Fosfatasa Alcalina', 'U/L', 40, 129)]),
+      one('fosf_ac', 'Fosfatasa Ácida', 120, QC, 'Ayuno 8 hrs', BLOOD, [{ key: 'fac_u', label: 'Fosfatasa Ácida', unit: 'U/L', ref: 'Según el reactivo' }]),
+      one('baar_flema', 'BAAR en Flema', 120, QC, 'Primera flema de la mañana, sin comer', 'container_urine', BAAR('bf')),
+      one('baar_orina', 'BAAR en Orina', 120, QC, 'Primera orina de la mañana', 'container_urine', BAAR('bo')),
+      one('copro3', 'Coproparasitoscópico Seriado (3 muestras)', 300, PA, 'Una muestra al día, 3 días', 'container_urine', [1, 2, 3].map(n => PARASITE('cs_' + n, 'Muestra ' + n))),
+      one('amiba_fresco', 'Amiba en Fresco', 120, PA, 'Muestra recién hecha: entregar en 30 minutos', 'container_urine', [Q('af_tro', 'Trofozoítos móviles', 'No se observan', SEEN), Q('af_eri', 'Trofozoítos con eritrocitos dentro', 'No se observan', SEEN)]),
+      one('moco_fecal', 'Moco Fecal (Citología)', 100, PA, RECENT, 'container_urine', [LEU('mf_leu', 5), OPT({ key: 'mf_pmn', label: 'Polimorfonucleares', unit: '%', ref: '—' }), OPT({ key: 'mf_mon', label: 'Mononucleares', unit: '%', ref: '—' })]),
+      one('coprologico', 'Coprológico', 220, PA, RECENT, 'container_urine', [LEU('cp_leu', 5), lab1('cp_eri', 'Eritrocitos / campo', 'x campo', 0, 0, '0'), ...[['fib', 'Fibras musculares'], ['gra', 'Grasa'], ['alm', 'Almidón'], ['lev', 'Levaduras']].map(([k, l]) => Q('cp_' + k, l, ['No se observan', 'Escasas'], AMOUNT))])
+    );
+    // What installs before v3.29 have, so studies she never changed can follow the form.
+    const FORM_PLAN = {
+      bh: { had: ['hb', 'hto', 'leu', 'plaq'] }, ego: { had: ['ph', 'dens', 'leu_o'], cat: ['Urianálisis', 'Uroanálisis'] }, febriles: { had: ['tifico_o', 'tifico_h'] },
+      copro: { had: ['parasitos'], cat: ['Coprología', 'Parasitología'], name: ['Coproparasitoscópico (1 muestra)', 'Coproparasitoscópico Único (1 muestra)'] },
+      urocultivo: { cat: ['Microbiología', 'Exudados y Cultivos'] }, vdrl: { name: ['VDRL (Sífilis)', 'VDRL / RPR (Sífilis)'] }
+    };
 
     const DEFAULT_INVENTORY = [
       { id: 'tube_purple', name: 'Tubo Vacutainer Tapa Lila (EDTA)', category: 'Tubo', stock: 35, min: 15, unit: 'pza', unitCost: 4.5 },
@@ -1427,7 +1508,7 @@
 
     const DEFAULT_ORDERS = [
       {
-        id: 'SIG-2026-DEMO-001',
+        id: 'ZIG-2026-DEMO-001',
         date: todayStr,
         patientName: 'Rosa Elena Vásquez',
         age: 72,
@@ -1443,7 +1524,7 @@
         results: { pkg_hb: '11.4', pkg_gluc: '134', pkg_col: '210' }
       },
       {
-        id: 'SIG-2026-DEMO-002',
+        id: 'ZIG-2026-DEMO-002',
         date: '2026-09-10',
         patientName: 'José Antonio Hernández',
         age: 64,
@@ -1459,7 +1540,7 @@
         results: {}
       },
       {
-        id: 'SIG-2026-DEMO-003',
+        id: 'ZIG-2026-DEMO-003',
         date: todayStr,
         patientName: 'Lucía Ramírez Castillo',
         age: 35,
@@ -1698,19 +1779,21 @@
       const s = C.migrate(saved);
       ['schema', 'settings', 'tombstones', ...C.COLLECTIONS].forEach(k => { state[k] = s[k]; });
       state.posSelectedIds = [];
+      // Every device makes these changes by itself, before the index is built: they carry no new date, so they can never
+      // win over a price or a phone number she changed on another device.
+      const oldName = /^(laboratorio cl[ií]nico ikal|sigma laboratorios?)$/i.test(String(state.settings.labName || '').trim());
+      if (oldName) state.settings.labName = DEFAULT_SETTINGS.labName;
+      const aligned = C.alignToForm(state, DEFAULT_CATALOG, FORM_PLAN).length || oldName;
       syncIndex = C.buildIndex(state);
       const addedStudies = C.addMissingDefaults(state, DEFAULT_CATALOG);
       const standardRanges = C.upgradeStandardRanges(state, DEFAULT_CATALOG, RANGES_BEFORE_V38);
       // Params reviewed in v3.8 get sex ranges only through upgradeStandardRanges (i.e. only if she never edited them).
       const upgradedStudies = C.upgradeDefaultParams(state, DEFAULT_CATALOG.map(t => Object.assign({}, t, { params: (t.params || []).map(p => RANGES_BEFORE_V38[p.key] ? Object.assign({}, p, { byS: undefined }) : p) })));
-      // v3.1: the lab's name is Sigma Laboratorio. Replace only the old default, never a name she typed.
-      const renamedLab = state.settings.labName === 'Laboratorio Clínico Ikal';
-      if (renamedLab) state.settings.labName = DEFAULT_SETTINGS.labName;
       ((await kvGet('outbox')) || []).forEach(k => outbox.set(k.col + '|' + k.id, k));
-      if ((renamedLab || upgradedStudies.length || standardRanges.length) && !addedStudies.length) { saveState(); await persistNow(); }
+      if ((upgradedStudies.length || standardRanges.length) && !addedStudies.length) { saveState(); await persistNow(); }
       if (standardRanges.length) setTimeout(() => showToast(`Rangos de referencia actualizados a las normas mexicanas (${standardRanges.length} parámetros). Los que tú editaste no se tocaron.`), 1200);
-      if (addedStudies.length) { saveState(); await persistNow(); setTimeout(() => showToast(`${addedStudies.length} estudios nuevos en el catálogo. Revisa precios y rangos.`), 800); }
-      else if (isNew || !saved.schema) await persistNow();
+      if (addedStudies.length) { saveState(); await persistNow(); setTimeout(() => showToast(`${addedStudies.length} estudios nuevos en el catálogo. Confirma sus precios y rangos antes de usarlos.`), 800); }
+      else if (isNew || !saved.schema || aligned) await persistNow();
 
       if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) {} }
       setSyncBadge('local', `Guardado en este equipo (${meta.deviceCode})`);
@@ -1792,7 +1875,7 @@
         companies: 'Empresas',
         log: 'Temperatura y equipos'
       };
-      document.getElementById('page-title').textContent = titles[name] || 'Sigma Laboratorio';
+      document.getElementById('page-title').textContent = titles[name] || 'Zigma Laboratorios';
 
       if (window.innerWidth < 1024) {
         document.getElementById('sidebar').classList.add('-translate-x-full');
@@ -2154,7 +2237,7 @@
           <button type="button" onclick="togglePOSTest('${t.id}')" class="text-left border rounded-xl p-3 flex justify-between items-center gap-2 transition ${selected ? 'border-brand-700 bg-teal-50 ring-2 ring-brand-600/30' : 'border-slate-200 bg-white hover:border-slate-300'}">
             <div class="min-w-0">
               <p class="font-semibold text-xs text-slate-900 truncate">${esc(t.name)}</p>
-              <p class="text-xs text-slate-500">${esc(t.category)}${only} · ${esc(t.fasting)}</p>
+              <p class="text-xs text-slate-500">${esc(t.category)}${only} · ${esc(t.fasting)}${t.priceCheck ? ' · <span class="text-amber-700 font-semibold">Precio por confirmar</span>' : ''}</p>
             </div>
             <span class="font-bold text-xs whitespace-nowrap ${off ? 'opacity-40 ' : ''}${selected ? 'text-brand-800' : 'text-slate-700'}">${formatMXN(t.price)}</span>
           </button>`;
@@ -2311,7 +2394,7 @@
           <td class="px-4 py-2.5"><input type="text" id="cat-name-${t.id}" value="${esc(t.name)}" class="w-full px-2 py-1 rounded-lg border border-transparent hover:border-slate-300 focus:border-brand-600 text-sm font-semibold outline-none"></td>
           <td class="px-4 py-2.5 text-xs text-slate-600">${esc(t.category)}</td>
           <td class="px-4 py-2.5"><input type="text" id="cat-fast-${t.id}" value="${esc(t.fasting)}" class="w-full px-2 py-1 rounded-lg border border-transparent hover:border-slate-300 focus:border-brand-600 text-xs text-slate-600 outline-none"></td>
-          <td class="px-4 py-2.5"><input type="number" id="cat-price-${t.id}" value="${t.price}" class="w-24 px-2 py-1 rounded-lg border border-slate-300 text-sm font-bold text-right outline-none focus:ring-2 focus:ring-brand-600"></td>
+          <td class="px-4 py-2.5"><input type="number" id="cat-price-${t.id}" value="${t.price}" class="w-24 px-2 py-1 rounded-lg border border-slate-300 text-sm font-bold text-right outline-none focus:ring-2 focus:ring-brand-600">${t.priceCheck ? '<span class="block text-xs text-amber-700 font-semibold">Por confirmar</span>' : ''}</td>
           <td class="px-4 py-2.5 whitespace-nowrap">${Features.reagentCell(t)}
             ${(() => { const c = C.studyCost(t, state.inventory), g = Number(t.price || 0) - c; return `<span class="block text-xs ${g < 0 ? 'text-rose-700' : 'text-emerald-700'}">${C.noReagentCost(t, state.inventory) ? 'solo tubo · ' : ''}${formatMXN(g)} (${t.price ? Math.round(g / t.price * 100) : 0}%)</span>`; })()}</td>
           <td class="px-4 py-2.5"><input type="number" min="0" max="60" step="1" id="cat-days-${t.id}" aria-label="Meta de entrega en días" value="${t.targetDays ?? ''}" placeholder="${C.targetDays(Object.assign({}, t, { targetDays: '' }), state.settings)}" class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-sm text-right outline-none focus:ring-2 focus:ring-brand-600"></td>
@@ -2328,6 +2411,7 @@
       t.name = document.getElementById(`cat-name-${id}`).value.trim() || t.name;
       t.fasting = document.getElementById(`cat-fast-${id}`).value.trim();
       t.price = Math.max(0, Number(document.getElementById(`cat-price-${id}`).value) || 0);
+      delete t.priceCheck;
       const costInp = document.getElementById(`cat-cost-${id}`);
       if (costInp) t.reagentCost = Math.max(0, Number(costInp.value) || 0);
       const days = document.getElementById(`cat-days-${id}`)?.value.trim();
@@ -2459,7 +2543,7 @@
         const tm = isNaN(dtObj) ? '' : dtObj.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
         return [String(m.date || '').split('T')[0], tm, m.itemName || '', m.type, m.qty, m.device || 'Computadora (PC)', m.reason || ''];
       });
-      downloadBlob(C.toCSV([h, ...rows]), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Inventario_Movimientos_${stampForFile()}.csv`);
+      downloadBlob(C.toCSV([h, ...rows]), 'text/csv;charset=utf-8;', `Zigma_Laboratorios_Inventario_Movimientos_${stampForFile()}.csv`);
       showToast('Movimientos de inventario exportados (Excel/CSV).');
     }
 
@@ -2617,7 +2701,7 @@
         const t = state.catalog.find(x => x.id === tid);
         if (!t) return;
         rows += `<tr class="bg-slate-100"><td colspan="4" class="px-3 py-2 font-bold text-sm">${esc(t.name)}</td></tr>`;
-        (t.params || []).forEach(p => {
+        C.reportParams(t, o.results).forEach(p => {
           const val = o.results[p.key] || 'Pendiente';
           const ev = C.evaluateResult(p, val === 'Pendiente' ? '' : val, o.sex);
           const flag = ev.flag && Features.S().printFlags ? ' ' + C.FLAG_LABEL[ev.flag] : '';
@@ -2805,12 +2889,12 @@
     // Computer (Chrome/Edge): asks where to save, so she can pick the Google Drive folder. Elsewhere: normal download.
     async function exportJSON() {
       const data = Object.assign({ exportedAt: new Date().toISOString(), exportedBy: meta.deviceCode }, window.getSerializableState());
-      const name = `Sigma_Laboratorio_Respaldo_${meta.deviceCode}_${stampForFile()}.json`;
+      const name = `Zigma_Laboratorios_Respaldo_${meta.deviceCode}_${stampForFile()}.json`;
       const text = JSON.stringify(data);
       let where = 'en Descargas';
       if (window.showSaveFilePicker && !/Android|iPhone|iPad/i.test(navigator.userAgent)) {
         try {
-          const h = await window.showSaveFilePicker({ suggestedName: name, id: 'sigma-respaldos', startIn: 'documents', types: [{ description: 'Respaldo Sigma', accept: { 'application/json': ['.json'] } }] });
+          const h = await window.showSaveFilePicker({ suggestedName: name, id: 'sigma-respaldos', startIn: 'documents', types: [{ description: 'Respaldo Zigma', accept: { 'application/json': ['.json'] } }] });
           const w = await h.createWritable(); await w.write(text); await w.close();
           if (await (await h.getFile()).text() !== text) { showToast('La copia no quedó completa. Revise el espacio en disco y guárdela otra vez.', 'error'); return false; }
           meta.lastVerified = Date.now(); where = 'donde elegiste, y ya se comprobó que abre';
@@ -2919,7 +3003,7 @@
       const h = ['Folio', 'Fecha', 'Paciente', 'Edad', 'Sexo', 'Telefono', 'ReferidoPor', 'Domicilio', 'TotalMXN', 'Estado', 'Estudios', 'Direccion', 'Colonia', 'CP', 'Promocion', 'DescuentoMXN', 'MotivoCancelacion'];
       const rows = state.orders.map(o => [o.id, o.date, o.patientName, o.age, o.sex, o.phone, o.referral, o.homeDraw ? 'Si' : 'No', o.total, o.status,
         (o.tests || []).map(id => (state.catalog.find(t => t.id === id) || { name: id }).name).join(' | '), o.address || '', o.colonia || '', o.cp || '', o.promoName || '', o.discount || 0, (o.cancel && o.cancel.reason) || '']);
-      downloadBlob(C.toCSV([h, ...rows]), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Ordenes_${stampForFile()}.csv`);
+      downloadBlob(C.toCSV([h, ...rows]), 'text/csv;charset=utf-8;', `Zigma_Laboratorios_Ordenes_${stampForFile()}.csv`);
       showToast('Archivo Excel (CSV) exportado.');
     }
 
@@ -2962,7 +3046,7 @@
       if (window.__incomplete) return; // the check at the end of the page already said so
       if (window.Features && Features.claimWindow) Features.claimWindow();
       try { await loadState(); }
-      catch (e) { reportUIError('Abrir datos', e); stopApp('No se pudieron abrir los datos de este equipo', 'No se borró ni se cambió nada. Cierre las otras ventanas de Sigma y vuelva a intentar. Si sigue igual, reinicie el equipo y no borre los datos del navegador.'); return; }
+      catch (e) { reportUIError('Abrir datos', e); stopApp('No se pudieron abrir los datos de este equipo', 'No se borró ni se cambió nada. Cierre las otras ventanas de Zigma y vuelva a intentar. Si sigue igual, reinicie el equipo y no borre los datos del navegador.'); return; }
       document.body.inert = false; // until here nothing could be typed, so nothing could be lost
       renderAll();
       showInstallHintIfNeeded();
@@ -2975,12 +3059,12 @@
       }
     });
   </script>
-  <script src="ask.js?v=3.28.0"></script>
-  <script src="features.js?v=3.28.0"></script>
-  <script src="visit.js?v=3.28.0"></script>
-  <script src="desk.js?v=3.28.0"></script>
-  <script src="biz.js?v=3.28.0"></script>
-  <script src="calendar.js?v=3.28.0"></script>
+  <script src="ask.js?v=3.29.0"></script>
+  <script src="features.js?v=3.29.0"></script>
+  <script src="visit.js?v=3.29.0"></script>
+  <script src="desk.js?v=3.29.0"></script>
+  <script src="biz.js?v=3.29.0"></script>
+  <script src="calendar.js?v=3.29.0"></script>
   <script>
     // Weak internet can drop one of the files. Half an app looks fine but its buttons do nothing: retry once, then say so.
     // Inline styles on purpose: the style sheet may be what is missing.

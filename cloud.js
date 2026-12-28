@@ -1,5 +1,5 @@
 /*
- * Sigma Laboratorio — optional cloud sync (Firebase Auth + Firestore), per record.
+ * Zigma Laboratorios — optional cloud sync (Firebase Auth + Firestore), per record.
  *
  * - Off until a firebaseConfig is saved in Configuración. The app works fully without it.
  * - One Firestore document per record: labs/{uid}/records/{collection__id}

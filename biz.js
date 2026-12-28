@@ -1,5 +1,5 @@
 /*
- * Sigma Laboratorio — quotes, company accounts, temperature and maintenance log (loaded after desk.js; uses its globals and window.Features).
+ * Zigma Laboratorios — quotes, company accounts, temperature and maintenance log (loaded after desk.js; uses its globals and window.Features).
  *   Money and dates come from core.js: companyPrices, companyAccount, quoteState, tempMonth, nextService, logDue.
  */
 (function () {

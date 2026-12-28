@@ -1,5 +1,5 @@
 /*
- * Sigma Laboratorio — the calendar: how busy each day is, free times when booking, blocked time and opening hours
+ * Zigma Laboratorios — the calendar: how busy each day is, free times when booking, blocked time and opening hours
  * (loaded after biz.js; uses its globals and window.Features). Every "is it free?" answer comes from core.js: slotCheck, freeTimes, dayLoad.
  */
 (function () {

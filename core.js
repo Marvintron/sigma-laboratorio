@@ -1,5 +1,5 @@
 /*
- * Sigma Laboratorio — sync core (pure functions, no DOM).
+ * Zigma Laboratorios — sync core (pure functions, no DOM).
  * Loaded by index.html as a plain script (window.IkalCore) and by Node tests (require).
  *
  * Model (see wiki/sync-model.md):
@@ -273,11 +273,11 @@
 
   // ---------- folios ----------
   /**
-   * Per-device folio: SIG-2026-PC-004. Two offline devices can never produce the same one.
-   * The number continues from this device's older IKL- (beta) folios of the same year, so no number repeats.
+   * Per-device folio: ZIG-2026-PC-004. Two offline devices can never produce the same one.
+   * The number continues from this device's older SIG- and IKL- (beta) folios of the same year, so no number repeats.
    */
-  const FOLIO_PREFIX = 'SIG';
-  const OLD_PREFIXES = ['IKL'];
+  const FOLIO_PREFIX = 'ZIG';
+  const OLD_PREFIXES = ['SIG', 'IKL'];
   function nextFolio(orders, deviceCode, year) {
     const code = String(deviceCode || 'PC').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'PC';
     const tails = [FOLIO_PREFIX, ...OLD_PREFIXES].map(p => `${p}-${year}-${code}-`);
@@ -380,12 +380,33 @@
     return changed;
   }
 
+  /**
+   * Bring studies that still are as delivered in line with the lab's printed form. plan: { id: { cat: [old, new],
+   * name: [old, new], had: [param keys as delivered] } }. Anything she changed stays; `formRev` makes the fields a one-time gift.
+   */
+  function alignToForm(state, defaults, plan) {
+    const changed = [];
+    (state.catalog || []).forEach(t => {
+      const p = plan[t.id], def = p && (defaults || []).find(d => d.id === t.id); if (!def || t.formRev) return;
+      let touched = false;
+      if (p.cat && t.category === p.cat[0]) { t.category = p.cat[1]; touched = true; }
+      if (p.name && t.name === p.name[0]) { t.name = p.name[1]; touched = true; }
+      if (p.had && JSON.stringify((t.params || []).map(x => x.key)) === JSON.stringify(p.had)) {
+        t.params = t.params.concat(clone(def.params.filter(x => !p.had.includes(x.key)))); touched = true;
+      }
+      if (touched) { t.formRev = 1; changed.push(t.id); }
+    });
+    return changed;
+  }
+  /** Lines of a study that go in a report: an optional field (opt) nobody filled in is left out, not "Pendiente". */
+  const reportParams = (t, results) => ((t && t.params) || []).filter(p => !p.opt || String((results || {})[p.key] ?? '').trim());
+
   // ---------- payments, cash close, patients ----------
   /** What the patient still owes. Orders from before payments existed (no payTracked) count as paid. */
   // ---------- Safety checks ----------
   /** Check a backup file record by record before restoring: drop what would break screens, keep the rest. */
   function checkBackup(obj) {
-    if (!obj || typeof obj !== 'object' || !Array.isArray(obj.orders) || !Array.isArray(obj.catalog)) return { ok: false, reason: 'Este archivo no es un respaldo de Sigma Laboratorio.' };
+    if (!obj || typeof obj !== 'object' || !Array.isArray(obj.orders) || !Array.isArray(obj.catalog)) return { ok: false, reason: 'Este archivo no es un respaldo de Zigma Laboratorios.' };
     const out = Object.assign({}, obj), dropped = {};
     const num = v => (v === '' || v == null || !isFinite(Number(v))) ? null : Number(v);
     const rules = {
@@ -999,7 +1020,7 @@
   const closedDays = S => (S && Array.isArray(S.closedDays) ? S.closedDays : [0]); // Sundays unless she says otherwise
   function addWorkdays(date, n, closed) { let d = date; for (let left = n, guard = 0; left > 0 && guard < 400; guard++) { d = plusDays(d, 1); if (!shut(d, closed)) left--; } return d; }
   // Studies that take longer than the rest unless she types her own target.
-  const SLOW = { urocultivo: 3, pap: 5 };
+  const SLOW = { urocultivo: 3, pap: 5, ex_faringeo: 3, ex_vaginal: 3, ex_uretral: 3, cultivo_otro: 3, copro3: 3 };
   const targetDays = (t, S) => { const own = t && t.targetDays; if (own !== undefined && own !== null && own !== '' && isFinite(Number(own))) return Number(own); if (t && SLOW[t.id]) return SLOW[t.id]; const d = (S || {}).targetDaysDefault; return d === undefined || d === '' || !isFinite(Number(d)) ? 1 : Number(d); };
   /** Internal target (never shown to the patient): the day by which every study of the order should be ready. */
   function dueDate(o, catalog, S) {
@@ -1413,7 +1434,7 @@
     companyPrices, companyAccount, companyDebts, quoteOrders, quoteState, quoteFor, quoteStats, parseTemp, tempState, tempMonth, plusMonths, nextService, logDue, priceIn,
     SCHEMA_VERSION, COLLECTIONS, normName, clone, bodyOf: body, escapeHtml, randomId, emptyState, migrate, recomputeStock,
     buildIndex, stamp, merge, extract, fromRows, nextFolio, FOLIO_PREFIX, parseCSV, toCSV,
-    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, compareBackup, backupStatus, clockBehind, searchMatch, consentFor, newestConsent, thinStroke, signatureOk, fastingHours, firstFullMonth, targetDays, closedDays, dueDate, isLate, deliveryStats, toRemind, agenda, fastFrom, sheetId, sheetOrder, sheetRanges, sheetMatch, nextSheetNo, repeatedSheets, codeTaken, mustChangeCode, missingSheets, isHiv, hasHiv, hivMaySend, hivReactive, plusDays, addWorkdays, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
+    sexKey, sexMismatch, rangeFor, evaluateResult, FLAG_LABEL, addMissingDefaults, alignToForm, reportParams, upgradeDefaultParams, upgradeStandardRanges, balanceOf, paidByOrder, checkBackup, compareBackup, backupStatus, clockBehind, searchMatch, consentFor, newestConsent, thinStroke, signatureOk, fastingHours, firstFullMonth, targetDays, closedDays, dueDate, isLate, deliveryStats, toRemind, agenda, fastFrom, sheetId, sheetOrder, sheetRanges, sheetMatch, nextSheetNo, repeatedSheets, codeTaken, mustChangeCode, missingSheets, isHiv, hasHiv, hivMaySend, hivReactive, plusDays, addWorkdays, baseKey, phoneDigits, phoneProblem, ageText, ageClusters, samePersonChoices, cashClose, groupPatients,
     studyCost, studyMaterials, linkedReagents, noReagentCost, buyPlan, monthlyReport, followUps, FOLLOW_UP_RULES, startFresh, deltaCheck, westgard, WESTGARD_TEXT, code39,
     findDuplicateOrders, linReg, autoForecast, weeklySeries, predictItem, realChange, recentChanges, studyPairs, qcDrift, studyTrends,
     patientKey, isCancelled, promoActive, orderPrice, familyQualifies, groupFamilies, zoneReport, promoReport,

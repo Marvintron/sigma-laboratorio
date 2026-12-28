@@ -28,17 +28,19 @@
 
   test('folios are per device and never collide', () => {
     const orders = [order('IKL-2026-PC-001'), order('IKL-2026-PC-002'), order('IKL-2026-CEL-007')];
-    eq(C.nextFolio(orders, 'PC', 2026), 'SIG-2026-PC-003');
-    eq(C.nextFolio(orders, 'cel', 2026), 'SIG-2026-CEL-008');
-    eq(C.nextFolio([], 'PC', 2027), 'SIG-2027-PC-001');
+    eq(C.nextFolio(orders, 'PC', 2026), 'ZIG-2026-PC-003');
+    eq(C.nextFolio(orders, 'cel', 2026), 'ZIG-2026-CEL-008');
+    eq(C.nextFolio([], 'PC', 2027), 'ZIG-2027-PC-001');
   });
 
-  test('SIG- numbering continues after old IKL- folios and never repeats', () => {
-    const orders = [order('IKL-2026-PC-001'), order('IKL-2026-PC-002')];
-    eq(C.nextFolio(orders, 'PC', 2026), 'SIG-2026-PC-003');
-    orders.push(order('SIG-2026-PC-003'));
-    eq(C.nextFolio(orders, 'PC', 2026), 'SIG-2026-PC-004');
-    eq(C.nextFolio([order('IKL-2026-001')], 'PC', 2026), 'SIG-2026-PC-001', 'old demo folios without a code do not count');
+  test('ZIG- numbering continues after old SIG- and IKL- folios and never repeats', () => {
+    const orders = [order('IKL-2026-PC-001'), order('SIG-2026-PC-002')];
+    eq(C.nextFolio(orders, 'PC', 2026), 'ZIG-2026-PC-003');
+    orders.push(order('ZIG-2026-PC-003'));
+    eq(C.nextFolio(orders, 'PC', 2026), 'ZIG-2026-PC-004');
+    orders.push(order('SIG-2026-PC-009'));
+    eq(C.nextFolio(orders, 'PC', 2026), 'ZIG-2026-PC-010', 'an old folio with a higher number counts');
+    eq(C.nextFolio([order('IKL-2026-001')], 'PC', 2026), 'ZIG-2026-PC-001', 'old demo folios without a code do not count');
   });
 
   test('offline orders on PC and phone both survive, in either merge order', () => {
@@ -191,6 +193,32 @@
     pc.pull(ph); eq(pc.state.catalog.filter(t => t.id === 'vdrl').length, 1);
   });
 
+  const FORM = { ego: { cat: ['Urianálisis', 'Uroanálisis'], had: ['ph'] }, bh: { name: ['BH', 'BH completa'], had: ['hb'] } };
+  const FORM_DEF = [{ id: 'ego', params: [{ key: 'ph' }, { key: 'eri_o', opt: true }] }, { id: 'bh', params: [{ key: 'hb' }, { key: 'seg', opt: true }] }];
+  test('her form: new count fields, section and name reach studies that still are as delivered', () => {
+    const st = { catalog: [{ id: 'ego', name: 'EGO', category: 'Urianálisis', price: 95, params: [{ key: 'ph', min: 4 }] }, { id: 'bh', name: 'BH', price: 230, params: [{ key: 'hb', min: 11 }] }] };
+    eq(C.alignToForm(st, FORM_DEF, FORM), ['ego', 'bh']);
+    eq(st.catalog[0].category, 'Uroanálisis'); eq(st.catalog[0].price, 95); eq(st.catalog[0].params, [{ key: 'ph', min: 4 }, { key: 'eri_o', opt: true }]);
+    eq(st.catalog[1].name, 'BH completa'); eq(st.catalog[1].price, 230); eq(st.catalog[1].params[0].min, 11);
+    eq(C.alignToForm(st, FORM_DEF, FORM), [], 'second run is a no-op');
+    st.catalog[1].params.pop(); eq(C.alignToForm(st, FORM_DEF, FORM), [], 'a field she removed must not come back');
+  });
+  test('her form: a study she changed keeps her name, section and fields', () => {
+    const st = { catalog: [{ id: 'bh', name: 'Mi BH', category: 'Sangre', params: [{ key: 'hb' }, { key: 'p_x', label: 'Neutrófilos' }] }] };
+    eq(C.alignToForm(st, FORM_DEF, FORM), []); eq(st.catalog[0].params.length, 2); eq(st.catalog[0].name, 'Mi BH');
+  });
+  test('her form: aligning on two devices does not beat a newer price from the other one', () => {
+    const base = Object.assign(seed(), { catalog: [{ id: 'bh', name: 'BH', price: 200, params: [{ key: 'hb' }] }] });
+    const pc = device('dev-pc', 'PC', C.clone(base)), ph = device('dev-ph', 'CEL', C.clone(base));
+    pc.state.catalog[0].price = 230; pc.save();
+    [pc, ph].forEach(d => { C.alignToForm(d.state, FORM_DEF, FORM); d.index = C.buildIndex(d.state); }); ph.now = 9e6; ph.save();
+    ph.pull(pc); eq(ph.state.catalog[0].price, 230); eq(ph.state.catalog[0].params.length, 2);
+  });
+  test('an optional field left blank is not reported as pending; a required one is', () => {
+    const t = { params: [{ key: 'hb' }, { key: 'seg', opt: true }, { key: 'bas', opt: true }] };
+    eq(C.reportParams(t, { seg: '60' }).map(p => p.key), ['hb', 'seg']); eq(C.reportParams(t, { bas: ' ' }).map(p => p.key), ['hb']);
+  });
+
   test('existing default studies get new sex ranges/options, but keep her price and name', () => {
     const d = device('dev-pc', 'PC', Object.assign(seed(), { catalog: [{ id: 'bh', name: 'BH Mía', price: 230, params: [{ key: 'hb', min: 12, max: 17.5 }] }] }));
     const defaults = [{ id: 'bh', name: 'BH', price: 200, params: [{ key: 'hb', min: 12, max: 17.5, byS: { F: { min: 12, max: 15.5 } }, options: ['x'] }] }];
@@ -313,8 +341,8 @@
   });
   test('changing the device code continues numbering for the new code', () => {
     const orders = [order('IKL-2026-PC-001'), order('IKL-2026-PC-002')];
-    eq(C.nextFolio(orders, 'CEL', 2026), 'SIG-2026-CEL-001');
-    eq(C.nextFolio(orders, 'pc-!', 2026), 'SIG-2026-PC-003', 'code cleaned to PC');
+    eq(C.nextFolio(orders, 'CEL', 2026), 'ZIG-2026-CEL-001');
+    eq(C.nextFolio(orders, 'pc-!', 2026), 'ZIG-2026-PC-003', 'code cleaned to PC');
   });
   test('three devices merged in any order end identical', () => {
     const a = device('dev-a', 'PC', seed()), b = device('dev-b', 'CEL', seed()), c = device('dev-c', 'TAB', seed());

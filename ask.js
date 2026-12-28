@@ -1,5 +1,5 @@
 /*
- * Sigma Laboratorio — assistant that answers questions in Spanish from the lab's own records.
+ * Zigma Laboratorios — assistant that answers questions in Spanish from the lab's own records.
  * Pure logic, no DOM, no network: nothing typed here leaves the device. It never invents a figure:
  * every number comes from core.js, the period used is always stated, and an unknown question gets "no entendí".
  * It reports results and ranges only; interpreting a result belongs to the patient's doctor.

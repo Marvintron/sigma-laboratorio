@@ -1,5 +1,5 @@
 /*
- * Sigma Laboratorio — the front desk on a busy day (loaded after visit.js; uses its globals and window.Features).
+ * Zigma Laboratorios — the front desk on a busy day (loaded after visit.js; uses its globals and window.Features).
  *   Citas y espera, printed order sheets and capturing them afterwards, internal delivery targets,
  *   repeated or sent-out samples, who picked up the results, HIV consent text, and unanswered questions.
  */
@@ -212,7 +212,7 @@
   }
   function sheetsHTML(from, n) {
     const s = S(), by = new Map(); cat().filter(t => !t.archived).forEach(t => by.set(t.category || 'Otros', (by.get(t.category || 'Otros') || []).concat(t)));
-    const studies = [...by].map(([c, l]) => `<b>${esc(c)}</b>${l.map(t => `<p><span class="ck"></span>${esc(t.name)}${C.isHiv(t) ? ' <strong>(firma aparte)</strong>' : ''} $${Number(t.price) || 0}</p>`).join('')}`).join('');
+    const studies = [...by].map(([c, l]) => `<b>${esc(c)}</b>${l.map(t => `<p><span class="ck"></span>${esc(t.name)}${C.isHiv(t) ? ' <strong>(firma aparte)</strong>' : ''} ${t.priceCheck ? '$____' : `$${Number(t.price) || 0}`}</p>`).join('')}`).join('');
     const one = k => { const id = C.sheetId(k, myCode()); return `<div class="sh"><div class="top"><div><h1>${esc(s.labName)}</h1>${esc(s.address || '')}<br>Tel/WhatsApp ${esc(s.phone || '')}<br><strong>Solicitud de estudios</strong></div><div class="no">${F.barcodeSVG(id)}${id}</div></div>
       ${blank(['Fecha', 1], ['Hora de la toma', 1], ['Tomó la muestra', 1.4])}
       <h2>Paciente</h2>${blank(['Nombre completo', 3], ['Edad', .7])}${blank(['WhatsApp (10 dígitos)', 1.5], ['Colonia', 1.5])}<div class="ln" style="align-items:flex-end">${box('Mujer')}${box('Hombre')}${box('Embarazo')}<span style="flex:1">Horas sin comer<i></i></span><span style="flex:2">Médico que lo envía<i></i></span></div>${blank(['Medicinas que toma', 1])}

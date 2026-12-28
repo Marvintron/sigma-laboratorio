@@ -1,5 +1,5 @@
 /*
- * Sigma Laboratorio — a patient's visit, step by step (loaded after features.js; uses its globals and window.Features).
+ * Zigma Laboratorios — a patient's visit, step by step (loaded after features.js; uses its globals and window.Features).
  *   1 Paciente → 2 Estudios → 3 Firma → 4 Cobro, consent signed on screen or on paper, draft kept if the page closes,
  *   and what to do next once the order is saved.
  */

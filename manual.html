@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Manual de uso | Sigma Laboratorio</title>
+<title>Manual de uso | Zigma Laboratorios</title>
 <link rel="icon" href="icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f766e">
@@ -44,7 +44,7 @@
 <body>
 <header><div class="wrap">
   <img class="logo" src="icon.svg" alt="">
-  <div><h1>Manual de uso: Sigma Laboratorio</h1><p>Sistema del laboratorio para computadora y celular, con o sin internet.</p></div>
+  <div><h1>Manual de uso: Zigma Laboratorios</h1><p>Sistema del laboratorio para computadora y celular, con o sin internet.</p></div>
 </div>
   <p class="wrap" style="margin-top:14px"><a href="./" style="display:inline-block;background:#fff;color:#0f766e;font-weight:700;text-decoration:none;padding:10px 18px;border-radius:12px">Abrir la app →</a></p>
 </header>
@@ -242,7 +242,7 @@
     <h2>Meta de entrega: qué se retrasa y por qué</h2>
     <p>Es solo para usted. <strong>No aparece en el reporte, el comprobante ni los mensajes del paciente.</strong></p>
     <ul>
-      <li>De inicio la meta es 1 día hábil, sin contar domingos. Urocultivo: 3. Papanicolaou: 5. Cámbiela en <span class="menu">Catálogo y Precios</span>, para todos o por estudio.</li>
+      <li>De inicio la meta es 1 día hábil, sin contar domingos. Cultivos y exudados: 3. Papanicolaou: 5. Cámbiela en <span class="menu">Catálogo y Precios</span>, para todos o por estudio.</li>
       <li>Una orden que pasó su meta dice <strong>fuera de meta</strong>. Al completarla, la app pregunta el motivo con un toque.</li>
       <li>El reporte del mes muestra qué porcentaje salió a tiempo, qué estudios se retrasan y los motivos.</li>
     </ul>
@@ -382,6 +382,10 @@
   <section id="catalogo">
     <h2>8. Catálogo, costos, rangos y normas</h2>
     <p>En <span class="menu">Catálogo y Precios</span> cambie nombre, nota de ayuno y precio de cada estudio y presione <span class="btn">Guardar</span>. Arriba se ajusta el cargo por toma a domicilio.</p>
+    <h3 id="formato">Los estudios de la solicitud impresa</h3>
+    <p>El catálogo trae todos los estudios de la solicitud de Zigma Laboratorios, con sus mismas secciones. Los que dicen <strong>Por confirmar</strong> tienen un precio de ejemplo: ponga el suyo y presione <span class="btn">Guardar</span>. Mientras tanto, la hoja impresa deja ese precio en blanco. Confirme también los rangos con el inserto de su reactivo.</p>
+    <h3>Lo que se cuenta al microscopio</h3>
+    <p>La biometría, el examen de orina, los exudados, el BAAR y los estudios de heces tienen un renglón para cada conteo (por ejemplo neutrófilos, linfocitos, eritrocitos por campo). En biometría, orina y reacciones febriles, los renglones nuevos son opcionales: <strong>los que deje vacíos no salen en el reporte</strong>.</p>
     <h3>¿Mis precios cubren el local?</h3>
     <p>Arriba del catálogo, la app reparte los gastos del local (renta, luz… de los últimos 3 meses) entre los estudios hechos y dice cuánto le toca a cada uno.</p>
     <ul>
@@ -543,7 +547,7 @@
     <p><span class="btn">Guardar Respaldo (JSON)</span> crea un archivo <code>.json</code> con toda la información. Si hay cambios sin copia por casi un día, el Resumen lo avisa.</p>
     <table>
       <tr><th>Equipo</th><th>Dónde queda el archivo</th></tr>
-      <tr><td>Computadora (Chrome / Edge)</td><td>La app <strong>pregunta dónde guardarlo</strong>. Elija una carpeta de Google Drive, por ejemplo <em>Sigma Laboratorio Respaldos</em>; la próxima vez propone la misma.</td></tr>
+      <tr><td>Computadora (Chrome / Edge)</td><td>La app <strong>pregunta dónde guardarlo</strong>. Elija una carpeta de Google Drive, por ejemplo <em>Zigma Laboratorios Respaldos</em>; la próxima vez propone la misma.</td></tr>
       <tr><td>Android</td><td>En <em>Descargas</em>. Mejor use <span class="btn">Enviar mis datos (Drive / WhatsApp)</span> y elija Drive.</td></tr>
       <tr><td>iPhone</td><td><span class="btn">Enviar mis datos (Drive / WhatsApp)</span> y elija Drive o <em>Guardar en Archivos</em>.</td></tr>
     </table>
@@ -563,7 +567,7 @@
     </ol>
     <div class="tip"><strong>Combinar</strong> suma lo nuevo de ambos lados y nunca borra. Combinar el mismo archivo dos veces no duplica nada.</div>
     <h3>Si registró al mismo paciente en los dos equipos</h3>
-    <p>Son dos órdenes con folios distintos (por ejemplo SIG-2026-PC-014 y SIG-2026-CEL-003), así que la app no puede saber sola si es un error. Después de combinar, si hay el mismo paciente (mismo teléfono o mismo nombre), el mismo día y con un estudio en común, el Resumen muestra <strong>Posibles órdenes duplicadas</strong> con el total, lo pagado y los resultados de cada una.</p>
+    <p>Son dos órdenes con folios distintos (por ejemplo ZIG-2026-PC-014 y ZIG-2026-CEL-003), así que la app no puede saber sola si es un error. Después de combinar, si hay el mismo paciente (mismo teléfono o mismo nombre), el mismo día y con un estudio en común, el Resumen muestra <strong>Posibles órdenes duplicadas</strong> con el total, lo pagado y los resultados de cada una.</p>
     <ul>
       <li><span class="btn">Eliminar esta</span> borra la que sobra en todos los equipos. Sus pagos pasan a la otra, los resultados que solo tenía ella se copian, y los tubos regresan al inventario.</li>
       <li><span class="btn">Son visitas distintas</span> si de verdad vino dos veces; ya no vuelve a avisar.</li>
@@ -572,7 +576,7 @@
     <h3>Automático en la computadora (la mejor protección)</h3>
     <p>Con Google Drive para escritorio: <span class="btn">Elegir carpeta</span> y elija la carpeta de Drive. Desde entonces:</p>
     <ul>
-      <li>4 segundos después de cada cambio, la PC reescribe su archivo <em>Sigma_Laboratorio_PC.json</em> en esa carpeta, y Drive lo sube a la nube en cuanto hay internet.</li>
+      <li>4 segundos después de cada cambio, la PC reescribe su archivo <em>Zigma_Laboratorios_PC.json</em> en esa carpeta, y Drive lo sube a la nube en cuanto hay internet.</li>
       <li>Guarda además una copia por día en la subcarpeta <em>Respaldos_PC</em> (últimos 30 días), por si necesita volver a un día anterior.</li>
       <li>Cada 3 minutos lee los archivos de los otros equipos y los combina.</li>
     </ul>
@@ -717,9 +721,9 @@
 
   <section id="estabilidad">
     <h2>Una ventana a la vez, hora del equipo y respaldos dañados</h2>
-    <p><strong>Use la app en una sola ventana o pestaña por equipo.</strong> Si la abre dos veces, la segunda muestra "Sigma ya está abierta en otra ventana". Puede cerrarla, o tocar <strong>Usar aquí</strong>: la otra se pausa y lo que tenía queda guardado. Así una ventana no borra lo que capturó la otra. (Entre la PC y el celular no hay problema: eso se junta con la sincronización.)</p>
+    <p><strong>Use la app en una sola ventana o pestaña por equipo.</strong> Si la abre dos veces, la segunda muestra "Zigma ya está abierta en otra ventana". Puede cerrarla, o tocar <strong>Usar aquí</strong>: la otra se pausa y lo que tenía queda guardado. Así una ventana no borra lo que capturó la otra. (Entre la PC y el celular no hay problema: eso se junta con la sincronización.)</p>
     <p><strong>Si sale el aviso rojo "La fecha u hora de este equipo está mal"</strong>, corrija la hora en los ajustes del equipo (fecha y hora automáticas). Con la hora mal, las órdenes salen con fecha equivocada y al sincronizar se pueden quedar datos viejos.</p>
-    <p><strong>Al restaurar o combinar un respaldo</strong>, la app revisa el archivo. Si trae registros dañados, avisa cuántos y usa solo los buenos. Si el archivo no es de Sigma, no lo usa.</p>
+    <p><strong>Al restaurar o combinar un respaldo</strong>, la app revisa el archivo. Si trae registros dañados, avisa cuántos y usa solo los buenos. Si el archivo no es de Zigma, no lo usa.</p>
     <p><strong>Con muchos años de datos</strong> la app sigue rápida: la lista de órdenes muestra las pendientes y las 200 más recientes, y los movimientos de inventario los 300 más recientes. Para encontrar una más vieja, use la búsqueda.</p>
     <p><strong>Si una parte de la pantalla falla</strong>, el resto sigue funcionando y sus datos quedan guardados. En Configuración → <strong>Diagnóstico</strong> queda anotado el error; si pide ayuda, mande una foto de esa lista.</p>
   </section>
@@ -732,15 +736,15 @@
 
   <section id="folios">
     <h2>15. Folios</h2>
-    <p>Cada orden recibe un folio como <code>SIG-2026-PC-014</code>, que nunca se repite aunque la PC y el celular registren sin internet al mismo tiempo.</p>
+    <p>Cada orden recibe un folio como <code>ZIG-2026-PC-014</code>, que nunca se repite aunque la PC y el celular registren sin internet al mismo tiempo.</p>
     <table>
       <tr><th>Parte</th><th>Significado</th></tr>
-      <tr><td><code>SIG</code></td><td>Sigma Laboratorio</td></tr>
+      <tr><td><code>ZIG</code></td><td>Zigma Laboratorios</td></tr>
       <tr><td><code>2026</code></td><td>Año</td></tr>
       <tr><td><code>PC</code> / <code>CEL</code></td><td>Equipo donde se registró</td></tr>
       <tr><td><code>014</code></td><td>Consecutivo de ese equipo</td></tr>
     </table>
-    <p>Los folios <code>IKL-</code> de la versión de prueba se conservan y la numeración continúa.</p>
+    <p>Los folios anteriores (<code>SIG-</code> e <code>IKL-</code>) se conservan como están y la numeración continúa.</p>
   </section>
 
   <section id="problemas">
@@ -752,6 +756,6 @@
   </section>
 </main>
 <a class="top" href="#">↑ Inicio</a>
-<footer>Sigma Laboratorio · El Castillo, Xalapa · Para imprimir: Ctrl+P (en el celular, Compartir e Imprimir).</footer>
+<footer>Zigma Laboratorios · El Castillo, Xalapa · Para imprimir: Ctrl+P (en el celular, Compartir e Imprimir).</footer>
 </body>
 </html>

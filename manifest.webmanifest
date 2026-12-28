@@ -1,7 +1,7 @@
 {
-  "name": "Sigma Laboratorio",
-  "short_name": "Sigma Lab",
-  "description": "Órdenes, resultados, inventario y WhatsApp para Sigma Laboratorio. Funciona sin internet.",
+  "name": "Zigma Laboratorios",
+  "short_name": "Zigma Lab",
+  "description": "Órdenes, resultados, inventario y WhatsApp para Zigma Laboratorios. Funciona sin internet.",
   "lang": "es-MX",
   "id": "./",
   "start_url": "./index.html",

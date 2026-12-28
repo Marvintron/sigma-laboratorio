@@ -1,5 +1,5 @@
 /*
- * Sigma Laboratorio — v3.3 features (loaded after the main script; uses its globals:
+ * Zigma Laboratorios — v3.3 features (loaded after the main script; uses its globals:
  * state, saveState, applyState, renderAll, esc, C, showToast, formatMXN, meta, kvSet, idb, localDateStr…).
  *   Payments + caja · Pacientes (historial y tendencias) · Editor de rangos · Caducidad de insumos
  *   PDF para WhatsApp · Reporte por médico · PIN de bloqueo · Carpeta de sincronización (PC)
@@ -129,7 +129,7 @@
   F.cashCSV = function () {
     const day = $('cash-day')?.value || today();
     const rows = state.payments.filter(p => p.date === day).map(p => [p.date, p.time ? new Date(p.time).toLocaleTimeString('es-MX') : '', p.orderId || 'Empresa', F.payName(p), p.method, p.amount, p.device || '']);
-    downloadBlob(C.toCSV([['Fecha', 'Hora', 'Folio', 'Paciente', 'Forma de pago', 'Monto', 'Equipo'], ...rows]), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Corte_${day}.csv`);
+    downloadBlob(C.toCSV([['Fecha', 'Hora', 'Folio', 'Paciente', 'Forma de pago', 'Monto', 'Equipo'], ...rows]), 'text/csv;charset=utf-8;', `Zigma_Laboratorios_Corte_${day}.csv`);
   };
   /** Opens WhatsApp with a message, or says why not (no phone, short number). Returns true when opened. */
   F.waOpen = function (phone, msg, who) {
@@ -370,6 +370,7 @@
           const cl = num(g('critLow')), ch = num(g('critHigh'));
           if (cl !== undefined) p.critLow = cl; if (ch !== undefined) p.critHigh = ch;
           if (g('note')) p.note = g('note');
+          if ((t.params || []).some(x => x.key === p.key && x.opt)) p.opt = true;
           params.push(p);
         }
         t.params = params;
@@ -537,7 +538,7 @@
       newPageIfNeeded(12);
       doc.setFillColor(241, 245, 249); doc.rect(15, y - 4, 185, 6, 'F');
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(0); doc.text(pdfText(t.name).slice(0, 95), 16, y); y += 6;
-      (t.params || []).forEach(p => {
+      C.reportParams(t, o.results).forEach(p => {
         const val = (o.results || {})[p.key] || '';
         const ev0 = C.evaluateResult(p, val, o.sex);
         const ev = S.printFlags ? ev0 : Object.assign({}, ev0, { flag: '' }); // flags are interpretation: only if she turns them on
@@ -628,7 +629,7 @@
   F.doctorCSV = function () {
     const month = $('doctor-month')?.value || today().slice(0, 7);
     const rows = doctorRows(month).map(r => [month, r.referral, r.patients.size, r.orders, r.revenue, r.owed]);
-    downloadBlob(C.toCSV([['Mes', 'Médico / canal', 'Pacientes', 'Órdenes', 'Ingresos MXN', 'Por cobrar MXN'], ...rows]), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Medicos_${month}.csv`);
+    downloadBlob(C.toCSV([['Mes', 'Médico / canal', 'Pacientes', 'Órdenes', 'Ingresos MXN', 'Por cobrar MXN'], ...rows]), 'text/csv;charset=utf-8;', `Zigma_Laboratorios_Medicos_${month}.csv`);
   };
 
   // ==================== 7. PIN DE BLOQUEO ====================
@@ -652,7 +653,7 @@
       o.className = 'fixed inset-0 z-[100] bg-slate-900 flex items-center justify-center p-6 no-print';
       o.innerHTML = `<form id="lock-form" class="bg-white rounded-2xl p-6 w-full max-w-xs text-center space-y-3 shadow-2xl">
         <div class="w-12 h-12 mx-auto rounded-xl bg-gradient-to-br from-teal-400 to-emerald-600 text-white flex items-center justify-center font-extrabold text-xl">Σ</div>
-        <h2 class="font-bold text-slate-900">${esc(state.settings.labName || 'Sigma Laboratorio')}</h2>
+        <h2 class="font-bold text-slate-900">${esc(state.settings.labName || 'Zigma Laboratorios')}</h2>
         <p class="text-xs text-slate-500">Escribe tu PIN para continuar</p>
         <input id="lock-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" class="w-full text-center text-2xl tracking-[0.5em] px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-brand-600">
         <p id="lock-msg" class="text-xs text-rose-600 min-h-[1em]"></p>
@@ -702,7 +703,7 @@
 
   // ==================== 8. CARPETA DE SINCRONIZACIÓN (PC) + ENVIAR RESPALDO (CELULAR) ====================
   const folderSupported = () => typeof window.showDirectoryPicker === 'function';
-  const ownFileName = () => `Sigma_Laboratorio_${meta.deviceCode}.json`;
+  const ownFileName = () => `Zigma_Laboratorios_${meta.deviceCode}.json`;
   let folderTimer = null, writeTimer = null, folderBusy = false;
   function folderStatus(text, kind) {
     const el = $('folder-status'); if (el) { el.textContent = text; el.className = `text-xs ${kind === 'error' ? 'text-rose-600' : kind === 'warn' ? 'text-amber-700' : 'text-slate-600'}`; }
@@ -768,7 +769,7 @@
     const put = async (dir, name) => { const f = await dir.getFileHandle(name, { create: true }), w = await f.createWritable(); await w.write(json); await w.close(); return f; };
     const own = await put(h, ownFileName());
     const sub = await h.getDirectoryHandle(`Respaldos_${meta.deviceCode}`, { create: true });
-    await put(sub, `Sigma_Laboratorio_${meta.deviceCode}_${today()}.json`);
+    await put(sub, `Zigma_Laboratorios_${meta.deviceCode}_${today()}.json`);
     const old = [];
     for await (const [name, e] of sub.entries()) if (e.kind === 'file' && /_\d{4}-\d{2}-\d{2}\.json$/.test(name)) old.push(name);
     old.sort().reverse().slice(30).forEach(n => sub.removeEntry(n).catch(() => {}));
@@ -818,7 +819,7 @@
   const findSnap = async at => ((await idb.get(SNAP_KEY).catch(() => null)) || []).find(x => x.at === at);
   F.downloadSnapshot = async function (at) {
     const x = await findSnap(at); if (!x) return;
-    downloadBlob(JSON.stringify(Object.assign({ exportedAt: new Date(x.at).toISOString(), exportedBy: meta.deviceCode }, x.data)), 'application/json', `Sigma_Laboratorio_${meta.deviceCode}_copia_${x.day}.json`);
+    downloadBlob(JSON.stringify(Object.assign({ exportedAt: new Date(x.at).toISOString(), exportedBy: meta.deviceCode }, x.data)), 'application/json', `Zigma_Laboratorios_${meta.deviceCode}_copia_${x.day}.json`);
   };
   F.restoreSnapshot = async function (at) {
     const x = await findSnap(at); if (!x) return;
@@ -960,7 +961,7 @@
       ['Gastos del local', C.expensesForMonth(state.expenses, r.month).total], ['Ganancia real', C.breakEven(r, C.expensesForMonth(state.expenses, r.month).total).realProfit],
       ['Cobrado', r.collected], ['Por cobrar', r.owed], ['Cargado a empresas', r.billed],
       [], ['Estudio', 'Cantidad', 'Ingreso', 'Costo', 'Ganancia'], ...r.topStudies.map(s => [s.name, s.count, s.revenue, s.cost, s.profit])];
-    downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Reporte_${r.month}.csv`);
+    downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Zigma_Laboratorios_Reporte_${r.month}.csv`);
   };
   F.monthlyWhatsApp = function () {
     const r = report(); const pct = v => v == null ? '' : ` (${v >= 0 ? '+' : ''}${v}% ${vsMonth(r)})`;
@@ -1089,7 +1090,7 @@
   };
 
   // ==================== 12. PACIENTES DE DEMOSTRACIÓN ====================
-  // Deterministic ids (SIG-YYYY-DEMO-NNN, pay_demo_N, mov_demo_N): loading twice updates instead of duplicating.
+  // Deterministic ids (ZIG-YYYY-DEMO-NNN, pay_demo_N, mov_demo_N): loading twice updates instead of duplicating.
   // Example labs. Each one shows a different situation for the forecasts; 'completo' shows every feature.
   const DEMOS = {
     completo: { label: 'Completo: un año, para ver todas las funciones', hint: 'Crece de 25 a 45 órdenes al mes, con un brote de dengue, un control de calidad que se desvía y pacientes con datos difíciles.', days: 364, rate: m => 25 + (11 - m) * 1.8, full: true },
@@ -1129,8 +1130,10 @@
     const ago = n => { const x = new Date(); x.setDate(x.getDate() - n); return localDateStr(x); };
     const byId = id => state.catalog.find(t => t.id === id);
     const REF = ['Directo / Mostrador', 'Recomendación Familiar', 'Facebook El Castillo', 'Dr. Roberto Méndez (General)', 'Dra. Ana Lucía Torres (Ginecología)', 'Farmacia El Castillo', 'Google Maps / WhatsApp Directo'];
+    const DEMO_DIFF = { seg: '58', ban: '2', lin: '30', mon: '6', eos: '3', bas: '1' };
     const normalValue = (p, sex) => {
-      if (p.options || p.normal) return p.normal || (p.options || [])[0] || '';
+      if (DEMO_DIFF[p.key.slice(3)] && p.unit === '%') return DEMO_DIFF[p.key.slice(3)]; // the six add up to 100
+      if (p.options || p.normal) return [].concat(p.normal || p.options)[0] || '';
       const r = C.rangeFor(p, sex); if (r.min == null || r.max == null || !isFinite(r.min) || !isFinite(r.max) || r.max >= 999) return '';
       const v = r.min + (r.max - r.min) * (0.25 + rnd() * 0.5); return String(r.max - r.min < 5 ? Math.round(v * 10) / 10 : Math.round(v));
     };
@@ -1212,7 +1215,7 @@
     visits.forEach((v, idx) => {
       const date = ago(v.days), year = date.slice(0, 4);
       counters[year] = (counters[year] || 0) + 1;
-      const id = `SIG-${year}-DEMO-${String(counters[year]).padStart(3, '0')}`;
+      const id = `ZIG-${year}-DEMO-${String(counters[year]).padStart(3, '0')}`;
       const tests = v.tests.filter(byId);
       const home = !!v.clin.homeDraw || rnd() < 0.15;
       const total = tests.reduce((s, t) => s + Number(byId(t).price || 0), 0) + (home ? Number(state.settings.homeDrawFee || 0) : 0);
@@ -1384,7 +1387,7 @@
     const S = F.S(), groups = F.labelGroups(o);
     const labels = (groups.length ? groups : [{ tube: 'Muestra', tests: [] }]).map(g => `
       <div class="lbl"><div class="row"><b>${esc(S.labName)}</b><span>${esc(o.date)}</span></div>
-      ${barcodeSVG(o.id.replace(/^SIG-/, ''))}<div class="fol">${esc(o.id)}</div>
+      ${barcodeSVG(o.id.replace(/^[SZ]IG-/, ''))}<div class="fol">${esc(o.id)}</div>
       <div class="nm">${esc(o.patientName)}</div>
       <div class="row"><span>${esc((o.sex || '').slice(0, 1))} · ${esc(String(o.age || ''))} a</span><b>${esc(g.tube)}</b></div>
       <div class="st">${esc(g.tests.join(', '))}</div></div>`).join('');
@@ -1658,7 +1661,7 @@
     const rows = [['Estudio', ...t.months, 'Total', `Comparable este año${t.compared.length ? ` (${t.compared[0]} a ${t.compared[t.compared.length - 1]})` : ''}`, 'Mismos meses año anterior', 'Cambio %', 'Pico'],
       ...t.rows.map(r => [r.name, ...r.counts, r.total, r.cmpTotal, r.prevTotal, r.change == null ? '' : r.change, r.peak || '']),
       ['Todos', ...t.monthTotals, t.monthTotals.reduce((a, b) => a + b, 0)]];
-    downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Tendencias_${t.months[0]}_a_${t.months[11]}.csv`);
+    downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Zigma_Laboratorios_Tendencias_${t.months[0]}_a_${t.months[11]}.csv`);
   };
 
   // ==================== 17. ÓRDENES DUPLICADAS (misma visita capturada en dos equipos) ====================
@@ -2037,7 +2040,7 @@
     const [from, to] = periodRange(), city = F.S().mapCity || '';
     const rows = [['Colonia', 'Código postal', 'Dirección para el mapa', 'Pacientes', 'Pacientes nuevos', 'Órdenes', 'Ingreso', 'Tomas a domicilio'],
       ...C.zoneReport(state.orders, from, to).filter(r => r.colonia).map(r => [r.colonia, r.cp, [r.colonia, r.cp, city].filter(Boolean).join(', '), r.patients, r.newPatients, r.orders, r.revenue, r.homeDraws])];
-    downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Sigma_Laboratorio_Zonas_${from || 'todo'}_a_${to || 'hoy'}.csv`);
+    downloadBlob(C.toCSV(rows), 'text/csv;charset=utf-8;', `Zigma_Laboratorios_Zonas_${from || 'todo'}_a_${to || 'hoy'}.csv`);
   };
   F.saveMapCity = v => { state.settings.mapCity = String(v || '').trim(); saveState(); };
 
